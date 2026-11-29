@@ -2,6 +2,7 @@
 import PhotosUI
 import SlopcoderCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// What the composer may attach: repositories and remote nodes.
 struct Attachments {
@@ -22,6 +23,20 @@ struct ComposerImages {
     var error: String?
     var onAdd: ([PendingImage], String?) -> Void
     var onRemove: (String) -> Void
+}
+
+/// The files riding the next prompt: uploaded into the workspace as soon as they
+/// are picked, so a chip is a file the server already has.
+struct ComposerFiles {
+    var pending: [FileAttachment]
+    var uploading: [String]
+    var error: String?
+    /// How many more may be picked, counting those still uploading.
+    var room: Int
+    /// A picked file, already copied to a temporary file the uploader deletes.
+    var onPick: (PickedFile) -> Void
+    var onRefuse: (String) -> Void
+    var onRemove: (_ path: String) -> Void
 }
 
 /// The slash menu's commands, asked for the first time a slash is typed.
@@ -60,12 +75,14 @@ struct Composer: View {
     let facets: [FacetOption]
     var attachments: Attachments?
     var images: ComposerImages?
+    var files: ComposerFiles?
     var commands: ComposerCommands?
 
     @Environment(ConnectionStatus.self) private var connection
     @State private var sheet: ComposerSheet?
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var pickingPhotos = false
+    @State private var pickingFiles = false
     @State private var takingPhoto = false
     @FocusState private var focused: Bool
 
@@ -94,14 +111,49 @@ struct Composer: View {
                 if let attachments { AttachSheet(attachments: attachments) }
             }
         }
-        .photosPicker(isPresented: $pickingPhotos, selection: $photoItems, maxSelectionCount: max(1, room), matching: .images)
+        .photosPicker(
+            isPresented: $pickingPhotos, selection: $photoItems,
+            maxSelectionCount: max(1, room + (files?.room ?? 0)),
+            matching: files != nil ? .any(of: [.images, .videos]) : .images
+        )
         .onChange(of: photoItems) { _, items in
-            guard !items.isEmpty, let images else { return }
+            guard !items.isEmpty else { return }
             let space = room
             photoItems = []
-            Task {
-                let loaded = await ImageEncoding.load(items, room: space)
-                images.onAdd(loaded.images, loaded.error)
+            // Photos ride inline as images; videos are uploaded as files.
+            let videos = items.filter { item in item.supportedContentTypes.contains { $0.conforms(to: .movie) } }
+            let stills = items.filter { !videos.contains($0) }
+            if !stills.isEmpty, let images {
+                Task {
+                    let loaded = await ImageEncoding.load(stills, room: space)
+                    images.onAdd(loaded.images, loaded.error)
+                }
+            }
+            if !videos.isEmpty, let files {
+                Task {
+                    for video in videos {
+                        switch await PickedFiles.load(video) {
+                        case .success(let picked): files.onPick(picked)
+                        case .failure(let refusal): files.onRefuse(refusal.message)
+                        }
+                    }
+                }
+            }
+        }
+        .fileImporter(isPresented: $pickingFiles, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            guard let files else { return }
+            switch result {
+            case .failure(let error): files.onRefuse(error.localizedDescription)
+            case .success(let urls):
+                Task {
+                    for url in urls.prefix(max(0, files.room)) {
+                        switch await PickedFiles.read(url) {
+                        case .success(let picked): files.onPick(picked)
+                        case .failure(let refusal): files.onRefuse(refusal.message)
+                        }
+                    }
+                    if urls.count > files.room { files.onRefuse(FileRules.tooMany) }
+                }
             }
         }
         .fullScreenCover(isPresented: $takingPhoto) {
@@ -122,6 +174,7 @@ struct Composer: View {
         VStack(alignment: .leading, spacing: 8) {
             chips
             if let error = images?.error { Text(error).font(AppFont.sans(12)).foregroundStyle(Palette.destructive) }
+            if let error = files?.error { Text(error).font(AppFont.sans(12)).foregroundStyle(Palette.destructive) }
 
             TextField(connection.reachable ? placeholder : "Offline", text: $text, axis: .vertical)
                 .font(AppFont.sans(16))
@@ -148,6 +201,9 @@ struct Composer: View {
         VStack(alignment: .leading, spacing: 6) {
             chips
             if let error = images?.error {
+                Text(error).font(AppFont.sans(12)).foregroundStyle(Palette.destructive).padding(.horizontal, 14)
+            }
+            if let error = files?.error {
                 Text(error).font(AppFont.sans(12)).foregroundStyle(Palette.destructive).padding(.horizontal, 14)
             }
 
@@ -178,8 +234,8 @@ struct Composer: View {
         Menu {
             if images != nil {
                 Button {
-                    if room > 0 { pickingPhotos = true } else { images?.onAdd([], ImageRules.tooMany) }
-                } label: { Label("Photo Library", systemImage: "photo.on.rectangle") }
+                    if room > 0 || (files?.room ?? 0) > 0 { pickingPhotos = true } else { images?.onAdd([], ImageRules.tooMany) }
+                } label: { Label(files != nil ? "Photos & Videos" : "Photo Library", systemImage: "photo.on.rectangle") }
                 Button {
                     if room <= 0 {
                         images?.onAdd([], ImageRules.tooMany)
@@ -189,6 +245,11 @@ struct Composer: View {
                         images?.onAdd([], "No camera on this device.")
                     }
                 } label: { Label("Take Photo", systemImage: "camera") }
+            }
+            if let files {
+                Button {
+                    if files.room > 0 { pickingFiles = true } else { files.onRefuse(FileRules.tooMany) }
+                } label: { Label("Files", systemImage: "doc") }
             }
             if attachments != nil {
                 Button { sheet = .attach } label: { Label("Repositories & nodes", systemImage: "folder") }
@@ -209,11 +270,13 @@ struct Composer: View {
         let repos = attachments?.repos ?? []
         let nodes = attachments?.nodes ?? []
         let pending = images?.pending ?? []
-        if !repos.isEmpty || !nodes.isEmpty || !pending.isEmpty {
+        let attached = (files?.pending.count ?? 0) + (files?.uploading.count ?? 0)
+        if !repos.isEmpty || !nodes.isEmpty || !pending.isEmpty || attached > 0 {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     if let attachments { AttachChips(attachments: attachments) }
                     if let images { ImageChips(images: images) }
+                    if let files { FileChips(files: files) }
                 }
             }
             .accessibilityLabel("Selected context")
@@ -627,6 +690,68 @@ struct ImageChips: View {
                 Mono("\(ImageRules.maxImages) of \(ImageRules.maxImages)", size: 11)
             }
         }
+    }
+}
+/// The files waiting on the composer, and those still on their way up.
+struct FileChips: View {
+    let files: ComposerFiles
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(files.pending) { file in
+                Button { files.onRemove(file.path) } label: {
+                    HStack(spacing: 6) {
+                        FileLabel(file: file)
+                        Text("×").font(AppFont.mono(12)).foregroundStyle(Palette.mutedForeground)
+                    }
+                    .padding(.horizontal, 10)
+                    .frame(height: 56)
+                    .overlay(RoundedRectangle(cornerRadius: Radius.md).strokeBorder(Palette.border, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove \(file.name)")
+            }
+            ForEach(Array(files.uploading.enumerated()), id: \.offset) { _, name in
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text(name).font(AppFont.sans(13)).foregroundStyle(Palette.mutedForeground).lineLimit(1)
+                }
+                .padding(.horizontal, 10)
+                .frame(maxWidth: 200, minHeight: 56)
+                .overlay(RoundedRectangle(cornerRadius: Radius.md).strokeBorder(Palette.border, lineWidth: 1))
+                .accessibilityLabel("Uploading \(name)")
+            }
+        }
+    }
+}
+
+/// A file by name, size and an icon for its kind: a composer chip, or a line in
+/// the prompt it was sent with.
+struct FileLabel: View {
+    let file: FileAttachment
+
+    private var symbol: String {
+        let type = file.mediaType.lowercased()
+        if type.hasPrefix("video/") { return "film" }
+        if type.hasPrefix("audio/") { return "waveform" }
+        if type.hasPrefix("image/") { return "photo" }
+        if type.contains("zip") || type.contains("tar") || type.contains("gzip") { return "doc.zipper" }
+        if type.hasPrefix("text/") || type == "application/json" || type == "application/pdf" { return "doc.text" }
+        return "doc"
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol)
+                .font(.system(size: 15))
+                .foregroundStyle(Palette.mutedForeground)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(file.name).font(AppFont.sans(13)).foregroundStyle(Palette.foreground).lineLimit(1).truncationMode(.middle)
+                Mono(FileRules.sizeLabel(file.size), size: 11)
+            }
+        }
+        .frame(maxWidth: 220, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 #endif

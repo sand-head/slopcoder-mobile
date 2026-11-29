@@ -87,16 +87,18 @@ public final class Seam: Sendable {
     /// The one place a status is interpreted. Callers get the code back as well as
     /// the body, because 404 means different things to a read and to a command and
     /// collapsing both to nil loses that.
-    func requestRaw(_ method: String, _ path: String, body: Data? = nil) async throws -> (status: Int, body: Data?) {
+    func requestRaw(
+        _ method: String, _ path: String, body: Data? = nil, bodyFile: URL? = nil, contentType: String = "application/json"
+    ) async throws -> (status: Int, body: Data?) {
         // GET and HEAD are exempt from the filter, but sending it always is what
         // the reference client does and costs nothing.
         var headers = authHeaders
-        if body != nil { headers["Content-Type"] = "application/json" }
+        if body != nil || bodyFile != nil { headers["Content-Type"] = contentType }
 
         let response: HTTPResponse
         do {
             response = try await transport.send(
-                HTTPRequest(method: method, url: "\(baseUrl)/\(path)", headers: headers, body: body)
+                HTTPRequest(method: method, url: "\(baseUrl)/\(path)", headers: headers, body: body, bodyFile: bodyFile)
             )
         } catch {
             // A cancelled request is the caller changing its mind, not a dead server.
@@ -114,6 +116,10 @@ public final class Seam: Sendable {
         }
         if response.status == 404 { return (404, nil) }
         if !response.ok {
+            // An upload or attachment refusal says why, in words meant for the person.
+            if let refusal = try? Wire.decode(AttachmentError.self, from: response.body), !refusal.error.isEmpty {
+                throw SeamError(status: response.status, message: refusal.error)
+            }
             throw SeamError(status: response.status, message: "\(method) \(path) failed: \(response.status)")
         }
         if response.status == 204 || response.body.isEmpty { return (response.status, nil) }
@@ -222,6 +228,16 @@ public final class Seam: Sendable {
 
     public func start(_ id: String, _ request: StartSessionRequest) async throws -> Bool {
         try await post("api/seam/sessions/\(id)/start", request)
+    }
+
+    /// One file into the session's workspace, streamed from disk as the body.
+    /// Nil when the session is not found; a refusal (too large, unreadable)
+    /// throws with the server's reason.
+    public func upload(_ id: String, name: String, file: URL) async throws -> FileAttachment? {
+        let path = "api/seam/sessions/\(encodeURIComponent(id))/uploads?name=\(encodeURIComponent(name))"
+        let (status, body) = try await requestRaw("POST", path, bodyFile: file, contentType: "application/octet-stream")
+        guard status != 404, let body else { return nil }
+        return try? Wire.decode(FileAttachment.self, from: body)
     }
 
     /// False when no turn is in flight — the caller should start one instead.

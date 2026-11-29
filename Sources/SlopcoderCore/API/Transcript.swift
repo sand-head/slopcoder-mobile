@@ -52,11 +52,14 @@ public struct UserItem: Hashable, Sendable {
     public var steering: Bool
     /// What rode with the prompt, inline as the seam persisted it.
     public var images: [ImageAttachment]
+    /// Workspace files attached to the prompt, by reference.
+    public var files: [FileAttachment]
 
-    public init(text: String, steering: Bool, images: [ImageAttachment]) {
+    public init(text: String, steering: Bool, images: [ImageAttachment], files: [FileAttachment] = []) {
         self.text = text
         self.steering = steering
         self.images = images
+        self.files = files
     }
 }
 
@@ -470,7 +473,8 @@ public struct TranscriptFolder: Sendable {
             add(item(.user(UserItem(
                 text: str("text"),
                 steering: envelope.kind == "SteeringPrompt",
-                images: readImages(payload["images"])
+                images: readImages(payload["images"]),
+                files: readFiles(payload["files"])
             ))))
 
         case "AssistantText":
@@ -701,6 +705,20 @@ private func readImages(_ raw: JSONValue) -> [ImageAttachment] {
               let base64Data = entry["base64Data"].string, !base64Data.isEmpty
         else { return nil }
         return ImageAttachment(mediaType: mediaType, base64Data: base64Data)
+    }
+}
+
+/// A prompt's attached files as the seam persisted them; an entry without a
+/// name is dropped. Nothing for prompts from before file attachments existed.
+private func readFiles(_ raw: JSONValue) -> [FileAttachment] {
+    raw.arrayValue.compactMap { entry in
+        guard let name = entry["name"].string, !name.isEmpty else { return nil }
+        return FileAttachment(
+            name: name,
+            mediaType: entry["mediaType"].stringValue,
+            size: Int64(entry["size"].double ?? 0),
+            path: entry["path"].stringValue
+        )
     }
 }
 

@@ -47,10 +47,15 @@ public final class SessionModel {
     public var draft = ""
     public private(set) var pendingImages: [PendingImage] = []
     public private(set) var imageError: String?
+    /// Files already uploaded into the workspace, waiting to ride the next prompt.
+    public private(set) var pendingFiles: [FileAttachment] = []
+    /// Names of the files still uploading, in the order they were picked.
+    public private(set) var uploadingFiles: [String] = []
+    public private(set) var fileError: String?
     public private(set) var sending = false
     public private(set) var sendError: String?
     public var jumpNotice: String?
-    /// Photos that a steer could not carry, and are waiting for the next turn.
+    /// Photos and files that a steer could not carry, and are waiting for the next turn.
     public private(set) var photosHeld: String?
     public private(set) var jumpSearching = false
     public private(set) var models: [ModelCandidate] = []
@@ -177,7 +182,50 @@ public final class SessionModel {
 
     public func removeImage(_ key: String) {
         pendingImages.removeAll { $0.key == key }
-        if pendingImages.isEmpty { photosHeld = nil }
+        if pendingImages.isEmpty && pendingFiles.isEmpty { photosHeld = nil }
+    }
+
+    /// Room left for files, counting the ones still uploading.
+    public var fileRoom: Int { FileRules.maxFiles - pendingFiles.count - uploadingFiles.count }
+
+    /// Upload one picked file into the session's workspace, streamed from
+    /// `file` on disk. It joins the composer once the server has it; a refusal
+    /// is said beside the composer. A `temporary` copy is deleted afterwards,
+    /// whatever happened.
+    public func attachFile(name: String, file: URL, size: Int64, temporary: Bool = false) async {
+        defer { if temporary { try? FileManager.default.removeItem(at: file) } }
+        let name = name.isEmpty ? "file" : name
+        if fileRoom <= 0 {
+            fileError = FileRules.tooMany
+            return
+        }
+        if let problem = FileRules.problem(name: name, size: size) {
+            fileError = problem
+            return
+        }
+        guard let seam = seam() else { return }
+        fileError = nil
+        uploadingFiles.append(name)
+        defer { if let at = uploadingFiles.firstIndex(of: name) { uploadingFiles.remove(at: at) } }
+        do {
+            guard let file = try await seam.upload(sessionId, name: name, file: file) else {
+                fileError = "The session did not accept \(name)."
+                return
+            }
+            pendingFiles.append(file)
+        } catch {
+            fileError = describe(error)
+        }
+    }
+
+    /// A reason a file could not even be read off the phone, said like a refusal.
+    public func refuseFile(_ problem: String) {
+        fileError = problem
+    }
+
+    public func removeFile(_ path: String) {
+        pendingFiles.removeAll { $0.path == path }
+        if pendingFiles.isEmpty && pendingImages.isEmpty { photosHeld = nil }
     }
 
     /// The slash menu's commands, the first time a slash is typed.
@@ -243,7 +291,7 @@ public final class SessionModel {
     }
 
     public func send() async {
-        guard let seam = seam(), let state, !sending else { return }
+        guard let seam = seam(), let state, !sending, uploadingFiles.isEmpty else { return }
         let typed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         if typed.isEmpty { return }
         sending = true
@@ -261,22 +309,27 @@ public final class SessionModel {
             }
             // Steering is refused when the turn has just ended; start one instead.
             if running, try await seam.steer(sessionId, SteerRequest(prompt: prompt)) {
-                // A steer is text only (SteerRequest has no images), so the
-                // photos wait for the next turn — said, so they are not a
+                // A steer is text only (SteerRequest has no images or files),
+                // so they wait for the next turn — said, so they are not a
                 // silent no-op.
-                photosHeld = Self.photosHeld(pendingImages.count)
+                photosHeld = Self.photosHeld(pendingImages.count, files: pendingFiles.count)
                 return
             }
             let sent = pendingImages
+            let sentFiles = pendingFiles
             let started = try await seam.start(sessionId, StartSessionRequest(
                 prompt: prompt,
                 selection: options?.selection ?? TranscriptLayout.turnOptions(state).selection,
-                images: sent.isEmpty ? nil : sent.map(\.attachment)
+                images: sent.isEmpty ? nil : sent.map(\.attachment),
+                files: sentFiles.isEmpty ? nil : sentFiles
             ))
             if !started { throw SeamError(status: 404, message: "The session did not accept the message.") }
             let keys = Set(sent.map(\.key))
             pendingImages.removeAll { keys.contains($0.key) }
+            let paths = Set(sentFiles.map(\.path))
+            pendingFiles.removeAll { paths.contains($0.path) }
             imageError = nil
+            fileError = nil
         } catch {
             // What was typed comes back, ahead of anything typed since.
             draft = draft.isEmpty ? typed : "\(typed)\n\n\(draft)"
@@ -285,11 +338,14 @@ public final class SessionModel {
         }
     }
 
-    static func photosHeld(_ count: Int) -> String? {
-        switch count {
-        case 0: return nil
-        case 1: return "Steering sends text only, so the photo stays here for your next message."
-        default: return "Steering sends text only, so the \(count) photos stay here for your next message."
+    static func photosHeld(_ count: Int, files: Int = 0) -> String? {
+        switch (count, files) {
+        case (0, 0): return nil
+        case (1, 0): return "Steering sends text only, so the photo stays here for your next message."
+        case (_, 0): return "Steering sends text only, so the \(count) photos stay here for your next message."
+        case (0, 1): return "Steering sends text only, so the file stays here for your next message."
+        case (0, _): return "Steering sends text only, so the \(files) files stay here for your next message."
+        default: return "Steering sends text only, so the \(count + files) attachments stay here for your next message."
         }
     }
 

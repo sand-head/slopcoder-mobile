@@ -105,6 +105,13 @@ final class SessionServer {
     }
 }
 
+/// A file on disk holding `bytes`, as the picker's temporary copy would be.
+private func tempFile(_ bytes: [UInt8]) throws -> URL {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try Data(bytes).write(to: url)
+    return url
+}
+
 private func image(_ key: String) -> PendingImage {
     PendingImage(key: key, mediaType: "image/png", base64Data: "QUJD")
 }
@@ -194,6 +201,78 @@ private func image(_ key: String) -> PendingImage {
         // The turn ended in between: this starts one, and the photo goes with it.
         await model.send()
         #expect(server.body("/start")["images"].array?.count == 1)
+        #expect(model.photosHeld == nil)
+        server.finish(model)
+    }
+
+    @Test func aFileIsUploadedThenRidesTheNextTurn() async throws {
+        let server = SessionServer()
+        server.answers = [("/uploads", 200, #"{"name":"clip.mov","mediaType":"video/quicktime","size":3,"path":".slop/uploads/s1/ab12cd-clip.mov"}"#)]
+        let model = try await server.model()
+        let picked = try tempFile([1, 2, 3])
+        await model.attachFile(name: "clip one.mov", file: picked, size: 3, temporary: true)
+
+        let upload = try #require(server.calls("/uploads").last)
+        #expect(upload.url == "https://s/api/seam/sessions/s1/uploads?name=clip%20one.mov")
+        #expect(upload.headers["Content-Type"] == "application/octet-stream")
+        // Streamed from the file, never held as a body; the temporary copy is gone after.
+        #expect(upload.bodyFile == picked)
+        #expect(upload.body == nil)
+        #expect(!FileManager.default.fileExists(atPath: picked.path))
+        #expect(model.pendingFiles.map(\.name) == ["clip.mov"])
+        #expect(model.uploadingFiles.isEmpty)
+
+        model.draft = "what happens at 0:02?"
+        await model.send()
+        let files = server.body("/start")["files"].arrayValue
+        #expect(files.count == 1)
+        #expect(files.first?["path"] == ".slop/uploads/s1/ab12cd-clip.mov")
+        #expect(files.first?["mediaType"] == "video/quicktime")
+        #expect(model.pendingFiles.isEmpty)
+        server.finish(model)
+    }
+
+    @Test func aFileTooLargeOrEmptyIsRefusedWithoutUploading() async throws {
+        let server = SessionServer()
+        let model = try await server.model()
+        let huge = try tempFile([1])
+        await model.attachFile(name: "huge.mov", file: huge, size: FileRules.maxFileBytes + 1, temporary: true)
+        #expect(model.fileError == "huge.mov is over 1 GB.")
+        #expect(server.calls("/uploads").isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: huge.path))
+        await model.attachFile(name: "empty.bin", file: try tempFile([]), size: 0)
+        #expect(model.fileError == "empty.bin is empty.")
+        #expect(FileRules.problem(name: "max.mov", size: FileRules.maxFileBytes) == nil)
+        #expect(FileRules.sizeLabel(FileRules.maxFileBytes) == "1.00 GB")
+        server.finish(model)
+    }
+
+    @Test func theServersReasonForARefusedUploadIsShown() async throws {
+        let server = SessionServer()
+        server.answers = [("/uploads", 413, #"{"error":"huge.mov is larger than 1 GB.","file":"huge.mov"}"#)]
+        let model = try await server.model()
+        await model.attachFile(name: "huge.mov", file: try tempFile([1]), size: 1)
+        #expect(model.fileError == "huge.mov is larger than 1 GB.")
+        #expect(model.pendingFiles.isEmpty)
+        #expect(model.uploadingFiles.isEmpty)
+        server.finish(model)
+    }
+
+    @Test func aSteerLeavesTheFilesForTheNextTurn() async throws {
+        let server = SessionServer()
+        server.status = 1
+        server.answers = [("/uploads", 200, #"{"name":"a.zip","mediaType":"application/zip","size":1,"path":"p/a.zip"}"#)]
+        let model = try await server.model()
+        await model.attachFile(name: "a.zip", file: try tempFile([1]), size: 1)
+        model.addImages([image("a")], problem: nil)
+        model.draft = "also this"
+        await model.send()
+        #expect(server.calls("/start").isEmpty)
+        #expect(model.pendingFiles.count == 1)
+        #expect(model.photosHeld == "Steering sends text only, so the 2 attachments stay here for your next message.")
+        model.removeImage("a")
+        #expect(model.photosHeld != nil)
+        model.removeFile("p/a.zip")
         #expect(model.photosHeld == nil)
         server.finish(model)
     }

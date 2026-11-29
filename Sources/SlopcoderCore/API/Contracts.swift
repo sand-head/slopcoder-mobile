@@ -958,19 +958,65 @@ public struct ImageAttachment: Codable, Hashable, Sendable {
     }
 }
 
+/// A file uploaded into the session's workspace (`POST …/uploads`); a prompt
+/// carries this reference, never the bytes. `size` is in bytes.
+public struct FileAttachment: Codable, Hashable, Sendable, Identifiable {
+    public var name: String
+    public var mediaType: String
+    public var size: Int64
+    public var path: String
+
+    public var id: String { path }
+
+    public init(name: String = "", mediaType: String = "", size: Int64 = 0, path: String = "") {
+        self.name = name
+        self.mediaType = mediaType
+        self.size = size
+        self.path = path
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        name = c.lenient(.name) ?? ""
+        mediaType = c.lenient(.mediaType) ?? ""
+        size = c.lenient(.size) ?? 0
+        path = c.lenient(.path) ?? ""
+    }
+}
+
+/// Why an upload or an attachment was refused; `file` names the file when one is the problem.
+public struct AttachmentError: Codable, Hashable, Sendable {
+    public var error: String
+    public var file: String?
+
+    public init(error: String = "", file: String? = nil) {
+        self.error = error
+        self.file = file
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        error = c.lenient(.error) ?? ""
+        file = c.lenient(.file)
+    }
+}
+
 public struct StartSessionRequest: Codable, Hashable, Sendable {
     public var prompt: String
     public var selection: ModelSelection
     public var images: [ImageAttachment]?
+    public var files: [FileAttachment]?
 
     public init(
         prompt: String = "",
         selection: ModelSelection = ModelSelection(),
-        images: [ImageAttachment]? = nil
+        images: [ImageAttachment]? = nil,
+        files: [FileAttachment]? = nil
     ) {
         self.prompt = prompt
         self.selection = selection
         self.images = images
+        self.files = files
     }
 
     public init(from decoder: Decoder) throws {
@@ -978,6 +1024,7 @@ public struct StartSessionRequest: Codable, Hashable, Sendable {
         prompt = c.lenient(.prompt) ?? ""
         selection = c.lenient(.selection) ?? ModelSelection()
         images = c.lenient(.images)
+        files = c.lenient(.files)
     }
 }
 

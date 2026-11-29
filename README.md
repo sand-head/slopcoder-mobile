@@ -28,7 +28,9 @@ access to the device credential.
 - Sign in with a password, or by scanning a pairing code from the web UI
 - Create a session: repo search, remote nodes, model, facet, thinking level, approval mode — the
   thinking dial offers what the chosen model offers (no Off on a model that always thinks)
-- Attach photos to a message, from the library or the camera, and see them in the transcript
+- Attach photos to a message, from the library or the camera, and see them in the transcript;
+  attach any other file or a video too (from Files or the photo library), uploaded into the
+  session's workspace
 - Watch a turn stream in, steer it mid-flight, stop it; open the session's terminal
 - Answer permission approvals and agent questions
 - Read a session's code reviews: findings with the lines they anchor to, dismiss or reopen

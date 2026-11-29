@@ -290,6 +290,11 @@ struct TranscriptRow: View {
         VStack(alignment: .trailing, spacing: 4) {
             VStack(alignment: .leading, spacing: 6) {
                 if !user.images.isEmpty { PromptImages(images: user.images) }
+                if !user.files.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(user.files) { file in FileLabel(file: file) }
+                    }
+                }
                 if !user.text.isEmpty {
                     Text(user.text)
                         .font(AppFont.sans(Reading.userSize))

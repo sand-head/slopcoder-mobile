@@ -8,12 +8,16 @@ public struct HTTPRequest: Sendable, Equatable {
     public var url: String
     public var headers: [String: String]
     public var body: Data?
+    /// A body streamed from disk instead of held in memory: an upload that may
+    /// be a gigabyte. Takes the place of `body` when set.
+    public var bodyFile: URL?
 
-    public init(method: String, url: String, headers: [String: String] = [:], body: Data? = nil) {
+    public init(method: String, url: String, headers: [String: String] = [:], body: Data? = nil, bodyFile: URL? = nil) {
         self.method = method
         self.url = url
         self.headers = headers
         self.body = body
+        self.bodyFile = bodyFile
     }
 }
 
@@ -50,9 +54,19 @@ public struct URLSessionTransport: HTTPTransport {
         var urlRequest = URLRequest(url: url)
         urlRequest.httpMethod = request.method
         for (name, value) in request.headers { urlRequest.setValue(value, forHTTPHeaderField: name) }
-        urlRequest.httpBody = request.body
-
-        let (data, response) = try await session.data(for: urlRequest)
+        let (data, response): (Data, URLResponse)
+        if let file = request.bodyFile {
+            #if canImport(FoundationNetworking)
+            // Linux has no streamed upload; only tests and tools run here.
+            urlRequest.httpBody = try Data(contentsOf: file)
+            (data, response) = try await session.data(for: urlRequest)
+            #else
+            (data, response) = try await session.upload(for: urlRequest, fromFile: file)
+            #endif
+        } else {
+            urlRequest.httpBody = request.body
+            (data, response) = try await session.data(for: urlRequest)
+        }
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         var headers: [String: String] = [:]
         for (name, value) in http.allHeaderFields {

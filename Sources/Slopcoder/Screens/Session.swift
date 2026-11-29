@@ -225,7 +225,7 @@ private struct SessionView: View {
                     action: screen.composerAction,
                     onAction: { Task { await screen.send() } },
                     busy: screen.sending,
-                    disabled: screen.draftIsEmpty,
+                    disabled: screen.draftIsEmpty || !screen.uploadingFiles.isEmpty,
                     running: screen.running,
                     onStop: screen.stop,
                     stopping: state?.stopRequested ?? false,
@@ -238,6 +238,17 @@ private struct SessionView: View {
                         error: screen.imageError,
                         onAdd: { added, problem in withAnimation { screen.addImages(added, problem: problem) } },
                         onRemove: { key in withAnimation { screen.removeImage(key) } }
+                    ),
+                    files: ComposerFiles(
+                        pending: screen.pendingFiles,
+                        uploading: screen.uploadingFiles,
+                        error: screen.fileError,
+                        room: screen.fileRoom,
+                        onPick: { picked in
+                            Task { await screen.attachFile(name: picked.name, file: picked.url, size: picked.size, temporary: true) }
+                        },
+                        onRefuse: { problem in screen.refuseFile(problem) },
+                        onRemove: { path in withAnimation { screen.removeFile(path) } }
                     ),
                     commands: ComposerCommands(list: screen.commands, onNeeded: screen.loadCommands)
                 )
