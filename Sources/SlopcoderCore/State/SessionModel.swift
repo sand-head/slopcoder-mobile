@@ -164,6 +164,7 @@ public final class SessionModel {
         let opened = storeSleep.map { SessionStore(seam: seam, hub: hub, id: sessionId, sleep: $0, isActive: isActive) }
             ?? SessionStore(seam: seam, hub: hub, id: sessionId, isActive: isActive)
         opened.surfaces.openURL = openLink
+        opened.onSurfaceErrors = { [weak self] messages in self?.reportSurfaceErrors(messages) }
         store = opened
         async let modelList = try? seam.models()
         async let facetList = try? seam.facets()
@@ -431,6 +432,19 @@ public final class SessionModel {
         if next.failed { feedback.error() }
         book.setPress(surfaceId, next)
         store.surfacesChanged()
+    }
+
+    /// Sends what a surface's renderer hit to the agent, quietly: nothing is
+    /// shown, and a failure to send is dropped. Never for a surface that
+    /// cannot be pressed here (an archived session, a sub-session's).
+    func reportSurfaceErrors(_ messages: [String]) {
+        guard canPress, let seam = seam() else { return }
+        let sessionId = self.sessionId
+        Task {
+            for message in messages {
+                _ = try? await seam.sendSurfaceMessage(sessionId, SurfaceMessageRequest(messageJson: message))
+            }
+        }
     }
 
     /// Presses the server held for an Antigravity turn, by surface, with the

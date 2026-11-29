@@ -97,7 +97,13 @@ public final class SessionStore {
             return filled
         }
         rows = groupSubagents(items)
+        if surfaces.hasErrors { onSurfaceErrors?(surfaces.takeErrors()) }
     }
+
+    /// Hands on what the surfaces' renderer hit, as `error` messages to send.
+    /// Unset, nothing is reported: a store only watched (a sub-session's card)
+    /// keeps its problems to itself.
+    @ObservationIgnored public var onSurfaceErrors: (@MainActor ([String]) -> Void)?
 
     /// Something a surface shows changed here (a keystroke, a press's answer).
     public func surfacesChanged() {

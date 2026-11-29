@@ -190,6 +190,37 @@ private func value(_ book: SurfaceBook, _ id: String = "form") -> String? {
         #expect(action["action"]["userMessage"] == "Deploy now")
     }
 
+    @Test func whatTheRendererHitsIsReportedOnceAndCapped() throws {
+        let broken: JSONValue = ["version": "1.0", "createSurface": [
+            "surfaceId": "form", "catalogId": .string(basic),
+            "components": [
+                ["id": "root", "component": "Column", "children": ["a", "b"]],
+                ["id": "a", "component": "Text", "text": ["@call": "noSuchFunction"]],
+                ["id": "b", "component": "TextField", "label": "x", "value": ["@path": "/x"]],
+            ],
+        ]]
+        let book = SurfaceBook()
+        book.ingest([messages(1, revision: 1, [broken])])
+        let tree = try #require(book.item("form", folded: SurfaceItem(surfaceId: "form", revision: 1)).tree)
+        let reports = book.takeErrors()
+        #expect(reports.count == 1)
+        let report = try #require(JSONValue.parse(reports[0]))
+        #expect(report["version"] == "1.0")
+        #expect(report["error"]["surfaceId"] == "form")
+        #expect(report["error"]["code"] == "EXPRESSION_ERROR")
+        // Drawing it again, typing beside it: the same problem is not reported twice.
+        let field = try #require(tree.ordered.first { $0.componentId == "b" })
+        book.write("form", node: field.id, "typed")
+        _ = book.item("form", folded: SurfaceItem(surfaceId: "form", revision: 1))
+        #expect(book.takeErrors().isEmpty)
+
+        var capped = SurfaceErrorReports()
+        for index in 0..<50 {
+            capped.add(["version": "1.0", "error": ["code": "EXPRESSION_ERROR", "surfaceId": "s", "path": .string("/components/\(index)"), "message": "x"]])
+        }
+        #expect(capped.take().count == SurfaceErrorReports.perSurface)
+    }
+
     @Test func refusalsAreSaidInWords() {
         #expect(SurfacePressWords.notice(SurfaceMessageResult(accepted: false, code: "STALE_SURFACE")).notice
             == "This changed since you saw it. Look it over and press again.")
@@ -262,6 +293,22 @@ private func scrollback(_ events: [AgentEventEnvelope]) -> String {
         #expect(after.press.failed)
         #expect(after.press.notice == "This changed since you saw it. Look it over and press again.")
         #expect(server.felt.names.last == "error")
+        server.finish(model)
+    }
+
+    @Test func rendererErrorsAreSentQuietly() async throws {
+        let broken: JSONValue = ["version": "1.0", "createSurface": [
+            "surfaceId": "form", "catalogId": .string(basic),
+            "components": [["id": "root", "component": "Text", "text": ["@call": "noSuchFunction"]]],
+        ]]
+        let server = server([messages(0, revision: 1, [broken])], answer: (200, #"{"accepted":true,"delivery":"recorded"}"#))
+        let model = try await server.model()
+        #expect(await settled { server.calls("/surfaces/messages").count == 1 })
+        let sent = server.body("/surfaces/messages")
+        #expect(JSONValue.parse(sent["messageJson"].stringValue)?["error"]["code"] == "EXPRESSION_ERROR")
+        #expect(sent["revision"] == .null || !sent.has("revision"))
+        // Nothing is said on the surface about it.
+        #expect(model.store?.items.compactMap(\.surface).first?.press == SurfacePress())
         server.finish(model)
     }
 

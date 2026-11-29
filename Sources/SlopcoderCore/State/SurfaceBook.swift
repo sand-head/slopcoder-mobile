@@ -43,6 +43,9 @@ public final class SurfaceBook {
     }
 
     private var entries: [String: Entry] = [:]
+    /// Problems the processors met, as renderer-to-agent `error` messages,
+    /// waiting to be reported (see `takeErrors`).
+    private var reports = SurfaceErrorReports()
     /// The ordinals already looked at: a contiguous range, grown at both ends.
     private var scanned: Range<Int>?
 
@@ -87,6 +90,14 @@ public final class SurfaceBook {
         // Cannot throw: the catalogs' ids are distinct.
         guard let processor = try? A2UIMessageProcessor(catalogs: catalogs) else { return nil }
         processor.now = now
+        // What the renderer hits — a failed expression, an integrity problem —
+        // is the agent's to hear about, once per (surface, code, path).
+        // Nothing is routed to the agent from here (the server answers every
+        // agent function UNKNOWN_FUNCTION): such a call fails rather than waits.
+        processor.rpc.reachable = { false }
+        processor.onOutbound.subscribe { [weak self] message in
+            if message.has("error") { self?.reports.add(message) }
+        }
         processor.openURL = { [weak self] url in
             guard SurfaceLinks.isAllowed(url) else { return false }
             Task { @MainActor in self?.openURL?(url) }
@@ -250,6 +261,43 @@ public final class SurfaceBook {
     }
 
     public func pressState(_ surfaceId: String) -> SurfacePress { entries[surfaceId]?.press ?? SurfacePress() }
+
+    /// The error reports waiting to be sent, as `messageJson` texts, emptied.
+    public func takeErrors() -> [String] { reports.take() }
+    public var hasErrors: Bool { reports.hasPending }
+}
+
+/// Renderer errors on their way to the server: each (surface, code, path)
+/// once, as the server de-duplicates them, and no more than a few per
+/// surface and per session, so a broken surface cannot flood anything.
+public struct SurfaceErrorReports: Sendable {
+    public static let perSurface = 8
+    public static let perSession = 32
+
+    private var seen = Set<String>()
+    private var bySurface: [String: Int] = [:]
+    private var total = 0
+    private var pending: [String] = []
+
+    public init() {}
+
+    public var hasPending: Bool { !pending.isEmpty }
+
+    public mutating func add(_ message: JSONValue) {
+        let error = message["error"]
+        let surfaceId = error["surfaceId"].stringValue
+        guard !surfaceId.isEmpty else { return }
+        let key = [surfaceId, error["code"].stringValue, error["path"].stringValue].joined(separator: "\u{1}")
+        guard total < Self.perSession, bySurface[surfaceId, default: 0] < Self.perSurface, seen.insert(key).inserted else { return }
+        bySurface[surfaceId, default: 0] += 1
+        total += 1
+        pending.append(message.serialized())
+    }
+
+    public mutating func take() -> [String] {
+        defer { pending.removeAll() }
+        return pending
+    }
 }
 
 /// The links a surface may open: the server's markdown allow-list
