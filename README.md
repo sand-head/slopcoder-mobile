@@ -81,8 +81,9 @@ Sources/
   Slopcoder/                  the app: SwiftUI. Compiles only against Apple's SDK.
     Kit/ Theme/               the design system
     Screens/                  one file per screen; Settings/ has the eleven pages
-    Transcript/               transcript rows and tool cards
-    A2UI/                     the SwiftUI renderer for A2UI surfaces
+    Transcript/               transcript rows
+    A2UI/                     the SwiftUI renderer for A2UI surfaces: the basic catalog, and the
+                              transcript catalog tool cards are drawn with
     Platform/                 Keychain, push registration, camera, haptics
     Intents/                  Siri and Shortcuts
   NotificationService/        the extension that decrypts a push before iOS shows it
@@ -385,6 +386,9 @@ Verified, on Linux, by `swift test`:
 - The A2UI core against upstream's 1.0 conformance suites (every case run or skipped with
   a reason; `swift test --filter A2UI` prints the counts) and slopcoder's shared fixtures,
   copied byte for byte from the slopcoder repo and replayed by the C# core too.
+- Tool cards as surfaces: the adapter (`ToolCardSurface`) reproduces the web's output byte
+  for byte for all 162 surfaces of `Fixtures/tool-card-surfaces.json` (a copy of the
+  slopcoder repo's), each valid under strict validation with both catalogs.
 - Surfaces in the transcript: folding `SurfaceMessages` in order, refolding without losing
   what was typed, fetching a surface made before the loaded window, an old server without
   the routes, and a press built, sent, refused and recorded — through the real
