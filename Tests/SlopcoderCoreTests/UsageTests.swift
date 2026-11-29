@@ -191,7 +191,17 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         #expect(try await seam(transport).limitAlerts() == nil)
         #expect(try await seam(transport).saveLimitAlerts(.default) == nil)
     }
+
+    /// An answer that cannot be read is an error, never the defaults: shown as
+    /// stored, they would be written over what the server has by the next switch.
+    @Test func treatsAnUnreadableAlertAnswerAsAnError() async {
+        await #expect(throws: SeamError.self) { try await seam(FakeTransport(.json(200, "<html>"))).limitAlerts() }
+        await #expect(throws: SeamError.self) { try await seam(FakeTransport(.json(200, ""))).limitAlerts() }
+        await #expect(throws: SeamError.self) { try await seam(FakeTransport(.json(200, "[1]"))).saveLimitAlerts(.default) }
+        await #expect(throws: SeamError.self) { try await seam(FakeTransport(.json(204))).saveLimitAlerts(.default) }
+    }
 }
+
 
 @Suite struct UsageNumberTests {
     @Test func wordsMoney() {
@@ -622,10 +632,12 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         #expect(model.dimmed == false && model.shownRange == .days90)
     }
 
-    private func alertsTransport(failing: Bool = false) -> RoutedTransport {
-        RoutedTransport { request in
+    /// The server, as far as alerts go: it stores what it is sent, clamped, and
+    /// takes `putDelay` to answer a save — during which, like URLSession, a
+    /// cancelled request fails as cancelled.
+    private func alertsTransport(failing: Bool = false, putDelay: Duration = .milliseconds(80)) -> RoutedTransport {
+        RoutedTransport(delay: { $0.method == "PUT" ? putDelay : .zero }) { request in
             if request.method == "PUT" {
-                // The server answers what it stored, clamped.
                 guard !failing, let body = request.body.flatMap(JSONValue.parse) else { return (500, "") }
                 let threshold = min(95, body["thresholdPercent"].int ?? 80)
                 return (200, #"{"enabled":\#(body["enabled"].boolValue),"thresholdPercent":\#(threshold),"onForecast":\#(body["onForecast"].boolValue)}"#)
@@ -638,40 +650,101 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         transport.calls.filter { $0.method == "PUT" }.compactMap { $0.body.flatMap(JSONValue.parse) }
     }
 
-    /// A threshold stepped through several values is saved once, when it settles.
-    @Test func savesTheThresholdOnceItSettles() async {
-        let transport = alertsTransport()
+    private func alertsModel(_ transport: RoutedTransport, settle: Duration = .milliseconds(60)) -> UsageModel {
         let seam = Seam(baseUrl: "https://s", apiKey: "k", transport: transport)
-        let model = UsageModel(seam: { seam }, context: { noon }, settle: .milliseconds(60))
+        return UsageModel(seam: { seam }, context: { noon }, settle: settle)
+    }
+
+    @Test func aSwitchSaves() async {
+        let transport = alertsTransport()
+        let model = alertsModel(transport)
+        await model.loadAlerts()
+        model.editAlerts(PlanLimitAlertSettings(enabled: false))
+        #expect(await settled { !model.alertsSaving && model.alerts?.enabled == false })
+        #expect(model.alertsDraft?.enabled == false)
+        #expect(model.alertsSaveError == nil)
+        #expect(puts(transport).map { $0["enabled"] } == [false])
+    }
+
+    @Test func aSettledThresholdSavesOnce() async {
+        let transport = alertsTransport()
+        let model = alertsModel(transport)
         await model.loadAlerts()
         for threshold in [85, 90, 95] {
             model.editAlerts(PlanLimitAlertSettings(thresholdPercent: threshold), settles: true)
         }
         #expect(model.alertsDraft?.thresholdPercent == 95)
-        #expect(await settled { model.alerts?.thresholdPercent == 95 })
+        #expect(await settled { !model.alertsSaving && model.alerts?.thresholdPercent == 95 })
+        #expect(model.alertsSaveError == nil)
         #expect(puts(transport).map { $0["thresholdPercent"] } == [95])
-
-        // A switch does not wait.
-        model.editAlerts(PlanLimitAlertSettings(enabled: false, thresholdPercent: 95))
-        #expect(await settled { model.alerts?.enabled == false })
-        #expect(puts(transport).count == 2)
     }
 
-    /// What has not settled when the sheet goes is saved then, once.
-    @Test func savesWhatIsLeftWhenTheSheetGoes() async {
+    /// The sheet going while a save is on the wire does not cancel it.
+    @Test func closingTheSheetMidSaveStillSaves() async {
+        let transport = alertsTransport(putDelay: .milliseconds(150))
+        let model = alertsModel(transport)
+        await model.loadAlerts()
+        model.editAlerts(PlanLimitAlertSettings(onForecast: false))
+        #expect(await settled { puts(transport).count == 1 })
+        // What the sheet does as it goes, from a task that is itself cancelled.
+        let closing = Task { await model.flushAlerts() }
+        closing.cancel()
+        await closing.value
+        await model.flushAlerts()
+        #expect(model.alerts?.onForecast == false)
+        #expect(model.alertsDraft == model.alerts)
+        #expect(model.alertsSaveError == nil)
+        #expect(puts(transport).count == 1)
+    }
+
+    /// An edit made while a save is on the wire is saved after it, not lost.
+    @Test func aNewerEditMidSaveIsSavedAfterIt() async {
+        let transport = alertsTransport(putDelay: .milliseconds(100))
+        let model = alertsModel(transport)
+        await model.loadAlerts()
+        model.editAlerts(PlanLimitAlertSettings(thresholdPercent: 85))
+        #expect(await settled { puts(transport).count == 1 })
+        model.editAlerts(PlanLimitAlertSettings(thresholdPercent: 85, onForecast: false))
+        #expect(await settled { !model.alertsSaving && model.alerts?.onForecast == false })
+        #expect(model.alerts == PlanLimitAlertSettings(thresholdPercent: 85, onForecast: false))
+        #expect(model.alertsSaveError == nil)
+        #expect(puts(transport).map { [$0["thresholdPercent"], $0["onForecast"]] } == [[85, true], [85, false]])
+    }
+
+    /// A threshold still settling when the sheet goes is saved then, once.
+    @Test func closingTheSheetSavesAThresholdStillSettling() async {
         let transport = alertsTransport()
-        let seam = Seam(baseUrl: "https://s", apiKey: "k", transport: transport)
-        let model = UsageModel(seam: { seam }, context: { noon }, settle: .seconds(30))
+        let model = alertsModel(transport, settle: .seconds(30))
         await model.loadAlerts()
         model.editAlerts(PlanLimitAlertSettings(thresholdPercent: 97), settles: true)
         // Clamped as it is edited, as the server would.
         #expect(model.alertsDraft?.thresholdPercent == 95)
+        #expect(puts(transport).isEmpty)
         await model.flushAlerts()
         #expect(puts(transport).map { $0["thresholdPercent"] } == [95])
         #expect(model.alerts == model.alertsDraft)
         // Nothing left to save: a second flush sends nothing.
         await model.flushAlerts()
         #expect(puts(transport).count == 1)
+    }
+
+    /// Settings that cannot be read are an error, not the defaults; the row
+    /// stays to say so, and nothing is shown as stored.
+    @Test func unreadableAlertSettingsAreShownAsAnError() async {
+        let transport = RoutedTransport { request in request.method == "PUT" ? (200, "nonsense") : (200, "<html>") }
+        let model = alertsModel(transport)
+        await model.loadAlerts()
+        #expect(model.alerts == nil && model.alertsDraft == nil)
+        #expect(model.alertsTrouble == .failed("The server's alert settings could not be read."))
+        #expect(model.alertsSupported)
+
+        transport.route { request in request.method == "PUT" ? (200, "nonsense") : (200, #"{"enabled":true,"thresholdPercent":80,"onForecast":true}"#) }
+        await model.loadAlerts()
+        #expect(model.alertsTrouble == nil)
+        model.editAlerts(PlanLimitAlertSettings(enabled: false))
+        #expect(await settled { model.alertsSaveError != nil })
+        #expect(model.alertsDraft == model.alerts && model.alerts?.enabled == true)
+        #expect(model.alertsSaveError == "Not saved: The server's alert settings could not be read. Still at 80%, and on a forecast.")
     }
 
     /// A save that fails puts the sheet back to what the server has, and says so.

@@ -13,9 +13,11 @@
 //
 // Alert settings are edited as a draft the sheet shows, and saved once the
 // value settles: at once for a switch, after a short pause for the threshold,
-// and whatever is left when the sheet goes. A failed save puts the draft back
-// to what the server has and says so, so the sheet never shows a setting that
-// is not stored.
+// and whatever is left when the sheet goes. Two tasks, owned apart: the pause
+// may be cancelled by a newer edit, the save never is — not by a newer edit,
+// not by the sheet going — and it goes round again for any draft newer than
+// the one it sent. A failed save puts the draft back to what the server has
+// and says so, so the sheet never shows a setting that is not stored.
 
 import Foundation
 import Observation
@@ -68,7 +70,10 @@ public final class UsageModel {
 
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var pendingAnalytics: Task<Void, Never>?
-    @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    /// Waiting for a threshold to sit still. Cancelled by a newer edit; it has sent nothing.
+    @ObservationIgnored private var settling: Task<Void, Never>?
+    /// The save running now. Never cancelled.
+    @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private let seam: @MainActor () -> Seam?
     @ObservationIgnored private let context: @MainActor () -> TimeContext
     @ObservationIgnored private let settle: Duration
@@ -188,26 +193,45 @@ public final class UsageModel {
         var next = settings
         next.thresholdPercent = PlanLimitWords.clampThreshold(settings.thresholdPercent)
         alertsDraft = next
-        pendingSave?.cancel()
-        let delay = settles ? settle : .zero
-        pendingSave = Task {
-            if delay > .zero {
-                try? await Task.sleep(for: delay)
-                if Task.isCancelled { return }
-            }
-            await self.flushAlerts()
+        settling?.cancel()
+        settling = nil
+        guard settles, settle > .zero else {
+            startSaving()
+            return
+        }
+        let pause = settle
+        settling = Task {
+            try? await Task.sleep(for: pause)
+            // A newer edit replaced this pause; it will start its own.
+            if Task.isCancelled { return }
+            self.settling = nil
+            self.startSaving()
         }
     }
 
-    /// Saves whatever the sheet shows that the server does not have yet: when
-    /// a value settles, and when the sheet goes.
+    /// Saves whatever the sheet shows that the server does not have yet, and
+    /// waits for it: when the sheet goes. A pause still running is cut short;
+    /// a save already running is joined, never cancelled.
     public func flushAlerts() async {
-        pendingSave?.cancel()
-        pendingSave = nil
-        // A save in flight picks up any newer draft when it lands.
-        guard !alertsSaving, let seam = seam() else { return }
+        settling?.cancel()
+        settling = nil
+        startSaving()
+        await saving?.value
+    }
+
+    /// One save at a time, in a task of its own that nothing cancels. A save
+    /// already running picks up a newer draft when it lands.
+    private func startSaving() {
+        guard saving == nil, let seam = seam(), let draft = alertsDraft, draft != alerts else { return }
         alertsSaving = true
-        defer { alertsSaving = false }
+        saving = Task { await self.save(seam) }
+    }
+
+    private func save(_ seam: Seam) async {
+        defer {
+            saving = nil
+            alertsSaving = false
+        }
         while let wanted = alertsDraft, wanted != alerts {
             do {
                 guard let stored = try await seam.saveLimitAlerts(wanted) else {
@@ -225,9 +249,7 @@ public final class UsageModel {
                 // Back to what is stored, newer edits included: the sheet must
                 // not go on showing something the server does not have.
                 alertsDraft = alerts
-                if let trouble = Self.trouble(error) {
-                    alertsSaveError = PlanLimitWords.notSaved(trouble.text, stored: alerts)
-                }
+                alertsSaveError = PlanLimitWords.notSaved(Self.trouble(error)?.text ?? describe(error), stored: alerts)
                 return
             }
         }

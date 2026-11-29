@@ -550,6 +550,7 @@ public final class Seam: Sendable {
 
     static let unreadableUsage = SeamError(status: 200, message: "The server's usage figures could not be read.")
     static let unreadableLimits = SeamError(status: 200, message: "The server's plan limits could not be read.")
+    static let unreadableAlerts = SeamError(status: 200, message: "The server's alert settings could not be read.")
 
     /// Every subscription connection's limits, with pace and forecast. A server
     /// from before limits answers 404; its plan quotas (and, older still, its
@@ -569,8 +570,10 @@ public final class Seam: Sendable {
     public func limitAlerts() async throws -> PlanLimitAlertSettings? {
         let (status, data) = try await requestRaw("GET", "api/seam/usage/limit-alerts")
         if status == 404 { return nil }
-        guard let data else { return .default }
-        return (try? Wire.decode(PlanLimitAlertSettings.self, from: data)) ?? .default
+        // Never the defaults in place of an answer: the sheet would show them as
+        // stored, and the next switch would write them over what the server has.
+        guard let data, let settings = try? Wire.decode(PlanLimitAlertSettings.self, from: data) else { throw Seam.unreadableAlerts }
+        return settings
     }
 
     /// Saves and answers the settings as stored (the server clamps the threshold);
@@ -578,7 +581,9 @@ public final class Seam: Sendable {
     public func saveLimitAlerts(_ settings: PlanLimitAlertSettings) async throws -> PlanLimitAlertSettings? {
         let (status, data) = try await requestRaw("PUT", "api/seam/usage/limit-alerts", body: try Wire.encode(settings))
         if status == 404 { return nil }
-        return data.flatMap { try? Wire.decode(PlanLimitAlertSettings.self, from: $0) } ?? settings
+        // What was sent is not what was stored until the server says so.
+        guard let data, let stored = try? Wire.decode(PlanLimitAlertSettings.self, from: data) else { throw Seam.unreadableAlerts }
+        return stored
     }
 
     /// Full-text search over the caller's own past sessions — what was said, not titles.

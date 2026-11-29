@@ -67,18 +67,25 @@ final class RoutedTransport: HTTPTransport {
     }
 
     private let state: Locked<State>
+    /// How long each answer takes, by request. Like URLSession, a request whose
+    /// task is cancelled while it waits fails as cancelled rather than answering.
+    private let delay: @Sendable (HTTPRequest) -> Duration
 
-    init(_ handler: @escaping Handler) { state = Locked(State(handler: handler)) }
+    init(delay: @escaping @Sendable (HTTPRequest) -> Duration = { _ in .zero }, _ handler: @escaping Handler) {
+        state = Locked(State(handler: handler))
+        self.delay = delay
+    }
 
     func route(_ handler: @escaping Handler) { state.withLock { $0.handler = handler } }
 
     var calls: [HTTPRequest] { state.withLock { $0.calls } }
 
     func send(_ request: HTTPRequest) async throws -> HTTPResponse {
-        let (status, body): (Int, String) = state.withLock { state in
-            state.calls.append(request)
-            return state.handler(request)
-        }
+        state.withLock { $0.calls.append(request) }
+        let wait = delay(request)
+        if wait > .zero { try await Task.sleep(for: wait) }
+        try Task.checkCancellation()
+        let (status, body): (Int, String) = state.withLock { state in state.handler(request) }
         if status < 0 { throw URLError(.cannotConnectToHost) }
         return HTTPResponse(status: status, body: Data(body.utf8))
     }

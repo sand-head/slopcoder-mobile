@@ -98,9 +98,14 @@ private struct LimitsSection: View {
                             Task { await screen.refreshLimits() }
                         }
                     }
-                    if screen.alertsSupported, let alerts = screen.alerts, limits?.isEmpty == false {
+                    // Shown while the settings could not be read, too, so the
+                    // sheet can say so rather than the row quietly vanishing.
+                    if screen.alertsSupported, screen.alerts != nil || screen.alertsTrouble != nil, limits?.isEmpty == false {
                         Button(action: onAlerts) {
-                            PanelRow(systemImage: "bell", title: "Limit alerts", value: PlanLimitWords.alertSummary(alerts))
+                            PanelRow(
+                                systemImage: "bell", title: "Limit alerts",
+                                value: screen.alerts.map(PlanLimitWords.alertSummary) ?? "Could not read"
+                            )
                         }
                         .buttonStyle(.plain)
                         .background(Palette.card, in: RoundedRectangle(cornerRadius: Radius.lg))
@@ -186,7 +191,26 @@ private struct LimitAlertsSheet: View {
 
     var body: some View {
         AppSheet(title: "Limit alerts", detents: [.medium]) {
-            let settings = screen.alertsDraft ?? screen.alerts ?? .default
+            if let stored = screen.alerts {
+                controls(screen.alertsDraft ?? stored)
+            } else {
+                // Nothing is shown as stored that the server did not say: no
+                // defaults standing in for settings that could not be read.
+                ErrorText(screen.alertsTrouble.map { "Could not read the alert settings. \($0.text)" } ?? "Reading the alert settings…")
+                Button { Task { await screen.loadAlerts() } } label: {
+                    Text("Try again").font(AppFont.mono(12)).underline().foregroundStyle(Palette.primary)
+                }
+                .buttonStyle(.plain)
+                .frame(minHeight: 32)
+            }
+        }
+        // Whatever has not settled yet is saved as the sheet goes. The save runs
+        // in a task of the model's own, which the sheet going does not cancel.
+        .onDisappear { Task { await screen.flushAlerts() } }
+    }
+
+    @ViewBuilder
+    private func controls(_ settings: PlanLimitAlertSettings) -> some View {
             Toggle(isOn: binding(\.enabled)) {
                 BodyText("Alert me about plan limits", size: 15)
             }
@@ -215,10 +239,6 @@ private struct LimitAlertsSheet: View {
 
             if screen.alertsSaving { Mono("saving…") }
             if let failed = screen.alertsSaveError { ErrorText(failed) }
-            if let trouble = screen.alertsTrouble { ErrorText("Could not read the stored settings: \(trouble.text)") }
-        }
-        // Whatever has not settled yet is saved as the sheet goes.
-        .onDisappear { Task { await screen.flushAlerts() } }
     }
 
     /// Edits go to the model's draft; a switch saves at once, the threshold
@@ -227,7 +247,8 @@ private struct LimitAlertsSheet: View {
         Binding(
             get: { (screen.alertsDraft ?? screen.alerts ?? .default)[keyPath: path] },
             set: { value in
-                var next = screen.alertsDraft ?? screen.alerts ?? .default
+                // Only ever reached with stored settings on screen.
+                guard var next = screen.alertsDraft ?? screen.alerts else { return }
                 next[keyPath: path] = value
                 Haptics.select()
                 screen.editAlerts(next, settles: settles)
