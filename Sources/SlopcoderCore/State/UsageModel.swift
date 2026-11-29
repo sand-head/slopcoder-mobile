@@ -46,6 +46,8 @@ public final class UsageModel {
     public private(set) var analytics: UsageAnalytics?
     /// The range `analytics` was asked for.
     public private(set) var shownRange: UsageRange?
+    /// The time zone `analytics` was asked to bucket in; compare `timeZoneId`.
+    public private(set) var askedZone: String?
     public private(set) var analyticsLoading = false
     public private(set) var analyticsTrouble: Trouble?
     /// Both the new and the old route are missing: this server reports no usage.
@@ -69,6 +71,7 @@ public final class UsageModel {
     public private(set) var alertsSaveError: String?
 
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var limitsGeneration = 0
     @ObservationIgnored private var pendingAnalytics: Task<Void, Never>?
     /// Waiting for a threshold to sit still. Cancelled by a newer edit; it has sent nothing.
     @ObservationIgnored private var settling: Task<Void, Never>?
@@ -108,6 +111,8 @@ public final class UsageModel {
     public func choose(_ range: UsageRange) {
         guard range != self.range else { return }
         self.range = range
+        // With nothing to ask, nothing loads and nothing dims.
+        guard seam() != nil else { return }
         // Dimmed from this moment, and nothing the old range's load does on its
         // way out can undo that.
         generation += 1
@@ -135,6 +140,7 @@ public final class UsageModel {
             guard mine == generation else { return }
             analytics = answer
             shownRange = range
+            askedZone = zone
             analyticsUnsupported = answer == nil
             analyticsTrouble = nil
         } catch {
@@ -160,12 +166,19 @@ public final class UsageModel {
         await fetchLimits(seam, refresh: true)
     }
 
+    /// The answer to the latest ask wins: a slow first load landing after a
+    /// refresh does not put older readings back.
     private func fetchLimits(_ seam: Seam, refresh: Bool) async {
+        limitsGeneration += 1
+        let mine = limitsGeneration
         do {
-            limits = try await seam.planLimits(refresh: refresh, now: context().now)
+            let answer = try await seam.planLimits(refresh: refresh, now: context().now)
+            guard mine == limitsGeneration else { return }
+            limits = answer
             limitsTrouble = nil
         } catch {
-            if let trouble = Self.trouble(error) { limitsTrouble = trouble }
+            guard mine == limitsGeneration, let trouble = Self.trouble(error) else { return }
+            limitsTrouble = trouble
         }
     }
 

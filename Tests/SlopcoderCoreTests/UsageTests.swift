@@ -8,11 +8,11 @@ import Testing
 
 /// The JSON these tests decode.
 ///
-/// `analytics()` and `limits()` are what the contract tests read, and only
-/// structurally. They are composed from the contract for now; when the
-/// server's serializer writes its own (`tests/fixtures/usage-analytics.json`,
-/// `plan-limits.json`), copy those into `Fixtures/` and change the one name
-/// here. The `composed…` ones stay: the wording tests assert their figures.
+/// `analytics()` and `limits()` are the server's own output, recorded by its
+/// serializer; the contract tests decode them and pin their values, so a
+/// misspelled key fails rather than decoding leniently to a zero. The
+/// `composed…` documents are written from the contract by hand, for the
+/// wording tests, which need figures chosen to exercise each sentence.
 enum UsageFixtures {
     /// Recorded from the server: `tests/fixtures/usage-analytics.json` in slopcoder, written by its
     /// own serializer. Copy it again when the contract changes.
@@ -61,6 +61,65 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
                 #expect(meter.history.allSatisfy { WireDate.isValid($0.at) })
             }
         }
+    }
+
+    /// The recorded analytics, value by value: every key the client reads is
+    /// spelled as the server spells it.
+    @Test func readsTheRecordedAnalytics() throws {
+        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.analytics())
+        #expect(a.range == .days7)
+        #expect(a.timeZoneId == "America/New_York")
+        #expect(a.from == "2026-11-23" && a.to == "2026-11-29")
+        #expect(a.totals.inputTokens == 36_300 && a.totals.cacheReadTokens == 130_000 && a.totals.completions == 10)
+        #expect(a.totals.meteredCost == 0.1513 && a.totals.planEquivalentCost == 0.0407 && a.totals.unpricedTokens == 3_500)
+        let previous = try #require(a.previous)
+        #expect(previous.meteredCost == 0.012 && previous.outputTokens == 500)
+        #expect(a.cache.hitRate.map { abs($0 - 0.7458405048766494) < 1e-12 } == true)
+        #expect(a.cache.saved == 0.16575)
+        #expect(a.series.count == 7)
+        #expect(a.series.first == UsageSeries(key: "claude-haiku-4-5", label: "Claude Haiku 4.5"))
+        #expect(a.series.last?.isOther == true && a.series.last?.label == "Other models")
+        #expect(a.daily.count == 7)
+        #expect(a.daily[0].day == "2026-11-23")
+        #expect(a.daily[0].parts.map(\.series) == ["model-e", "model-f", "model-g", "other"])
+        #expect(a.daily[0].parts[0] == UsageDayPart(series: "model-e", meteredCost: 0.0003, planEquivalentCost: 0, newTokens: 300))
+        #expect(a.byConnection.map(\.providerKind) == [.anthropic, .claudeCode, .openAICompatible])
+        #expect(a.byConnection[1].label == "Claude Max" && a.byConnection[1].detail == "Claude Code")
+        #expect(a.bySource.map(\.key) == ["codereview", "session", "subsession", "routine"])
+        #expect(a.byModel.count == 9 && a.byModel[0].key == "claude-sonnet-5-5")
+        #expect(a.topSessions.count == 9)
+        #expect(a.topSessions[0].title == "Usage analytics" && a.topSessions[0].source == .session)
+        #expect(a.topSessions[0].exists && a.topSessions[0].subSessions == 1)
+        #expect(a.topSessions[1].source == .codeReview && a.topSessions[1].exists && !a.topSessions[1].opens)
+        #expect(a.topSessions[2].exists == false && a.topSessions[3].source == .routine)
+        #expect(a.hours.count == 10)
+        #expect(a.hours[0] == UsageHourCell(dayOfWeek: 0, hour: 9, apiValue: 0.0548, newTokens: 5_000, completions: 1))
+    }
+
+    /// The recorded plan limits, value by value.
+    @Test func readsTheRecordedPlanLimits() throws {
+        let plans = try Wire.decode([PlanLimits].self, from: UsageFixtures.limits())
+        #expect(plans.map(\.kind) == [.openAICodex, .claudeCode])
+        let codex = plans[0]
+        #expect(codex.connectionName == "ChatGPT Pro" && codex.planType == "pro" && codex.canRefresh)
+        #expect(codex.observedAt == "2026-12-01T11:58:00+00:00" && !codex.isStale && codex.error == nil)
+        #expect(codex.manageUrl == "https://chatgpt.com/codex/settings/usage")
+        #expect(codex.notes == ["42.50 credits left. Codex spends them once a limit is reached."])
+        #expect(codex.meters.map(\.label) == ["5-hour", "5-hour · GPT-5.3-Codex-Spark", "Weekly"])
+        let five = codex.meters[0]
+        #expect(five.key == "primary" && five.usedPercent == 64 && five.status == .willRunOut)
+        #expect(five.projectedPercent == 107.1 && five.runsOutAt == "2026-12-01T13:40:07+00:00")
+        #expect(five.resetsAt == "2026-12-01T14:00:00+00:00" && five.windowSeconds == 18_000 && five.elapsedPercent == 60)
+        #expect(five.history == [PlanLimitPoint(at: "2026-12-01T11:58:00+00:00", usedPercent: 64)])
+        #expect(codex.meters[1].projectedPercent == nil && codex.meters[1].runsOutAt == nil && codex.meters[1].status == .comfortable)
+        #expect(codex.meters[2].projectedPercent == 52.5)
+
+        let claude = plans[1]
+        #expect(claude.planType == nil && claude.canRefresh == false)
+        #expect(claude.meters[0].usedPercent == 105 && claude.meters[0].status == .exhausted && !claude.meters[0].hasReset)
+        #expect(claude.meters[0].history.count == 3 && claude.meters[0].history.last?.usedPercent == 105)
+        #expect(claude.meters[2].label == "Weekly · Fable" && claude.meters[2].projectedPercent == 16.8)
+        #expect(claude.notes.count == 1)
     }
 
     @Test func readsTheComposedValuesThrough() throws {
@@ -202,7 +261,6 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
     }
 }
 
-
 @Suite struct UsageNumberTests {
     @Test func wordsMoney() {
         #expect(UsageNumbers.money(0) == "$0.00")
@@ -229,7 +287,7 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         #expect(UsageNumbers.ticks(covering: 13) == [0, 5, 10, 15])
         #expect(UsageNumbers.ticks(covering: 2_400_000) == [0, 1_000_000, 2_000_000, 3_000_000])
         #expect(UsageNumbers.ticks(covering: 0) == [0, 1])
-        #expect([0, 0.25, 5, 2_500].map(UsageNumbers.moneyTick) == ["$0", "$0.25", "$5", "$2.5K"])
+        #expect([0, 0.25, 5, 2_500].map { UsageNumbers.moneyTick($0) } == ["$0", "$0.25", "$5", "$2.5K"])
         #expect([0, 500, 1_000_000].map(UsageNumbers.tokenTick) == ["0", "500", "1M"])
     }
 
@@ -246,7 +304,11 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         #expect(UsageDeltas.change(112, previous: 100, range: .days30)?.spoken == "Up 12% on the prior 30 days")
         #expect(UsageDeltas.change(80, previous: 100, range: .days7)?.text == "▼ 20% vs prior 7 days")
         #expect(UsageDeltas.change(100.2, previous: 100, range: .days90)?.text == "Level with prior 90 days")
-        #expect(UsageDeltas.change(1_200, previous: 100, range: .days30)?.text == "▲ 12× vs prior 30 days")
+        // Against a tiny period before, the ratio is capped in words.
+        #expect(UsageDeltas.change(1_200, previous: 100, range: .days30)?.text == "▲ over 10× vs prior 30 days")
+        #expect(UsageDeltas.change(50_000, previous: 1, range: .days30)?.text == "▲ over 10× vs prior 30 days")
+        #expect(UsageDeltas.change(50_000, previous: 1, range: .days30)?.spoken == "Up over 10 times on the prior 30 days")
+        #expect(UsageDeltas.change(950, previous: 100, range: .days30)?.text == "▲ 850% vs prior 30 days")
         // Nothing at all when there is nothing to compare with.
         #expect(UsageDeltas.change(5, previous: nil, range: .days30) == nil)
         #expect(UsageDeltas.change(5, previous: 0, range: .days30) == nil)
@@ -300,21 +362,48 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         var overtaken = meter(.exhausted, used: 100)
         overtaken.hasReset = true
         #expect(PlanLimitWords.forecast(overtaken, in: noon) == "Reset since last checked; no reading of the new window yet.")
-        #expect(PlanLimitWords.used(overtaken) == "reset")
-        #expect(PlanLimitWords.tone(overtaken) == .reset)
-        #expect(PlanLimitWords.shape(overtaken).fill == nil)
+        #expect(PlanLimitWords.used(overtaken, in: noon) == "reset")
+        #expect(PlanLimitWords.tone(overtaken, in: noon) == .reset)
+        #expect(PlanLimitWords.shape(overtaken, in: noon).fill == nil)
+    }
+
+    /// A reset the phone's clock has passed since the fetch counts as one, as
+    /// if the server had said `hasReset`: the old figure is not drawn as current.
+    @Test func treatsAResetThatHasPassedAsAReset() {
+        let meter = PlanLimitMeter(
+            label: "5-hour", usedPercent: 100, resetsAt: "2026-11-29T11:00:00Z", windowSeconds: 18_000,
+            elapsedPercent: 100, status: .exhausted, history: [
+                PlanLimitPoint(at: "2026-11-29T07:00:00Z", usedPercent: 20),
+                PlanLimitPoint(at: "2026-11-29T09:00:00Z", usedPercent: 60),
+                PlanLimitPoint(at: "2026-11-29T10:30:00Z", usedPercent: 100),
+            ]
+        )
+        let before = TimeContext.fixed("2026-11-29T10:59:00Z", zone: "Europe/London")
+        #expect(PlanLimitWords.tone(meter, in: before) == .exhausted)
+        #expect(PlanLimitWords.used(meter, in: before) == "100% used")
+        #expect(PlanLimitWords.shape(meter, in: before).fill == 1)
+        #expect(PlanLimitWords.shape(meter, in: before).history.count == 3)
+
+        for after in [TimeContext.fixed("2026-11-29T11:00:00Z", zone: "Europe/London"), noon] {
+            #expect(PlanLimitWords.overtaken(meter, in: after))
+            #expect(PlanLimitWords.tone(meter, in: after) == .reset)
+            #expect(PlanLimitWords.used(meter, in: after) == "reset")
+            #expect(PlanLimitWords.forecast(meter, in: after) == "Reset since last checked; no reading of the new window yet.")
+            #expect(PlanLimitWords.shape(meter, in: after) == MeterShape(fill: nil, pace: nil, history: []))
+            #expect(PlanLimitWords.spoken(meter, in: after) == "5-hour window, reset due. Reset since last checked; no reading of the new window yet.")
+        }
     }
 
     /// Use can run past a window's cap: the bar stops at full, the words do not.
     @Test func printsUseBeyondTheCapAndClampsTheBar() {
         let over = PlanLimitMeter(label: "Weekly · Fable", usedPercent: 112, elapsedPercent: 140, status: .exhausted)
-        #expect(PlanLimitWords.used(over) == "112% used")
-        #expect(PlanLimitWords.shape(over).fill == 1)
-        #expect(PlanLimitWords.shape(over).pace == 1)
-        #expect(PlanLimitWords.used(PlanLimitMeter(usedPercent: 61.6)) == "62% used")
-        #expect(PlanLimitWords.used(PlanLimitMeter()) == "not reported")
-        #expect(PlanLimitWords.shape(PlanLimitMeter()).fill == nil)
-        #expect(PlanLimitWords.shape(PlanLimitMeter()).pace == nil)
+        #expect(PlanLimitWords.used(over, in: noon) == "112% used")
+        #expect(PlanLimitWords.shape(over, in: noon).fill == 1)
+        #expect(PlanLimitWords.shape(over, in: noon).pace == 1)
+        #expect(PlanLimitWords.used(PlanLimitMeter(usedPercent: 61.6), in: noon) == "62% used")
+        #expect(PlanLimitWords.used(PlanLimitMeter(), in: noon) == "not reported")
+        #expect(PlanLimitWords.shape(PlanLimitMeter(), in: noon).fill == nil)
+        #expect(PlanLimitWords.shape(PlanLimitMeter(), in: noon).pace == nil)
     }
 
     @Test func drawsHistoryOnlyFromThreeReadings() throws {
@@ -327,11 +416,11 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
             PlanLimitPoint(at: "2026-11-29T10:15:00Z", usedPercent: 20),
             PlanLimitPoint(at: "2026-11-29T11:30:00Z", usedPercent: 50),
         ]
-        let points = PlanLimitWords.shape(meter).history
+        let points = PlanLimitWords.shape(meter, in: TimeContext.fixed("2026-11-29T11:45:00Z")).history
         #expect(points.map(\.x) == [0, 0.25, 0.5])
         #expect(points.map(\.y) == [0, 0.2, 0.5])
         meter.history.removeLast()
-        #expect(PlanLimitWords.shape(meter).history.isEmpty)
+        #expect(PlanLimitWords.shape(meter, in: TimeContext.fixed("2026-11-29T11:45:00Z")).history.isEmpty)
     }
 
     @Test func readsAMeterAsOneSentence() {
@@ -492,7 +581,11 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         // Owed and not owed are never summed into a total.
         #expect(callout.total == nil)
         #expect(UsageCharts.summary(chart, context: noon)
-            == "Daily API spend and plan usage at API prices, Nov 28 to Nov 29. Busiest day Nov 28, $6.75.")
+            == "Daily API spend and plan usage at API prices, Nov 28 to Nov 29. Busiest day Nov 28, $6.75 of API value.")
+        // A column's height adds owed to not owed: that is API value, not cost.
+        #expect(UsageCharts.title(chart) == "API spend and plan usage")
+        #expect(UsageCharts.descriptorTitle(chart) == "Daily API value")
+        #expect(UsageChartMetric.cost.title == "Dollars")
     }
 
     /// Colour follows the entity: a series keeps its slot, and `other` is grey.
@@ -502,11 +595,32 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         #expect(chart.split == .model)
         #expect(chart.series.map(\.slot) == [0, 1, nil])
         #expect(chart.columns[0].values == [4.5, 0, 2.25])
-        #expect(UsageCharts.callout(chart, index: 0, context: noon)?.total == "$6.75")
+        // Summed across models in dollars, it is called API value.
+        #expect(UsageCharts.callout(chart, index: 0, context: noon)?.total == "API value $6.75")
+        #expect(UsageCharts.callout(chart, index: 0, context: noon)?.spoken
+            == "Sat, Nov 28, Opus 5.5 $4.50, GPT-6 Codex $0.00, Other $2.25, API value $6.75")
+        #expect(UsageCharts.title(chart) == "API value by model")
+        #expect(UsageCharts.descriptorTitle(chart) == "Daily API value")
 
         let tokens = try #require(UsageCharts.chart(a, metric: .tokens, split: .billing, context: noon))
         #expect(tokens.columns[0].values == [50_000, 0, 20_000])
         #expect(tokens.tick(50_000) == "50K")
+        #expect(UsageCharts.callout(tokens, index: 0, context: noon)?.total == "total 70K")
+        #expect(UsageCharts.title(tokens) == "New tokens by model")
+        #expect(UsageCharts.descriptorTitle(tokens) == "Daily new tokens")
+    }
+
+    /// Ticks a fraction of a cent apart print distinctly.
+    @Test func ticksBelowACentKeepTheirDecimals() throws {
+        func ticks(_ peak: Double) throws -> [String] {
+            let a = UsageAnalytics(daily: [UsageDay(day: "2026-11-29", figures: figures(metered: peak, tokens: 10))])
+            let chart = try #require(UsageCharts.chart(a, metric: .cost, split: .billing, context: noon))
+            return chart.ticks.map(chart.tick)
+        }
+        #expect(try ticks(0.0045) == ["$0", "$0.002", "$0.004", "$0.006"])
+        #expect(try ticks(0.00004) == ["$0", "$0.00002", "$0.00004"])
+        #expect(try ticks(13) == ["$0", "$5", "$10", "$15"])
+        #expect(try ticks(7) == ["$0", "$2.5", "$5", "$7.5"])
     }
 
     @Test func labelsFirstMiddleAndLastDays() {
@@ -532,6 +646,15 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         #expect(grid.rows[0].levels.allSatisfy { $0 == 0 })
         #expect(grid.sentence == "Busiest on Tuesdays 14:00–15:00: $4.20 of API value over this range.")
         #expect(UsageHours.grid(UsageAnalytics(), context: noon).sentence == "Nothing in this range.")
+    }
+
+    /// The server fell back to another zone than the one asked for: the grid says so.
+    @Test func saysWhenHoursAreInAnotherZone() throws {
+        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.analytics())
+        #expect(UsageHours.zoneNote(a, asked: "America/New_York") == nil)
+        #expect(UsageHours.zoneNote(a, asked: "Europe/London") == "Hours and days in America/New_York, not this phone's time zone.")
+        #expect(UsageHours.zoneNote(UsageAnalytics(timeZoneId: "UTC"), asked: "Asia/Tokyo") == "Hours and days in UTC, not this phone's time zone.")
+        #expect(UsageHours.zoneNote(a, asked: nil) == nil)
     }
 }
 
@@ -745,6 +868,41 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         #expect(await settled { model.alertsSaveError != nil })
         #expect(model.alertsDraft == model.alerts && model.alerts?.enabled == true)
         #expect(model.alertsSaveError == "Not saved: The server's alert settings could not be read. Still at 80%, and on a forecast.")
+    }
+
+    /// A slow first load landing after a refresh does not put older readings back.
+    @Test func aStaleLimitsAnswerDoesNotOverwriteAFresherOne() async {
+        let transport = RoutedTransport(delay: { $0.url.contains("refresh=false") ? .milliseconds(150) : .zero }) { request in
+            let name = request.url.contains("refresh=true") ? "fresh" : "stale"
+            return (200, #"[{"connectionId":"c","connectionName":"\#(name)","kind":2,"meters":[]}]"#)
+        }
+        let seam = Seam(baseUrl: "https://s", apiKey: "k", transport: transport)
+        let model = UsageModel(seam: { seam }, context: { noon })
+        let first = Task { await model.loadLimits() }
+        #expect(await settled { transport.calls.count == 1 })
+        await model.refreshLimits()
+        #expect(model.limits?.first?.connectionName == "fresh")
+        await first.value
+        #expect(model.limits?.first?.connectionName == "fresh")
+    }
+
+    /// With no seam nothing loads, so nothing may dim.
+    @Test func choosingARangeWithNoSeamDoesNotDim() {
+        let model = UsageModel(seam: { nil }, context: { noon })
+        model.choose(.days7)
+        #expect(model.range == .days7)
+        #expect(model.analyticsLoading == false && model.dimmed == false)
+    }
+
+    /// The zone asked for is kept beside the answer, for the grid's note.
+    @Test func remembersTheZoneItAskedFor() async {
+        let body = analyticsBody
+        let transport = RoutedTransport { _ in (200, body) }
+        let seam = Seam(baseUrl: "https://s", apiKey: "k", transport: transport)
+        let model = UsageModel(seam: { seam }, context: { noon })
+        await model.loadAnalytics()
+        #expect(model.askedZone == "Europe/London")
+        #expect(model.analytics.flatMap { UsageHours.zoneNote($0, asked: model.askedZone) } == nil)
     }
 
     /// A save that fails puts the sheet back to what the server has, and says so.

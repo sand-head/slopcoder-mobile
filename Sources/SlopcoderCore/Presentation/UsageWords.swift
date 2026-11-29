@@ -28,12 +28,24 @@ public enum UsageNumbers {
         return "$\(compact(value, decimalsBelow: 99.95))"
     }
 
-    /// Axis ticks: whole where they can be, and compact past a thousand.
-    public static func moneyTick(_ value: Double) -> String {
+    /// Axis ticks, with as many decimals as the step between them needs, so
+    /// ticks a fifth of a cent apart read "$0.002", "$0.004", not "$0" each;
+    /// compact past a thousand.
+    public static func moneyTick(_ value: Double, step: Double? = nil) -> String {
         if value == 0 { return "$0" }
-        if value < 1 { return "$\(trimmed(jsToFixed(value, 2)))" }
-        if value < 1_000 { return "$\(trimmed(jsToFixed(value, 1)))" }
-        return "$\(compact(value))"
+        if value >= 1_000 { return "$\(compact(value))" }
+        let digits = decimals(for: step ?? value)
+        return "$\(trimmed(jsToFixed(value, digits)))"
+    }
+
+    /// The fewest decimals that write `step` exactly (to a part in a million).
+    static func decimals(for step: Double) -> Int {
+        guard step.isFinite, step > 0 else { return 2 }
+        for digits in 0...8 {
+            let scaled = step * pow(10, Double(digits))
+            if abs(scaled - scaled.rounded()) < 1e-6 * max(1, scaled) { return digits }
+        }
+        return 8
     }
 
     /// "812", "8.3K", "38K", "2.4M", "672M", "1.2B".
@@ -140,9 +152,9 @@ public enum UsageDeltas {
             return UsageDelta(direction: .level, text: "Level with prior \(period)", spoken: "Level with the prior \(period)")
         }
         let up = percent > 0
-        let amount = percent >= 900
-            ? "\(UsageNumbers.trimmed(jsToFixed(current / previous, current / previous < 10 ? 1 : 0)))×"
-            : "\(rounded)%"
+        // Against a tiny previous period a ratio says nothing past "a lot":
+        // "▲ over 10×", never "▲ 50000×".
+        let amount = current / previous >= 10 ? "over 10×" : "\(rounded)%"
         return UsageDelta(
             direction: up ? .up : .down,
             text: "\(up ? "▲" : "▼") \(amount) vs prior \(period)",
@@ -250,8 +262,17 @@ public struct MeterPoint: Equatable, Sendable {
 }
 
 public enum PlanLimitWords {
-    public static func tone(_ meter: PlanLimitMeter) -> MeterTone {
-        if meter.hasReset { return .reset }
+    /// The reading is from a window that has since started over: the server said
+    /// so when it was fetched, or its reset time has passed on the phone's clock
+    /// since. Either way the old figure is not drawn as current.
+    public static func overtaken(_ meter: PlanLimitMeter, in context: TimeContext) -> Bool {
+        if meter.hasReset { return true }
+        guard let resets = WireDate.parse(meter.resetsAt) else { return false }
+        return resets <= context.now
+    }
+
+    public static func tone(_ meter: PlanLimitMeter, in context: TimeContext) -> MeterTone {
+        if overtaken(meter, in: context) { return .reset }
         switch meter.status {
         case .comfortable: return .comfortable
         case .tight: return .tight
@@ -264,8 +285,8 @@ public enum PlanLimitWords {
     /// "62% used", and "112% used" when use ran past the cap: the bar stops at
     /// full, the words say what happened. "reset" when the reading is from the
     /// window before.
-    public static func used(_ meter: PlanLimitMeter) -> String {
-        if meter.hasReset { return "reset" }
+    public static func used(_ meter: PlanLimitMeter, in context: TimeContext) -> String {
+        if overtaken(meter, in: context) { return "reset" }
         guard let used = meter.usedPercent else { return "not reported" }
         return "\(whole(used))% used"
     }
@@ -290,7 +311,7 @@ public enum PlanLimitWords {
     /// which sends no pace or projection; it is then not "too early" to say, it
     /// is that nobody worked it out.
     public static func forecast(_ meter: PlanLimitMeter, forecasts: Bool = true, in context: TimeContext) -> String {
-        if meter.hasReset { return "Reset since last checked; no reading of the new window yet." }
+        if overtaken(meter, in: context) { return "Reset since last checked; no reading of the new window yet." }
         let resets = WireDate.parse(meter.resetsAt)
         switch meter.status {
         case .exhausted:
@@ -318,10 +339,11 @@ public enum PlanLimitWords {
     }
 
     /// What the bar draws. A reading from before a reset fills nothing.
-    public static func shape(_ meter: PlanLimitMeter) -> MeterShape {
-        let fill = meter.hasReset ? nil : meter.usedPercent.map { min(1, max(0, $0 / 100)) }
-        let pace = meter.hasReset ? nil : meter.elapsedPercent.map { min(1, max(0, $0 / 100)) }
-        return MeterShape(fill: fill, pace: pace, history: meter.hasReset ? [] : history(meter))
+    public static func shape(_ meter: PlanLimitMeter, in context: TimeContext) -> MeterShape {
+        let reset = overtaken(meter, in: context)
+        let fill = reset ? nil : meter.usedPercent.map { min(1, max(0, $0 / 100)) }
+        let pace = reset ? nil : meter.elapsedPercent.map { min(1, max(0, $0 / 100)) }
+        return MeterShape(fill: fill, pace: pace, history: reset ? [] : history(meter))
     }
 
     /// The readings as points across the window. Fewer than three is not a line.
@@ -344,7 +366,7 @@ public enum PlanLimitWords {
     /// The whole meter as one sentence, for VoiceOver.
     public static func spoken(_ meter: PlanLimitMeter, forecasts: Bool = true, in context: TimeContext) -> String {
         var parts = ["\(meter.label) window"]
-        if !meter.hasReset {
+        if !overtaken(meter, in: context) {
             parts.append(meter.usedPercent.map { "\(whole($0))% used" } ?? "usage not reported")
             if let elapsed = meter.elapsedPercent { parts.append("\(UsageNumbers.percent(elapsed)) of the window gone") }
         }
@@ -644,7 +666,9 @@ public enum UsageRows {
 
 public enum UsageChartMetric: String, CaseIterable, Sendable {
     case cost, tokens
-    public var title: String { self == .cost ? "Cost" : "Tokens" }
+    /// "Dollars", not "Cost": the columns may add what was owed to what a plan
+    /// absorbed, and that sum is API value, not a cost.
+    public var title: String { self == .cost ? "Dollars" : "Tokens" }
 }
 
 public enum UsageChartSplit: String, CaseIterable, Sendable {
@@ -692,7 +716,17 @@ public struct UsageChart: Equatable, Sendable {
     }
 
     public func tick(_ value: Double) -> String {
-        metric == .cost ? UsageNumbers.moneyTick(value) : UsageNumbers.tokenTick(value)
+        let step = ticks.count > 1 ? ticks[1] - ticks[0] : nil
+        return metric == .cost ? UsageNumbers.moneyTick(value, step: step) : UsageNumbers.tokenTick(value)
+    }
+
+    /// What a column's whole height is called. In dollars with two or more
+    /// series it adds owed to not-owed, which is API value — never "cost".
+    public var sumName: String? {
+        switch metric {
+        case .cost: return series.count > 1 ? "API value" : series.first?.label
+        case .tokens: return series.count > 1 ? "total" : nil
+        }
     }
 }
 
@@ -709,7 +743,7 @@ public struct UsageChartCallout: Equatable, Sendable {
     }
 
     public var spoken: String {
-        ([title] + rows.map { "\($0.label) \($0.value)" } + (total.map { ["total \($0)"] } ?? [])).joined(separator: ", ")
+        ([title] + rows.map { "\($0.label) \($0.value)" } + (total.map { [$0] } ?? [])).joined(separator: ", ")
     }
 }
 
@@ -777,9 +811,34 @@ public enum UsageCharts {
         let rows = chart.series.enumerated().map { offset, series in
             UsageChartCallout.Row(label: series.label, slot: series.slot, value: chart.format(column.values[offset]))
         }
-        // Two dollar series are owed and not-owed: their sum is API value, never "total cost".
-        let total: String? = chart.series.count > 1 && chart.split != .billing ? chart.format(column.total) : nil
+        // By billing, the two rows are owed and not owed, and are not summed
+        // here at all. By model, the sum is named for what it is: API value in
+        // dollars ("API value $6.75"), a plain total in tokens.
+        var total: String?
+        if chart.series.count > 1, chart.split != .billing, let name = chart.sumName {
+            total = "\(name) \(chart.format(column.total))"
+        }
         return UsageChartCallout(title: UsageTimes.day(column.day, template: "EEEMMMd", in: context), rows: rows, total: total)
+    }
+
+    /// The chart's heading: what its columns are.
+    public static func title(_ chart: UsageChart) -> String {
+        switch (chart.metric, chart.split) {
+        case (.cost, .billing): return chart.series.count > 1 ? "API spend and plan usage" : "API spend"
+        case (.cost, _): return "API value by model"
+        case (.tokens, .model): return "New tokens by model"
+        default: return "New tokens"
+        }
+    }
+
+    /// The audio graph's title. In dollars a column's height is the sum of the
+    /// two bases, by billing as much as by model, so it is API value.
+    public static func descriptorTitle(_ chart: UsageChart) -> String {
+        chart.metric == .cost ? "Daily API value" : "Daily new tokens"
+    }
+
+    public static func axisTitle(_ chart: UsageChart) -> String {
+        chart.metric == .cost ? "API value in dollars" : "New tokens"
     }
 
     /// One sentence for VoiceOver: what is plotted, over when, and the peak.
@@ -796,7 +855,8 @@ public enum UsageCharts {
         guard let peak = chart.columns.max(by: { $0.total < $1.total }), peak.total > 0 else {
             return "\(what), \(span). Nothing in this range."
         }
-        return "\(what), \(span). Busiest day \(UsageTimes.day(peak.day, in: context)), \(chart.format(peak.total))."
+        let of = chart.metric == .cost && chart.series.count > 1 ? " of API value" : ""
+        return "\(what), \(span). Busiest day \(UsageTimes.day(peak.day, in: context)), \(chart.format(peak.total))\(of)."
     }
 }
 
@@ -821,6 +881,19 @@ public struct UsageHourGrid: Equatable, Sendable {
 }
 
 public enum UsageHours {
+    /// Said by the grid when the days and hours are not in the zone the phone
+    /// asked for — the server did not know it and fell back, or it is an older
+    /// server that buckets in UTC — so a shifted grid is never unexplained.
+    public static func zoneNote(_ a: UsageAnalytics, asked: String?) -> String? {
+        guard let asked, !asked.isEmpty, !a.timeZoneId.isEmpty, a.timeZoneId != asked else { return nil }
+        // "UTC" and "Etc/UTC" and "GMT" name the same clock.
+        let same = TimeZone(identifier: a.timeZoneId).flatMap { got in
+            TimeZone(identifier: asked).map { $0.identifier == got.identifier }
+        } ?? false
+        if same { return nil }
+        return "Hours and days in \(a.timeZoneId), not this phone's time zone."
+    }
+
     public static func grid(_ a: UsageAnalytics, context: TimeContext) -> UsageHourGrid {
         let byMoney = a.hours.contains { $0.apiValue > 0 }
         var table = Array(repeating: Array(repeating: 0.0, count: 24), count: 7)

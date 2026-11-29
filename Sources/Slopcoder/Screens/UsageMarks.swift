@@ -42,8 +42,9 @@ struct LimitMeterView: View {
     let context: TimeContext
 
     var body: some View {
-        let tone = PlanLimitWords.tone(meter)
-        let shape = PlanLimitWords.shape(meter)
+        // A reset the clock has passed since the fetch reads as a reset.
+        let tone = PlanLimitWords.tone(meter, in: context)
+        let shape = PlanLimitWords.shape(meter, in: context)
         VStack(alignment: .leading, spacing: 7) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -75,7 +76,10 @@ struct LimitMeterView: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             // As the server words it: "5-hour", "Weekly · Fable".
             Text(meter.label).font(AppFont.sansMedium(14)).foregroundStyle(Palette.foreground).lineLimit(2)
-            Mono(PlanLimitWords.used(meter), size: 12, color: meter.usedPercent == nil || meter.hasReset ? Palette.mutedForeground : Palette.foreground)
+            Mono(
+                PlanLimitWords.used(meter, in: context), size: 12,
+                color: meter.usedPercent == nil || PlanLimitWords.overtaken(meter, in: context) ? Palette.mutedForeground : Palette.foreground
+            )
         }
     }
 }

@@ -131,7 +131,7 @@ made again, the script also installs the iOS SDK from the owner's shared copy of
 
 ```bash
 swift build          # the core, and a parse of everything else
-swift test           # 365 tests; needs no SDK and no network
+swift test           # 378 tests; needs no SDK and no network
 ```
 
 ### Building the app
@@ -384,8 +384,9 @@ Verified, on Linux, by `swift test`:
   `project.yml` keeps the UI tests out of the release's scheme.
 - The Usage page's figures and sentences (money, deltas, resets, forecasts, tiles, chart
   series and ticks, the hour grid) against a pinned clock and zone, and its fallbacks to an
-  older server's dashboard and plan-quotas routes. Its decoding tests read JSON composed
-  from the contract (`Fixtures/*.composed.json`) until the server records its own.
+  older server's dashboard and plan-quotas routes. Its decoding tests read the server's own
+  output, recorded by its serializer (`Fixtures/*.recorded.json`), and pin its values; the
+  wording tests use JSON composed from the contract (`Fixtures/*.composed.json`).
 - The stub server answers every request the UI tests' path makes, through the real screen
   models and seam, and a message sent to it comes back over the hub.
 
