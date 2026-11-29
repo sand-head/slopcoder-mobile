@@ -337,6 +337,9 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         #expect(PlanLimitWords.alertSummary(PlanLimitAlertSettings(enabled: false)) == "Off")
         #expect(PlanLimitWords.alertSummary(PlanLimitAlertSettings(thresholdPercent: 85, onForecast: true)) == "At 85%, and on a forecast")
         #expect([10, 52, 83, 99].map(PlanLimitWords.clampThreshold) == [50, 50, 85, 95])
+        #expect(PlanLimitWords.notSaved("Could not reach slopcoder.", stored: PlanLimitAlertSettings(thresholdPercent: 85, onForecast: false))
+            == "Not saved: Could not reach slopcoder. Still at 85%.")
+        #expect(PlanLimitWords.notSaved("boom", stored: PlanLimitAlertSettings(enabled: false)) == "Not saved: boom. Still off.")
     }
 
     /// Plan quotas have no pace or forecast. What the client can tell it does,
@@ -586,19 +589,133 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         #expect(model.analytics != nil)
     }
 
-    @Test func savesAlertsAndKeepsWhatTheServerStored() async {
-        let transport = RoutedTransport { request in
-            request.method == "PUT" ? (200, #"{"enabled":true,"thresholdPercent":95,"onForecast":false}"#) : (500, "")
-        }
+    /// Choosing a range dims what is on screen at once; fetching the same range
+    /// again does not — it stays at full strength until the answer lands.
+    @Test func dimsForANewRangeAndNotForARefresh() async {
+        let transport = GatedTransport(body: analyticsBody)
         let seam = Seam(baseUrl: "https://s", apiKey: "k", transport: transport)
         let model = UsageModel(seam: { seam }, context: { noon })
-        await model.saveAlerts(PlanLimitAlertSettings(thresholdPercent: 97, onForecast: false))
-        #expect(transport.calls.last.flatMap { $0.body.flatMap(JSONValue.parse) }?["thresholdPercent"] == 95)
-        #expect(model.alerts?.thresholdPercent == 95)
 
+        let first = Task { await model.loadAnalytics() }
+        #expect(await settled { transport.waiting == 1 })
+        transport.open()
+        await first.value
+        #expect(model.shownRange == .days30)
+
+        let refresh = Task { await model.loadAnalytics() }
+        #expect(await settled { transport.waiting == 1 })
+        #expect(model.analyticsLoading && model.dimmed == false)
+        transport.open()
+        await refresh.value
+
+        // The picker reads `range`, which has moved before anything loads.
+        model.choose(.days90)
+        #expect(model.range == .days90)
+        #expect(model.dimmed)
+        #expect(await settled { transport.waiting == 1 })
+        #expect(transport.lastURL.contains("range=Days90"))
+        transport.open()
+        #expect(await settled { !model.analyticsLoading })
+        #expect(model.dimmed == false && model.shownRange == .days90)
+    }
+
+    private func alertsTransport(failing: Bool = false) -> RoutedTransport {
+        RoutedTransport { request in
+            if request.method == "PUT" {
+                // The server answers what it stored, clamped.
+                guard !failing, let body = request.body.flatMap(JSONValue.parse) else { return (500, "") }
+                let threshold = min(95, body["thresholdPercent"].int ?? 80)
+                return (200, #"{"enabled":\#(body["enabled"].boolValue),"thresholdPercent":\#(threshold),"onForecast":\#(body["onForecast"].boolValue)}"#)
+            }
+            return (200, #"{"enabled":true,"thresholdPercent":80,"onForecast":true}"#)
+        }
+    }
+
+    private func puts(_ transport: RoutedTransport) -> [JSONValue] {
+        transport.calls.filter { $0.method == "PUT" }.compactMap { $0.body.flatMap(JSONValue.parse) }
+    }
+
+    /// A threshold stepped through several values is saved once, when it settles.
+    @Test func savesTheThresholdOnceItSettles() async {
+        let transport = alertsTransport()
+        let seam = Seam(baseUrl: "https://s", apiKey: "k", transport: transport)
+        let model = UsageModel(seam: { seam }, context: { noon }, settle: .milliseconds(60))
         await model.loadAlerts()
-        #expect(model.alertsTrouble != nil)
-        #expect(model.alerts?.thresholdPercent == 95)
+        for threshold in [85, 90, 95] {
+            model.editAlerts(PlanLimitAlertSettings(thresholdPercent: threshold), settles: true)
+        }
+        #expect(model.alertsDraft?.thresholdPercent == 95)
+        #expect(await settled { model.alerts?.thresholdPercent == 95 })
+        #expect(puts(transport).map { $0["thresholdPercent"] } == [95])
+
+        // A switch does not wait.
+        model.editAlerts(PlanLimitAlertSettings(enabled: false, thresholdPercent: 95))
+        #expect(await settled { model.alerts?.enabled == false })
+        #expect(puts(transport).count == 2)
+    }
+
+    /// What has not settled when the sheet goes is saved then, once.
+    @Test func savesWhatIsLeftWhenTheSheetGoes() async {
+        let transport = alertsTransport()
+        let seam = Seam(baseUrl: "https://s", apiKey: "k", transport: transport)
+        let model = UsageModel(seam: { seam }, context: { noon }, settle: .seconds(30))
+        await model.loadAlerts()
+        model.editAlerts(PlanLimitAlertSettings(thresholdPercent: 97), settles: true)
+        // Clamped as it is edited, as the server would.
+        #expect(model.alertsDraft?.thresholdPercent == 95)
+        await model.flushAlerts()
+        #expect(puts(transport).map { $0["thresholdPercent"] } == [95])
+        #expect(model.alerts == model.alertsDraft)
+        // Nothing left to save: a second flush sends nothing.
+        await model.flushAlerts()
+        #expect(puts(transport).count == 1)
+    }
+
+    /// A save that fails puts the sheet back to what the server has, and says so.
+    @Test func showsAFailedSaveAndWhatIsStillStored() async {
+        let transport = alertsTransport(failing: true)
+        let seam = Seam(baseUrl: "https://s", apiKey: "k", transport: transport)
+        let model = UsageModel(seam: { seam }, context: { noon })
+        await model.loadAlerts()
+        model.editAlerts(PlanLimitAlertSettings(thresholdPercent: 90, onForecast: false))
+        #expect(await settled { model.alertsSaveError != nil })
+        #expect(model.alertsDraft == model.alerts)
+        #expect(model.alertsDraft?.thresholdPercent == 80)
+        #expect(model.alertsSaveError == "Not saved: PUT api/seam/usage/limit-alerts failed: 500. Still at 80%, and on a forecast.")
+
+        transport.route { request in
+            request.method == "PUT" ? (200, #"{"enabled":true,"thresholdPercent":85,"onForecast":true}"#) : (200, "{}")
+        }
+        model.editAlerts(PlanLimitAlertSettings(thresholdPercent: 85))
+        #expect(await settled { model.alerts?.thresholdPercent == 85 })
+        #expect(model.alertsSaveError == nil)
+    }
+}
+
+/// Answers every request once `open()` is called, so a test can look at a
+/// model while its load is in flight.
+final class GatedTransport: HTTPTransport {
+    private let body: String
+    private let parked = Locked<[CheckedContinuation<Void, Never>]>([])
+    private let asked = Locked<[String]>([])
+
+    init(body: String) { self.body = body }
+
+    var waiting: Int { parked.withLock { $0.count } }
+    var lastURL: String { asked.withLock { $0.last ?? "" } }
+
+    func open() {
+        let resumes = parked.withLock { list -> [CheckedContinuation<Void, Never>] in
+            defer { list = [] }
+            return list
+        }
+        resumes.forEach { $0.resume() }
+    }
+
+    func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+        asked.withLock { $0.append(request.url) }
+        await withCheckedContinuation { continuation in parked.withLock { $0.append(continuation) } }
+        return HTTPResponse(status: 200, body: Data(body.utf8))
     }
 }
 

@@ -41,11 +41,13 @@ private struct UsageView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 18) {
+                    // Bound to the chosen range itself, which `choose` sets at once;
+                    // the load follows from it.
                     Picker("Range", selection: Binding(
                         get: { screen.range },
                         set: { range in
                             Haptics.select()
-                            Task { await screen.select(range) }
+                            screen.choose(range)
                         }
                     )) {
                         ForEach(UsageView.ranges, id: \.label) { item in Text(item.label).tag(item.value) }
@@ -103,6 +105,8 @@ private struct LimitsSection: View {
                         .buttonStyle(.plain)
                         .background(Palette.card, in: RoundedRectangle(cornerRadius: Radius.lg))
                         .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(Palette.border, lineWidth: 1))
+                        // A save that failed after the sheet went is still said.
+                        if let failed = screen.alertsSaveError { ErrorText(failed) }
                     }
                 }
             }
@@ -182,7 +186,7 @@ private struct LimitAlertsSheet: View {
 
     var body: some View {
         AppSheet(title: "Limit alerts", detents: [.medium]) {
-            let settings = screen.alerts ?? .default
+            let settings = screen.alertsDraft ?? screen.alerts ?? .default
             Toggle(isOn: binding(\.enabled)) {
                 BodyText("Alert me about plan limits", size: 15)
             }
@@ -190,7 +194,7 @@ private struct LimitAlertsSheet: View {
             Hint("A notification on this phone, once per window each time it resets.")
 
             VStack(alignment: .leading, spacing: 14) {
-                Stepper(value: binding(\.thresholdPercent), in: 50...95, step: 5) {
+                Stepper(value: binding(\.thresholdPercent, settles: true), in: 50...95, step: 5) {
                     VStack(alignment: .leading, spacing: 2) {
                         BodyText("When a window reaches \(settings.thresholdPercent)%", size: 15)
                         Hint("From 50% to 95%.")
@@ -207,20 +211,26 @@ private struct LimitAlertsSheet: View {
             .disabled(!settings.enabled)
             .opacity(settings.enabled ? 1 : 0.5)
 
+            Hint("A window that is used up always alerts while alerts are on.")
+
             if screen.alertsSaving { Mono("saving…") }
-            if let trouble = screen.alertsTrouble { ErrorText("Not saved: \(trouble.text)") }
+            if let failed = screen.alertsSaveError { ErrorText(failed) }
+            if let trouble = screen.alertsTrouble { ErrorText("Could not read the stored settings: \(trouble.text)") }
         }
+        // Whatever has not settled yet is saved as the sheet goes.
+        .onDisappear { Task { await screen.flushAlerts() } }
     }
 
-    private func binding<Value>(_ path: WritableKeyPath<PlanLimitAlertSettings, Value>) -> Binding<Value> {
+    /// Edits go to the model's draft; a switch saves at once, the threshold
+    /// once it has stopped moving.
+    private func binding<Value>(_ path: WritableKeyPath<PlanLimitAlertSettings, Value>, settles: Bool = false) -> Binding<Value> {
         Binding(
-            get: { (screen.alerts ?? .default)[keyPath: path] },
+            get: { (screen.alertsDraft ?? screen.alerts ?? .default)[keyPath: path] },
             set: { value in
-                var next = screen.alerts ?? .default
+                var next = screen.alertsDraft ?? screen.alerts ?? .default
                 next[keyPath: path] = value
-                let wanted = next
                 Haptics.select()
-                Task { await screen.saveAlerts(wanted) }
+                screen.editAlerts(next, settles: settles)
             }
         )
     }

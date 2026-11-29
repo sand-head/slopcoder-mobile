@@ -2,10 +2,20 @@
 // range, and the limit-alert settings.
 //
 // The three load independently and fail independently: a limits response that
-// cannot be read leaves the analytics standing, and the reverse. Changing the
-// range keeps what is on screen until the new range arrives — the view dims it
-// rather than swapping in a skeleton — and an answer for a range that has since
-// been changed is dropped.
+// cannot be read leaves the analytics standing, and the reverse.
+//
+// Two kinds of reload, told apart. Choosing another range keeps the last one
+// on screen, dimmed, because it is about to be replaced by something
+// different. Fetching the same range again — the tab reappearing, a pull to
+// refresh — happens quietly behind content at full strength, and replaces it
+// only when the answer arrives. An answer for a range that has since been
+// changed is dropped.
+//
+// Alert settings are edited as a draft the sheet shows, and saved once the
+// value settles: at once for a switch, after a short pause for the threshold,
+// and whatever is left when the sheet goes. A failed save puts the draft back
+// to what the server has and says so, so the sheet never shows a setting that
+// is not stored.
 
 import Foundation
 import Observation
@@ -26,10 +36,14 @@ public final class UsageModel {
         }
     }
 
+    /// The range chosen. Set at once by `choose`, so a picker bound to it never
+    /// shows the old selection while the new range loads.
     public private(set) var range: UsageRange = .days30
 
     /// The last analytics that arrived, kept while another range loads.
     public private(set) var analytics: UsageAnalytics?
+    /// The range `analytics` was asked for.
+    public private(set) var shownRange: UsageRange?
     public private(set) var analyticsLoading = false
     public private(set) var analyticsTrouble: Trouble?
     /// Both the new and the old route are missing: this server reports no usage.
@@ -40,26 +54,41 @@ public final class UsageModel {
     public private(set) var limitsRefreshing = false
     public private(set) var limitsTrouble: Trouble?
 
-    /// Nil until asked, and stays nil on a server without alerts.
+    /// What the server has stored. Nil until asked, and on a server without alerts.
     public private(set) var alerts: PlanLimitAlertSettings?
+    /// What the sheet shows: the stored settings, or an edit not yet saved.
+    public private(set) var alertsDraft: PlanLimitAlertSettings?
     /// False once a server has said it has no alerts; the row is then hidden.
     public private(set) var alertsSupported = true
     public private(set) var alertsSaving = false
+    /// Why the settings could not be read.
     public private(set) var alertsTrouble: Trouble?
+    /// Why the last save did not take, and what is still stored. Cleared by the next save that does.
+    public private(set) var alertsSaveError: String?
 
     @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var pendingAnalytics: Task<Void, Never>?
+    @ObservationIgnored private var pendingSave: Task<Void, Never>?
     @ObservationIgnored private let seam: @MainActor () -> Seam?
     @ObservationIgnored private let context: @MainActor () -> TimeContext
+    @ObservationIgnored private let settle: Duration
 
-    public init(seam: @escaping @MainActor () -> Seam?, context: @escaping @MainActor () -> TimeContext = { .current }) {
+    /// `settle` is how long a threshold must sit still before it is saved.
+    public init(
+        seam: @escaping @MainActor () -> Seam?,
+        context: @escaping @MainActor () -> TimeContext = { .current },
+        settle: Duration = .milliseconds(800)
+    ) {
         self.seam = seam
         self.context = context
+        self.settle = settle
     }
 
-    /// What is on screen belongs to another range, or is being fetched again.
-    public var dimmed: Bool { analyticsLoading && analytics != nil }
+    /// What is on screen is for another range than the one chosen, and the
+    /// chosen one is on its way. A refresh of the same range does not dim.
+    public var dimmed: Bool { analyticsLoading && analytics != nil && shownRange != range }
 
-    /// Whatever the page shows the first time, or on a pull to refresh.
+    /// Whatever the page shows the first time, when it reappears, or on a pull to refresh.
     public func load() async {
         async let limits: Void = loadLimits()
         async let analytics: Void = loadAnalytics()
@@ -67,10 +96,25 @@ public final class UsageModel {
         _ = await (limits, analytics, alerts)
     }
 
-    public func select(_ range: UsageRange) async {
+    // MARK: analytics
+
+    /// Changes the range now and starts its load; what is on screen stays,
+    /// dimmed, until the answer arrives.
+    public func choose(_ range: UsageRange) {
         guard range != self.range else { return }
         self.range = range
-        await loadAnalytics()
+        // Dimmed from this moment, and nothing the old range's load does on its
+        // way out can undo that.
+        generation += 1
+        analyticsLoading = true
+        pendingAnalytics?.cancel()
+        pendingAnalytics = Task { await self.loadAnalytics() }
+    }
+
+    /// `choose`, waiting for the load.
+    public func select(_ range: UsageRange) async {
+        choose(range)
+        await pendingAnalytics?.value
     }
 
     public func loadAnalytics() async {
@@ -85,6 +129,7 @@ public final class UsageModel {
             let answer = try await seam.usageAnalytics(range, timeZoneId: zone)
             guard mine == generation else { return }
             analytics = answer
+            shownRange = range
             analyticsUnsupported = answer == nil
             analyticsTrouble = nil
         } catch {
@@ -92,6 +137,8 @@ public final class UsageModel {
             analyticsTrouble = trouble
         }
     }
+
+    // MARK: limits
 
     public func loadLimits() async {
         guard let seam = seam() else { return }
@@ -117,38 +164,72 @@ public final class UsageModel {
         }
     }
 
+    // MARK: alerts
+
     public func loadAlerts() async {
         guard let seam = seam() else { return }
         do {
-            alerts = try await seam.limitAlerts()
-            alertsSupported = alerts != nil
+            let stored = try await seam.limitAlerts()
+            // An edit still waiting to be saved is kept; otherwise the sheet
+            // shows what the server has.
+            if alertsDraft == nil || alertsDraft == alerts { alertsDraft = stored }
+            alerts = stored
+            alertsSupported = stored != nil
             alertsTrouble = nil
         } catch {
             if let trouble = Self.trouble(error) { alertsTrouble = trouble }
         }
     }
 
-    /// Saves at once; the server's answer, with its clamped threshold, is what
-    /// stays. A failed save puts the last stored settings back.
-    public func saveAlerts(_ settings: PlanLimitAlertSettings) async {
-        guard let seam = seam() else { return }
-        let before = alerts
-        var wanted = settings
-        wanted.thresholdPercent = PlanLimitWords.clampThreshold(settings.thresholdPercent)
-        alerts = wanted
+    /// The sheet changed something. `settles` is for a value that moves in
+    /// steps (the threshold): it is saved once it has sat still for a moment.
+    /// A switch is saved at once.
+    public func editAlerts(_ settings: PlanLimitAlertSettings, settles: Bool = false) {
+        var next = settings
+        next.thresholdPercent = PlanLimitWords.clampThreshold(settings.thresholdPercent)
+        alertsDraft = next
+        pendingSave?.cancel()
+        let delay = settles ? settle : .zero
+        pendingSave = Task {
+            if delay > .zero {
+                try? await Task.sleep(for: delay)
+                if Task.isCancelled { return }
+            }
+            await self.flushAlerts()
+        }
+    }
+
+    /// Saves whatever the sheet shows that the server does not have yet: when
+    /// a value settles, and when the sheet goes.
+    public func flushAlerts() async {
+        pendingSave?.cancel()
+        pendingSave = nil
+        // A save in flight picks up any newer draft when it lands.
+        guard !alertsSaving, let seam = seam() else { return }
         alertsSaving = true
         defer { alertsSaving = false }
-        do {
-            if let stored = try await seam.saveLimitAlerts(wanted) {
+        while let wanted = alertsDraft, wanted != alerts {
+            do {
+                guard let stored = try await seam.saveLimitAlerts(wanted) else {
+                    alertsSupported = false
+                    alerts = nil
+                    alertsDraft = nil
+                    return
+                }
                 alerts = stored
-                alertsTrouble = nil
-            } else {
-                alertsSupported = false
-                alerts = nil
+                alertsSaveError = nil
+                // The server's answer is the truth (it clamps); a newer edit made
+                // while this one was saving goes round the loop again.
+                if alertsDraft == wanted { alertsDraft = stored }
+            } catch {
+                // Back to what is stored, newer edits included: the sheet must
+                // not go on showing something the server does not have.
+                alertsDraft = alerts
+                if let trouble = Self.trouble(error) {
+                    alertsSaveError = PlanLimitWords.notSaved(trouble.text, stored: alerts)
+                }
+                return
             }
-        } catch {
-            alerts = before
-            if let trouble = Self.trouble(error) { alertsTrouble = trouble }
         }
     }
 

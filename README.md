@@ -131,7 +131,7 @@ made again, the script also installs the iOS SDK from the owner's shared copy of
 
 ```bash
 swift build          # the core, and a parse of everything else
-swift test           # 362 tests; needs no SDK and no network
+swift test           # 365 tests; needs no SDK and no network
 ```
 
 ### Building the app

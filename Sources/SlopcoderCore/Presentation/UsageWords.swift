@@ -382,6 +382,15 @@ public enum PlanLimitWords {
         return settings.onForecast ? "At \(settings.thresholdPercent)%, and on a forecast" : "At \(settings.thresholdPercent)%"
     }
 
+    /// A save that did not take, and what is still in force: "Not saved: Could
+    /// not reach slopcoder. Still at 80%, and on a forecast."
+    public static func notSaved(_ reason: String, stored: PlanLimitAlertSettings?) -> String {
+        let reason = reason.hasSuffix(".") ? reason : reason + "."
+        guard let stored else { return "Not saved: \(reason)" }
+        let summary = alertSummary(stored)
+        return "Not saved: \(reason) Still \(summary == "Off" ? "off" : summary.prefix(1).lowercased() + summary.dropFirst())."
+    }
+
     public static func clampThreshold(_ value: Int) -> Int {
         let stepped = Int((Double(value) / 5).rounded()) * 5
         return min(95, max(50, stepped))
