@@ -14,7 +14,9 @@ import Testing
 /// `plan-limits.json`), copy those into `Fixtures/` and change the one name
 /// here. The `composed…` ones stay: the wording tests assert their figures.
 enum UsageFixtures {
-    static func analytics() throws -> Data { try fixture("usage-analytics.composed.json") }
+    /// Recorded from the server: `tests/fixtures/usage-analytics.json` in slopcoder, written by its
+    /// own serializer. Copy it again when the contract changes.
+    static func analytics() throws -> Data { try fixture("usage-analytics.recorded.json") }
     static func limits() throws -> Data { try fixture("plan-limits.composed.json") }
 
     static func composedAnalytics() throws -> Data { try fixture("usage-analytics.composed.json") }
