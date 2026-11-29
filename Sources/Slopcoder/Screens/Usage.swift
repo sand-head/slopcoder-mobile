@@ -78,7 +78,7 @@ struct UsageScreen: View {
         }
         .pageBackground()
         .navigationTitle("Usage")
-        .navigationBarTitleDisplayMode(.large)
+        .pageTitleMode()
         .refreshable { await load() }
         .task(id: range) { await load() }
     }

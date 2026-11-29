@@ -32,7 +32,7 @@ struct ArtifactsScreen: View {
         }
         .pageBackground()
         .navigationTitle("Artifacts")
-        .navigationBarTitleDisplayMode(.large)
+        .pageTitleMode()
         .refreshable { await load() }
         .task { await load() }
         // Beside this list, the screen it opened can change what the list should

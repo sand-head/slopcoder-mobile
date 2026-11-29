@@ -180,7 +180,7 @@ container the phone is only visible if the host's `usbmuxd` socket is shared wit
 ### Layout: one app, any width
 
 The window is not assumed to be a phone held upright. It may be an iPhone in landscape,
-the outer or inner display of an iPhone Duo, or half of a Split View, and it changes size
+the outer or inner display of an iPhone Duo, an iPad, or half of a Split View, and it changes size
 while the app is running. The rules the code follows, which are Apple's
 ([Preparing your app for iPhone Duo](https://developer.apple.com/documentation/technologyoverviews/preparing-your-app-for-iphone-duo),
 [Designing for iPhone Duo](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo)):
@@ -191,6 +191,15 @@ while the app is running. The rules the code follows, which are Apple's
   closing a Duo mid-sentence keeps the draft, the scroll position and the screen you were
   on. `Router.select` is what a list row calls: beside a list, a second pick replaces the
   first instead of stacking on it.
+- **Regular both ways, a sidebar instead of a tab bar.** A window regular in width and
+  height — the inner display of a Duo, or an iPad — is laid out as an iPad's is. Each page gets a
+  column of its own (the tabs are told the width is compact, so their split views
+  stack) and their bar is hidden. A sidebar lists the pages instead (`Drawer.swift`):
+  docked beside the page in landscape, and slid over it in portrait from a sidebar
+  button at the leading end of every bar, beside which root titles sit large. Session
+  usage is a popover from the context ring there. It is the same tabs either way, so
+  turning or folding changes only the chrome. Regular width with compact height — a
+  large iPhone in landscape — keeps the tab bar and the list beside what it opened.
 - **No orientation lock and no full-screen requirement** in `App/Info.plist`; either gets
   an app scaled instead of laid out. A test holds that.
 - **The bars are the system's.** It stands them on their side on a Duo, so every bar
@@ -233,7 +242,7 @@ the wait.
 ## Requirements
 
 iOS 17 or later (the React Native app supported 16; the port uses the Observation
-framework, which is 17+). iPhone, in any orientation and at any size the system gives the
+framework, which is 17+). iPhone and iPad, in any orientation and at any size the system gives the
 window — see [Layout](#layout-one-app-any-width).
 
 Swift 6.4 and xtool 1.24 on the build machine, and an iOS SDK from a current Xcode (the

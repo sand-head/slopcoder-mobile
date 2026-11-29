@@ -95,7 +95,7 @@ struct RoutinesScreen: View {
         }
         .pageBackground()
         .navigationTitle("Routines")
-        .navigationBarTitleDisplayMode(.large)
+        .pageTitleMode()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 BarButton("New routine", systemImage: "plus") { editing = true }

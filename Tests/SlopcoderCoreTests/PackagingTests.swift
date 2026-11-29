@@ -37,6 +37,10 @@ import Testing
             "UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight",
         ])
         #expect(info["UIRequiresFullScreen"] == nil)
+        // iPad too, in both builds: left out, an iPad scales the iPhone app up
+        // instead of giving it the sidebar layout.
+        #expect(info["UIDeviceFamily"] as? [Int] == [1, 2])
+        #expect(try text("project.yml").contains(#"TARGETED_DEVICE_FAMILY: "1,2""#))
         #expect(info["SlopcoderPushRelay"] is String)
         let transport = try #require(info["NSAppTransportSecurity"] as? [String: Any])
         #expect(transport["NSAllowsArbitraryLoads"] as? Bool == false)

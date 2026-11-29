@@ -55,10 +55,15 @@
 	     from the SLOPCODER_PUSH_RELAY repository variable. -->
 	<key>SlopcoderPushRelay</key>
 	<string></string>
-	<!-- iPhone, including iPhone Duo. -->
+	<!-- iPhone, including iPhone Duo, and iPad. Without 2 an iPad runs the app
+	     as a scaled-up iPhone: compact, with none of the sidebar layout the
+	     inner display of a Duo gets. The layout follows size classes, so iPad
+	     needs nothing of its own. project.yml's TARGETED_DEVICE_FAMILY says the
+	     same for the release build. -->
 	<key>UIDeviceFamily</key>
 	<array>
 		<integer>1</integer>
+		<integer>2</integer>
 	</array>
 	<!-- Every way an iPhone is held. An app that restricts this is scaled, not
 	     laid out, on the inner display of an iPhone Duo and in Split View — and

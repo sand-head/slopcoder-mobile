@@ -93,17 +93,49 @@ struct RootView: View {
 /// The one thing the cockpit's rail has that a bar must keep: Routines carries a
 /// red pip when a run failed, so "something broke overnight" reaches you on
 /// whatever page you are on. That is the tab's badge.
+///
+/// The exception is a window regular in both directions — an iPad, or the
+/// inner display of an iPhone Duo, which is laid out as an iPad is. There each page has the
+/// window to itself, in one column, and a sidebar stands in for the tab bar:
+/// beside the page when the window is wider than it is tall, slid over it from
+/// the bar's sidebar button when it is taller; see `Drawer`. It is the same
+/// tabs underneath, told the width is compact so their split views stack, and
+/// with their bar hidden: turning or folding the device changes the chrome,
+/// not the screens, so nothing open is lost.
 struct MainTabs: View {
     @Environment(Router.self) private var router
     @Environment(RoutineAlert.self) private var alert
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.verticalSizeClass) private var heightClass
+    @State private var drawer = Drawer()
+    @State private var tall = true
+
+    /// Read here, at the window: inside a column of a split view the size class
+    /// is the column's, which says nothing about the window.
+    private var layout: DrawerLayout {
+        guard sizeClass == .regular, heightClass == .regular else { return .none }
+        return tall ? .overlay : .docked
+    }
 
     var body: some View {
-        tabs
-            // Read here, at the window: inside a column of a split view the size
-            // class is the column's, which says nothing about the window.
-            .environment(\.wideWindow, sizeClass == .regular)
-            .modifier(TabBarMinimizing())
+        let layout = self.layout
+        let usesDrawer = layout != .none
+        HStack(spacing: 0) {
+            if layout == .docked, drawer.isOpen {
+                DrawerPanel(drawer: drawer)
+                    .transition(.move(edge: .leading))
+            }
+            tabs
+                .environment(\.wideWindow, sizeClass == .regular && !usesDrawer)
+                .environment(\.horizontalSizeClass, usesDrawer ? .compact : sizeClass)
+                .environment(usesDrawer ? drawer : nil)
+                .modifier(TabBarMinimizing())
+        }
+        .overlay { if layout == .overlay { DrawerOverlay(drawer: drawer) } }
+        .onGeometryChange(for: Bool.self) { $0.size.height > $0.size.width } action: { tall = $0 }
+        // Docked, the sidebar starts out showing; over the page, it starts out
+        // out of the way.
+        .onChange(of: layout, initial: true) { _, now in drawer.settle(docked: now == .docked) }
     }
 
     @ViewBuilder private var tabs: some View {
@@ -157,7 +189,7 @@ struct MainTabs: View {
             }
         case .usage:
             // One page, nothing to open beside it.
-            NavigationStack(path: $router.usage) { UsageScreen().routes() }
+            NavigationStack(path: $router.usage) { UsageScreen().drawerButton().drawerHidesTabBar().routes() }
         case .settings:
             SplitTab(path: $router.settings, empty: "Settings", hint: "Choose a page from the list.") {
                 SettingsScreen()
@@ -188,7 +220,7 @@ struct SplitTab<Root: View>: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: compactColumn) {
-            root()
+            root().drawerButton().drawerHidesTabBar()
         } detail: {
             NavigationStack(path: pushed) {
                 Group {
@@ -228,20 +260,26 @@ struct RouteView: View {
     @Environment(\.wideWindow) private var wide
 
     var body: some View {
-        switch route {
-        case .session(let id): entered(SessionScreen(sessionId: id))
-        case .reviews(let sessionId): entered(ReviewsScreen(sessionId: sessionId))
-        case .review(let id): entered(ReviewDetailScreen(reviewId: id))
-        case .routine(let id, let run): entered(RoutineScreen(routineId: id, initialRun: run))
-        case .artifact(let id, let version): entered(ArtifactScreen(artifactId: id, version: version))
-        case .settings(let page): SettingsPageView(page: page)
+        Group {
+            switch route {
+            case .session(let id): entered(SessionScreen(sessionId: id))
+            case .reviews(let sessionId): entered(ReviewsScreen(sessionId: sessionId))
+            case .review(let id): entered(ReviewDetailScreen(reviewId: id))
+            case .routine(let id, let run): entered(RoutineScreen(routineId: id, initialRun: run))
+            case .artifact(let id, let version): entered(ArtifactScreen(artifactId: id, version: version))
+            case .settings(let page): SettingsPageView(page: page).drawerHidesTabBar()
+            }
         }
+        // Beside the back button, so the other pages are a tap away from
+        // anywhere — the sidebar is the only way to them.
+        .drawerButton()
     }
 
     /// A screen that is entered hides a bottom tab bar: a composer, a switch, a
     /// photo each want that edge to themselves. In a wide window the bar is not
     /// at the bottom, and hiding it would take away the only way to change tab
-    /// while something is open — which, beside a list, is always.
+    /// while something is open — which, beside a list, is always. Where a
+    /// sidebar stands in for the bar, `wide` is false, so it is hidden.
     private func entered(_ screen: some View) -> some View {
         screen.toolbar(wide ? .automatic : .hidden, for: .tabBar)
     }

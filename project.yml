@@ -31,7 +31,8 @@ settings:
     # The app and its extension compile one C file and take their language
     # mode from Package.swift; this is the UI tests' only, which are Swift 6.
     SWIFT_VERSION: "6.0"
-    TARGETED_DEVICE_FAMILY: "1"
+    # iPhone and iPad, as App/Info.plist's UIDeviceFamily.
+    TARGETED_DEVICE_FAMILY: "1,2"
     # Signing identity comes from the release workflow, which reads the team
     # and the profile names out of the provisioning profiles themselves.
     DEVELOPMENT_TEAM: $(SLOPCODER_TEAM_ID)

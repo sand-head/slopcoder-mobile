@@ -1,0 +1,255 @@
+#if canImport(UIKit)
+import SlopcoderCore
+import SwiftUI
+import UIKit
+
+/// How the sidebar stands in for the tab bar, if it does.
+enum DrawerLayout: Equatable {
+    /// A tab bar: compact in either direction.
+    case none
+    /// Taller than wide: slid over the page from the bar's sidebar button.
+    case overlay
+    /// Wider than tall: beside the page, until it is hidden.
+    case docked
+}
+
+/// The sidebar that stands in for the tab bar on a window regular both ways.
+///
+/// An iPad, and the inner display of an iPhone Duo, which is laid out as one. A list
+/// beside a session leaves each too narrow to read there, and a tab bar along
+/// the top takes a row from both. So, as in Claude on the same display, the
+/// page has a column of its own — the list, and what it opens pushed over it —
+/// and the pages are reached from a sidebar: beside the page in landscape, and
+/// slid over it from the leading edge in portrait.
+///
+/// Present in the environment exactly when the window is laid out that way;
+/// everything that changes with it asks for it as an optional.
+@MainActor
+@Observable
+final class Drawer {
+    /// Showing: over the page, or beside it.
+    var isOpen = false
+    /// Beside the page rather than over it.
+    private(set) var docked = false
+
+    /// A new layout: docked, it shows; over the page, it waits to be asked.
+    func settle(docked: Bool) {
+        self.docked = docked
+        isOpen = docked
+    }
+
+    /// Whether the bar needs a button to show it: it is not already beside the page.
+    var wantsButton: Bool { !(docked && isOpen) }
+
+    func toggle() {
+        if !isOpen {
+            // A keyboard left up would sit over the sidebar.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        }
+        isOpen.toggle()
+    }
+
+    func close() { isOpen = false }
+}
+
+extension View {
+    /// The sidebar button, at the leading end of the bar, where there is a sidebar.
+    func drawerButton() -> some View { modifier(DrawerButton()) }
+
+    /// A tab's root page hides the tab bar where the sidebar stands in for it.
+    func drawerHidesTabBar() -> some View { modifier(DrawerHidesTabBar()) }
+
+    /// A page's title: large under the bar, or — with a sidebar button beside
+    /// it — large in the bar, leading, so the two share one row.
+    func pageTitleMode() -> some View { modifier(PageTitleMode()) }
+}
+
+private struct DrawerButton: ViewModifier {
+    @Environment(Drawer.self) private var drawer: Drawer?
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            if let drawer, drawer.wantsButton {
+                ToolbarItem(placement: .topBarLeading) {
+                    BarButton("Show sidebar", systemImage: "sidebar.leading") { withAnimation(.snappy) { drawer.toggle() } }
+                        .accessibilityIdentifier("drawer.toggle")
+                }
+            }
+        }
+    }
+}
+
+private struct DrawerHidesTabBar: ViewModifier {
+    @Environment(Drawer.self) private var drawer: Drawer?
+
+    func body(content: Content) -> some View {
+        content.toolbar(drawer == nil ? .automatic : .hidden, for: .tabBar)
+    }
+}
+
+private struct PageTitleMode: ViewModifier {
+    @Environment(Drawer.self) private var drawer: Drawer?
+
+    func body(content: Content) -> some View {
+        content.toolbarTitleDisplayMode(drawer == nil ? .large : .inlineLarge)
+    }
+}
+
+/// The sidebar itself, and the scrim it lays over the page.
+struct DrawerOverlay: View {
+    @Bindable var drawer: Drawer
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            if drawer.isOpen {
+                Color.black.opacity(0.5)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture { withAnimation(.snappy) { drawer.close() } }
+                    .accessibilityLabel("Close sidebar")
+                    .accessibilityAddTraits(.isButton)
+                    .transition(.opacity)
+                DrawerPanel(drawer: drawer)
+                    .transition(.move(edge: .leading))
+            }
+        }
+    }
+}
+
+/// The sidebar's page list: over the page, or docked beside it.
+struct DrawerPanel: View {
+    let drawer: Drawer
+
+    @Environment(Router.self) private var router
+    @Environment(RoutineAlert.self) private var alert
+
+    /// Wide enough for a page's name and a badge, never most of the window.
+    private static let width: CGFloat = 320
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            ScrollView {
+                VStack(alignment: .leading, spacing: 4) {
+                    item(.sessions, "Sessions", .sessions)
+                    item(.routines, "Routines", .routines, badged: alert.anyFailed)
+                    item(.artifacts, "Artifacts", .artifacts)
+                    item(.usage, "Usage", .usage)
+                    item(.settings, "Settings", .settings)
+                }
+                .padding(.horizontal, 12)
+                .padding(.top, 12)
+            }
+            footer
+        }
+        .frame(width: Self.width)
+        .frame(maxHeight: .infinity)
+        .background(Palette.sidebar.ignoresSafeArea())
+        .overlay(alignment: .trailing) {
+            Rectangle().fill(Palette.border).frame(width: 1).ignoresSafeArea()
+        }
+        .accessibilityAddTraits(drawer.docked ? [] : .isModal)
+        .accessibilityAction(.escape) { if !drawer.docked { close() } }
+        .gesture(
+            // Swiped back the way it came.
+            DragGesture(minimumDistance: 24).onEnded { drag in
+                if drag.translation.width < -60, abs(drag.translation.width) > abs(drag.translation.height) { close() }
+            }
+        )
+    }
+
+    private var header: some View {
+        HStack {
+            Brand(height: 22)
+            Spacer()
+            Button { close() } label: {
+                Image(systemName: "sidebar.leading")
+                    .font(.system(size: 17, weight: .regular))
+                    .frame(width: 24, height: 24)
+            }
+            .modifier(GlassCircle())
+            .accessibilityLabel("Hide sidebar")
+            .accessibilityIdentifier("drawer.hide")
+        }
+        .padding(.leading, 20)
+        .padding(.trailing, 14)
+        .padding(.top, 6)
+        .frame(minHeight: 52)
+    }
+
+    private var footer: some View {
+        HStack {
+            Spacer()
+            Button {
+                router.startNewSession()
+                dismissIfOver()
+            } label: {
+                Image(systemName: "square.and.pencil")
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(Palette.background)
+                    .frame(width: 52, height: 52)
+                    .background(Palette.foreground, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("New session")
+            .accessibilityIdentifier("drawer.newSession")
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+    }
+
+    private func item(_ tab: AppTab, _ title: String, _ glyph: Glyph, badged: Bool = false) -> some View {
+        let selected = router.tab == tab
+        return Button {
+            router.choose(tab)
+            dismissIfOver()
+        } label: {
+            HStack(spacing: 12) {
+                GlyphMark(glyph: glyph, size: 22, color: Palette.foreground)
+                Text(title)
+                    .font(AppFont.sans(17, relativeTo: .body))
+                    .foregroundStyle(Palette.foreground)
+                Spacer(minLength: 0)
+                if badged {
+                    Circle().fill(Palette.destructive).frame(width: 8, height: 8)
+                        .accessibilityLabel("A run failed")
+                }
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 48)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.xl)
+                    .fill(Palette.muted)
+                    .opacity(selected ? 1 : 0)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("drawer.\(title.lowercased())")
+    }
+
+    private func close() {
+        withAnimation(.snappy) { drawer.close() }
+    }
+
+    /// Having gone somewhere: over the page, step out of its way; beside it, stay.
+    private func dismissIfOver() {
+        if !drawer.docked { close() }
+    }
+}
+
+/// A round glass button on iOS 26, as the bar's own are; a plain disc before.
+private struct GlassCircle: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.buttonStyle(.glass).buttonBorderShape(.circle)
+        } else {
+            content
+                .buttonStyle(.plain)
+                .padding(10)
+                .background(Palette.muted, in: Circle())
+        }
+    }
+}
+#endif

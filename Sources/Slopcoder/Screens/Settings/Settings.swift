@@ -69,6 +69,7 @@ struct SettingsScreen: View {
         }
         .pageBackground()
         .navigationTitle("Settings")
+        .pageTitleMode()
         .confirms($confirmation)
         .task { await load() }
         .onAppear { Task { await load() } }

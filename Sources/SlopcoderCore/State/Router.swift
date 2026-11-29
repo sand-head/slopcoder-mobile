@@ -80,6 +80,26 @@ public final class Router {
         setStack(tab, [route])
     }
 
+    /// Go to a page from the app's own navigation: a tab bar, or the sidebar
+    /// that stands in for one.
+    ///
+    /// Another page is shown as it was left, so coming back to a session you
+    /// were reading finds you still in it. The page already showing goes back
+    /// to its list, as tapping the current tab does.
+    public func choose(_ next: AppTab) {
+        if next == tab {
+            setStack(next, [])
+        } else {
+            tab = next
+        }
+    }
+
+    /// The sessions page with nothing open: the launcher, where a session starts.
+    public func startNewSession() {
+        tab = .sessions
+        sessions = []
+    }
+
     /// What is open on a tab, if anything: the screen its list led to.
     public func selection(on tab: AppTab) -> Route? { stack(tab).first }
 

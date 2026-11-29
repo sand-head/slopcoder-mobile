@@ -430,6 +430,26 @@ private let never: SessionHub.Sleep = { _ in try await Task.sleep(nanoseconds: 6
         #expect(router.sessions == [.session(id: "b")])
     }
 
+    /// The sidebar keeps each page as it was left; choosing the page already
+    /// showing goes back to its list.
+    @MainActor @Test func choosingAPageKeepsOthersAsTheyWereLeft() {
+        let router = Router()
+        router.select(.session(id: "a"))
+        router.choose(.artifacts)
+        #expect(router.tab == .artifacts)
+        #expect(router.sessions == [.session(id: "a")])
+        router.choose(.sessions)
+        #expect(router.sessions == [.session(id: "a")])
+        router.choose(.sessions)
+        #expect(router.sessions == [])
+
+        router.select(.session(id: "b"))
+        router.tab = .routines
+        router.startNewSession()
+        #expect(router.tab == .sessions)
+        #expect(router.sessions == [])
+    }
+
     let id = "01a09313-3900-7f10-bff7-e2c02724d9eb"
 
     @Test func routesToTheCockpitWithTheTabBarUnderIt() {

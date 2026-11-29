@@ -43,6 +43,9 @@ private struct SessionView: View {
 
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scenePhase
+    /// Present where the window is laid out as an iPad's is; there usage is a
+    /// popover from the ring rather than a sheet over the whole session.
+    @Environment(Drawer.self) private var drawer: Drawer?
 
     /// The reader is at the end of the transcript; the list says so.
     @State private var pinned = true
@@ -103,10 +106,23 @@ private struct SessionView: View {
 
     private var sheetBinding: Binding<SheetKind?> {
         Binding(
-            get: { sheet == .terminal && SessionView.terminalTakesTheWindow ? nil : sheet },
+            get: {
+                if sheet == .terminal && SessionView.terminalTakesTheWindow { return nil }
+                if sheet == .usage && usagePops { return nil }
+                return sheet
+            },
             // A sheet finishing its own dismissal must not close a terminal
             // that was opened from it.
             set: { next in if next != nil || !(sheet == .terminal && SessionView.terminalTakesTheWindow) { sheet = next } }
+        )
+    }
+
+    private var usagePops: Bool { drawer != nil }
+
+    private var usagePopover: Binding<Bool> {
+        Binding(
+            get: { sheet == .usage && usagePops },
+            set: { shown in if !shown, sheet == .usage { sheet = nil } }
         )
     }
 
@@ -262,6 +278,10 @@ private struct SessionView: View {
             .accessibilityLabel(
                 contextPercent.map { "\($0)% of context used. Session usage" } ?? "Context usage not reported yet. Session usage"
             )
+            // Anchored to the ring, wherever the bar has put it.
+            .popover(isPresented: usagePopover) {
+                usageSheet.frame(width: 380, height: 520)
+            }
         }
         // The ring shows how full the context is; when a bar runs short of room
         // it is the item to keep.
