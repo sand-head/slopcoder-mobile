@@ -97,9 +97,11 @@ struct MeterBar: View {
             GeometryReader { proxy in
                 let width = proxy.size.width
                 ZStack(alignment: .leading) {
-                    Capsule().fill(color.opacity(0.16))
+                    // The bar is `height` tall; the pace mark, 3pt taller each
+                    // side, stands out of it.
+                    Capsule().fill(color.opacity(0.16)).frame(height: height)
                     if let fill = shape.fill, fill > 0 {
-                        Capsule().fill(color).frame(width: max(height, width * fill))
+                        Capsule().fill(color).frame(width: max(height, width * fill), height: height)
                     }
                     if let pace = shape.pace {
                         // Fill past this mark is ahead of an even pace.
@@ -162,14 +164,18 @@ private struct HistoryLine: View {
 /// Stacked columns, one per day, on one y axis. Columns thin, and the gaps
 /// between them go, as the count grows; a 2pt gap in the card's colour
 /// separates the segments of a stack.
+///
+/// A tap picks a day; holding, then dragging, scrubs across days. Nothing
+/// happens on a plain swipe, so the page scrolls (and refreshes) from the
+/// chart like anywhere else.
 struct DailyChartView: View {
     let chart: UsageChart
     @Binding var selected: Int?
     let context: TimeContext
 
-    @State private var touching: Double?
-
     static let plotHeight: CGFloat = 168
+    /// Narrower than this, a column has no room for a rounded top.
+    private static let roundsFrom: CGFloat = 6
 
     private struct Segment: Identifiable {
         var id: Int
@@ -190,30 +196,63 @@ struct DailyChartView: View {
         .accessibilityChartDescriptor(DailyChartDescriptor(chart: chart, context: context))
     }
 
+    /// The selection as the chart reads it: an x value. Written by the chart's
+    /// own gesture through the proxy, kept after the finger lifts.
+    private var pick: Binding<Double?> {
+        Binding(
+            get: { selected.map(Double.init) },
+            set: { value in
+                guard let value, value.isFinite else { return }
+                let index = Int(value.rounded())
+                guard chart.columns.indices.contains(index), index != selected else { return }
+                Haptics.select()
+                selected = index
+            }
+        )
+    }
+
     private func chartBody(plotWidth: CGFloat) -> some View {
         let count = max(1, chart.columns.count)
         let slotWidth = plotWidth / CGFloat(count)
         // Gaps between columns while there is room for them; none when dense.
         let gap: CGFloat = slotWidth >= 6 ? max(2, slotWidth * 0.35) : 0
         let barWidth = min(24, max(0.6, slotWidth - gap))
+        let rounds = barWidth >= DailyChartView.roundsFrom
         let gapValue = 2 * chart.top / Double(DailyChartView.plotHeight)
         let segments = segments(gapValue: gapValue)
         let labels = Dictionary(uniqueKeysWithValues: chart.xLabels.map { ($0.index, $0.label) })
         let last = chart.columns.count - 1
+        let top = UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 4)
 
         return Chart {
+            // The chosen day: one band behind its column, rather than every
+            // other mark redrawn fainter.
+            if let selected {
+                RuleMark(x: .value("Day", Double(selected)))
+                    .foregroundStyle(Palette.muted)
+                    .lineStyle(StrokeStyle(lineWidth: max(2, slotWidth)))
+            }
             ForEach(segments) { segment in
-                BarMark(
-                    x: .value("Day", Double(segment.column)),
-                    yStart: .value("From", segment.start),
-                    yEnd: .value("To", segment.end),
-                    width: .fixed(barWidth)
-                )
-                .foregroundStyle(SeriesPalette.color(segment.slot))
-                .clipShape(segment.top && barWidth >= 6
-                    ? AnyShape(UnevenRoundedRectangle(topLeadingRadius: 4, bottomLeadingRadius: 0, bottomTrailingRadius: 0, topTrailingRadius: 4))
-                    : AnyShape(Rectangle()))
-                .opacity(selected == nil || selected == segment.column ? 1 : 0.4)
+                // Only a column wide enough to show a rounded top gets a clip;
+                // the dense ranges (90 days, a year) draw plain marks.
+                if rounds && segment.top {
+                    BarMark(
+                        x: .value("Day", Double(segment.column)),
+                        yStart: .value("From", segment.start),
+                        yEnd: .value("To", segment.end),
+                        width: .fixed(barWidth)
+                    )
+                    .foregroundStyle(SeriesPalette.color(segment.slot))
+                    .clipShape(top)
+                } else {
+                    BarMark(
+                        x: .value("Day", Double(segment.column)),
+                        yStart: .value("From", segment.start),
+                        yEnd: .value("To", segment.end),
+                        width: .fixed(barWidth)
+                    )
+                    .foregroundStyle(SeriesPalette.color(segment.slot))
+                }
             }
             RuleMark(y: .value("Zero", 0.0))
                 .foregroundStyle(SeriesPalette.baseline)
@@ -242,14 +281,16 @@ struct DailyChartView: View {
         }
         .chartPlotStyle { plot in plot.frame(height: DailyChartView.plotHeight) }
         .chartLegend(.hidden)
-        .chartXSelection(value: $touching)
-        .onChange(of: touching) { _, value in
-            // Keep the day once the finger lifts; the readout above has the way out.
-            guard let value, value.isFinite else { return }
-            let index = Int(value.rounded())
-            guard chart.columns.indices.contains(index) else { return }
-            if selected != index { Haptics.select() }
-            selected = index
+        .chartXSelection(value: pick)
+        // In place of the default drag, which would fight the page's scroll:
+        // a tap picks a day, and only a press held first scrubs.
+        .chartGesture { proxy in
+            LongPressGesture(minimumDuration: 0.3)
+                .sequenced(before: DragGesture(minimumDistance: 0))
+                .onChanged { value in
+                    if case .second(true, let drag?) = value { proxy.selectXValue(at: drag.location.x) }
+                }
+                .exclusively(before: SpatialTapGesture().onEnded { tap in proxy.selectXValue(at: tap.location.x) })
         }
     }
 
@@ -287,7 +328,7 @@ private struct DailyChartDescriptor: AXChartDescriptorRepresentable {
         let metric = chart.metric
         let xAxis = AXCategoricalDataAxisDescriptor(title: "Day", categoryOrder: days)
         let yAxis = AXNumericDataAxisDescriptor(
-            title: metric == .cost ? "Dollars" : "New tokens",
+            title: UsageCharts.axisTitle(chart),
             range: 0...chart.top,
             gridlinePositions: chart.ticks
         ) { value in
@@ -301,7 +342,8 @@ private struct DailyChartDescriptor: AXChartDescriptorRepresentable {
             )
         }
         return AXChartDescriptor(
-            title: metric == .cost ? "Daily cost" : "Daily tokens",
+            // In dollars a column adds owed to not owed: "Daily API value".
+            title: UsageCharts.descriptorTitle(chart),
             summary: UsageCharts.summary(chart, context: context),
             xAxis: xAxis,
             yAxis: yAxis,
@@ -335,15 +377,22 @@ struct SeriesLegend: View {
 struct HourGridView: View {
     let grid: UsageHourGrid
 
+    static let spacing: CGFloat = 2
+    static let labelWidth: CGFloat = 30
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+            Grid(horizontalSpacing: HourGridView.spacing, verticalSpacing: HourGridView.spacing) {
                 ForEach(grid.rows, id: \.dayOfWeek) { row in
                     GridRow {
+                        // Capped as `Mono` is, so the day column keeps its width.
                         Text(row.label)
                             .font(AppFont.mono(10, relativeTo: .caption2))
                             .foregroundStyle(Palette.mutedForeground)
-                            .frame(width: 30, alignment: .leading)
+                            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .frame(width: HourGridView.labelWidth, alignment: .leading)
                         ForEach(0..<24, id: \.self) { hour in
                             RoundedRectangle(cornerRadius: 2)
                                 .fill(SeriesPalette.ramp[min(row.levels[hour], SeriesPalette.ramp.count - 1)])
@@ -351,17 +400,29 @@ struct HourGridView: View {
                         }
                     }
                 }
-                GridRow {
-                    Color.clear.frame(width: 30, height: 1)
-                    ForEach(0..<24, id: \.self) { hour in
-                        Text(hour % 6 == 0 ? String(format: "%02d", hour) : "")
-                            .font(AppFont.mono(9, relativeTo: .caption2))
-                            .foregroundStyle(Palette.mutedForeground)
-                            .fixedSize()
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
             }
+            // The hours sit under the grid, not in its columns: a label that grew
+            // with the text size would widen its column and the squares would
+            // stop being square. Placed at the leading edge of their hour's cell.
+            HStack(spacing: HourGridView.spacing) {
+                Color.clear.frame(width: HourGridView.labelWidth, height: 1)
+                Text("00").font(AppFont.mono(9, relativeTo: .caption2)).hidden()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .overlay(alignment: .topLeading) {
+                        GeometryReader { proxy in
+                            let cell = (proxy.size.width - HourGridView.spacing * 23) / 24
+                            ForEach([0, 6, 12, 18], id: \.self) { hour in
+                                Text(String(format: "%02d", hour))
+                                    .font(AppFont.mono(9, relativeTo: .caption2))
+                                    .foregroundStyle(Palette.mutedForeground)
+                                    .fixedSize()
+                                    .offset(x: CGFloat(hour) * (cell + HourGridView.spacing))
+                            }
+                        }
+                    }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .accessibilityHidden(true)
             HStack(spacing: 4) {
                 Mono("less", size: 10)
                 ForEach(1..<SeriesPalette.ramp.count, id: \.self) { level in

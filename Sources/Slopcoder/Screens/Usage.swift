@@ -25,6 +25,7 @@ private struct UsageView: View {
     let screen: UsageModel
 
     @State private var alertsOpen = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private static let ranges: [(label: String, value: UsageRange)] = [
         ("7d", .days7), ("30d", .days30), ("90d", .days90), ("All", .all),
@@ -66,6 +67,11 @@ private struct UsageView: View {
         .pageTitle("Usage")
         .refreshable { await screen.load() }
         .task { await screen.load() }
+        // Back from the background, readings may be hours old: fetch again,
+        // quietly behind what is on screen.
+        .onChange(of: scenePhase) { old, phase in
+            if phase == .active, old != .active { Task { await screen.load() } }
+        }
         .sheet(isPresented: $alertsOpen) { LimitAlertsSheet(screen: screen) }
     }
 }
@@ -274,7 +280,7 @@ private struct AnalyticsSections: View {
                 TilesSection(analytics: analytics)
                 DailySection(analytics: analytics, context: context)
                 BreakdownSection(analytics: analytics, context: context)
-                HoursSection(analytics: analytics, context: context)
+                HoursSection(analytics: analytics, askedZone: screen.askedZone, context: context)
             }
             // A new range keeps the last one on screen, dimmed, until it lands.
             .opacity(screen.dimmed ? 0.45 : 1)
@@ -396,18 +402,19 @@ private struct DailySection: View {
         let chart = UsageCharts.chart(analytics, metric: shownMetric, split: split, context: context)
         VStack(alignment: .leading, spacing: 10) {
             SectionLabel("per day")
-            HStack(spacing: 10) {
-                if costs {
-                    Picker("Measure", selection: $metric) {
-                        ForEach(UsageChartMetric.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+            // Side by side where they fit, one over the other where they do
+            // not, and each a menu when even alone it would truncate.
+            let measure = FittingPicker(title: "Measure", selection: $metric, options: UsageChartMetric.allCases.map { (label: $0.title, value: $0) })
+            let splits = FittingPicker(title: "Split", selection: $split, options: UsageChartSplit.allCases.map { (label: $0.title, value: $0) })
+            let splitShown = shownMetric == .cost && !analytics.series.isEmpty
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    if costs { measure }
+                    if splitShown { splits }
                 }
-                if shownMetric == .cost, !analytics.series.isEmpty {
-                    Picker("Split", selection: $split) {
-                        ForEach(UsageChartSplit.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
+                VStack(alignment: .leading, spacing: 8) {
+                    if costs { measure }
+                    if splitShown { splits }
                 }
             }
             .onChange(of: metric) { _, _ in Haptics.select() }
@@ -415,6 +422,11 @@ private struct DailySection: View {
             if !costs { Hint("This server reports daily tokens only.") }
 
             if let chart {
+                // Named for what the columns are: "API value by model", never "cost".
+                Text(UsageCharts.title(chart))
+                    .font(AppFont.sansMedium(13, relativeTo: .subheadline))
+                    .foregroundStyle(Palette.foreground)
+                    .accessibilityAddTraits(.isHeader)
                 if chart.series.count >= 2 { SeriesLegend(series: chart.series) }
                 Readout(chart: chart, selected: $selected, context: context)
                 DailyChartView(chart: chart, selected: $selected, context: context)
@@ -437,6 +449,8 @@ private struct Readout: View {
         Group {
             if let index = selected, let callout = UsageCharts.callout(chart, index: index, context: context) {
                 HStack(alignment: .top, spacing: 12) {
+                    // The figures are one element; the clear button stays its own,
+                    // so VoiceOver can reach it.
                     VStack(alignment: .leading, spacing: 3) {
                         Meta(callout.title)
                         ViewThatFits(in: .horizontal) {
@@ -444,6 +458,8 @@ private struct Readout: View {
                             VStack(alignment: .leading, spacing: 2) { rows(callout) }
                         }
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(callout.spoken)
                     Spacer(minLength: 0)
                     Button {
                         selected = nil
@@ -454,10 +470,8 @@ private struct Readout: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear the day")
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(callout.spoken)
             } else {
-                Hint("Touch the chart to read a day.")
+                Hint("Tap a day to read it; hold, then drag, to move along.")
                     .accessibilityHidden(true)
             }
         }
@@ -474,8 +488,10 @@ private struct Readout: View {
                 Text(row.label).font(AppFont.sans(12)).foregroundStyle(Palette.mutedForeground).lineLimit(1)
             }
         }
+        // "API value $6.75" in dollars by model; none by billing, where the
+        // two are owed and not owed.
         if let total = callout.total {
-            Text("total \(total)").font(AppFont.mono(12)).foregroundStyle(Palette.mutedForeground)
+            Text(total).font(AppFont.mono(12)).foregroundStyle(Palette.mutedForeground)
         }
     }
 }
@@ -497,10 +513,7 @@ private struct BreakdownSection: View {
         let visible = showAll ? rows : Array(rows.prefix(UsageRows.shownByDefault))
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel("breakdown", trailing: rows.isEmpty ? nil : String(rows.count))
-            Picker("Breakdown", selection: $kind) {
-                ForEach(kinds, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.segmented)
+            FittingPicker(title: "Breakdown", selection: $kind, options: kinds.map { (label: $0.title, value: $0) })
             .onChange(of: kind) { _, _ in
                 Haptics.select()
                 showAll = false
@@ -573,6 +586,7 @@ private struct BreakdownRow: View {
 
 private struct HoursSection: View {
     let analytics: UsageAnalytics
+    let askedZone: String?
     let context: TimeContext
 
     var body: some View {
@@ -585,9 +599,45 @@ private struct HoursSection: View {
                     .accessibilityLabel("Use by hour of the week. \(grid.sentence)")
                 Hint(grid.sentence)
                     .accessibilityHidden(true)
+                // The server bucketed in another zone than the one asked for.
+                if let note = UsageHours.zoneNote(analytics, asked: askedZone) {
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: "globe").font(.system(size: 11)).foregroundStyle(Palette.mutedForeground)
+                        Hint(note)
+                    }
+                }
             } else {
                 Hint("This server does not report use by hour.")
             }
+        }
+    }
+}
+#endif
+
+#if canImport(UIKit)
+/// Segments where they fit, a menu where they would truncate: on a narrow
+/// phone, or at an accessibility text size.
+private struct FittingPicker<Value: Hashable>: View {
+    let title: String
+    @Binding var selection: Value
+    let options: [(label: String, value: Value)]
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            picker.pickerStyle(.menu)
+        } else {
+            ViewThatFits(in: .horizontal) {
+                picker.pickerStyle(.segmented)
+                picker.pickerStyle(.menu)
+            }
+        }
+    }
+
+    private var picker: some View {
+        Picker(title, selection: $selection) {
+            ForEach(options.indices, id: \.self) { index in Text(options[index].label).tag(options[index].value) }
         }
     }
 }
