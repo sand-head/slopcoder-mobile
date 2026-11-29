@@ -154,6 +154,11 @@ private struct TailRow: View {
             Mono("? \(question.questions.first?.text ?? "asked a question") — open to answer", color: Status.running).lineLimit(1)
         case .plan(let steps):
             Mono("plan · \(steps.filter { $0.status == "done" }.count)/\(steps.count) done").lineLimit(1)
+        case .surface(let surface):
+            // Read-only: the partner's surfaces are its parent agent's business.
+            SurfaceRow(rowId: item.key, item: surface, canPress: false)
+        case .surfaceAction(let action):
+            SurfaceActionRow(action: action)
         default:
             EmptyView()
         }

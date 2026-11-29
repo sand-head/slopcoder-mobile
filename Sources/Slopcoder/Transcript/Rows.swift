@@ -15,9 +15,20 @@ struct RowContext: Sendable {
     /// a laptop is still sitting in the scrollback here.
     var pendingApprovals: [String] = []
     var pendingQuestions: [String] = []
+    /// Surfaces a `render_ui` call is waiting on.
+    var pendingSurfaces: [String] = []
+    /// Whether a surface here can be pressed at all: not archived, not a
+    /// sub-session's (whose surfaces are its parent agent's business).
+    var canPress = true
     var onApprove: @MainActor (String, Bool) -> Void = { _, _ in }
     var onAnswer: @MainActor (String, [UserQuestionAnswer]?) -> Void = { _, _ in }
     var onOpenSession: @MainActor (String) -> Void = { _ in }
+    /// A surface input's new value: (surface, node, value).
+    var onSurfaceInput: @MainActor (String, A2UINodeID, JSONValue) -> Void = { _, _, _ in }
+    /// A press: (surface, node). The screen sends it and shows where it stands.
+    var onSurfacePress: @MainActor (String, A2UINodeID) -> Void = { _, _ in }
+    /// A surface field took or gave up the keyboard: (row, its span in the row).
+    var onSurfaceFocus: @MainActor (String, ClosedRange<Double>?) -> Void = { _, _ in }
 }
 
 /// ⑂ — a sub-session or subagent.
@@ -259,6 +270,16 @@ struct TranscriptRow: View {
                 item: sub, queued: known?.queued ?? 0, spent: known?.newTokens ?? 0, cost: known?.cost,
                 onOpen: context.onOpenSession
             )
+        case .surface(let surface):
+            SurfaceRow(
+                rowId: item.key, item: surface,
+                waiting: context.pendingSurfaces.contains(surface.surfaceId),
+                canPress: context.canPress && !context.parentDriven,
+                onInput: context.onSurfaceInput, onPress: context.onSurfacePress, onFocus: context.onSurfaceFocus
+            )
+        case .surfaceAction(let action):
+            SurfaceActionRow(action: action)
+                .padding(.vertical, 6)
         case .divider(let label):
             HStack(spacing: 10) {
                 Palette.border.frame(height: 1)

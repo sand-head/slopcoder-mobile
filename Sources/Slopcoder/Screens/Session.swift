@@ -165,6 +165,8 @@ private struct SessionView: View {
         .safeAreaInset(edge: .top) { ConnectionBanner().padding(.horizontal, 10) }
         .safeAreaInset(edge: .bottom) { footer }
         .onChange(of: state?.pendingApprovalIds.count ?? 0) { _, _ in screen.approvalsChanged() }
+        // A press the server held for a turn is undelivered if that turn ends without it.
+        .onChange(of: screen.running) { _, _ in screen.settleQueuedPresses() }
     }
 
     private var jumpToLatest: some View {
@@ -193,9 +195,13 @@ private struct SessionView: View {
             mentions: screen.mentions,
             pendingApprovals: state?.pendingApprovalIds ?? [],
             pendingQuestions: state?.pendingQuestionIds ?? [],
+            pendingSurfaces: screen.pendingSurfaceIds,
+            canPress: screen.canPress,
             onApprove: { [screen] requestId, approved in screen.approve(requestId, approved) },
             onAnswer: { [screen] requestId, answers in screen.answer(requestId, answers) },
-            onOpenSession: { [router] id in router.push(.session(id: id)) }
+            onOpenSession: { [router] id in router.push(.session(id: id)) },
+            onSurfaceInput: { [screen] surfaceId, node, value in screen.surfaceInput(surfaceId, node: node, value) },
+            onSurfacePress: { [screen] surfaceId, node in Task { await screen.press(surfaceId, node: node) } }
         )
     }
 

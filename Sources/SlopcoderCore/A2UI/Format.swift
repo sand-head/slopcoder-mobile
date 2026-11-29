@@ -10,9 +10,9 @@
 
 import Foundation
 
-enum A2UINumberText {
+public enum A2UINumberText {
     /// `Number.prototype.toString()` for a finite double.
-    static func javascript(_ value: Double) -> String {
+    public static func javascript(_ value: Double) -> String {
         if value.isNaN { return "NaN" }
         if value.isInfinite { return value < 0 ? "-Infinity" : "Infinity" }
         if value == 0 { return "0" }
@@ -63,7 +63,7 @@ enum A2UINumberText {
     /// A value as a template interpolates it: strings as they are, numbers
     /// and booleans in their standard form, null and absent as nothing, and
     /// objects and arrays as JSON.
-    static func interpolated(_ value: JSONValue?) -> String {
+    public static func interpolated(_ value: JSONValue?) -> String {
         switch value {
         case nil, .null?: return ""
         case .string(let text)?: return text
