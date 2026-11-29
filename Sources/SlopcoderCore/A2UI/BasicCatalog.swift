@@ -57,7 +57,7 @@ public enum A2UIBasicCatalog {
             return valid(true)
         },
         "email": A2UIFunctionImplementation { arguments, _ in
-            guard case .string(let text)? = arguments["value"], A2UICoercion.isEmail(text) else {
+            guard A2UICoercion.isEmail(A2UINumberText.interpolated(arguments["value"])) else {
                 return [
                     "valid": false, "code": "INVALID_EMAIL",
                     "message": "Please enter a valid email address (e.g. user@example.com).", "severity": "error",
@@ -163,15 +163,23 @@ public enum A2UICoercion {
         }
     }
 
-    /// `^[^\s@]+@[^\s@]+\.[^\s@]{2,}$`, without a regex.
+    /// `^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`, without a regex:
+    /// upstream's Python implementation (and the C# core's), not the looser
+    /// pattern in the implementation guide. As in Python and .NET, `$` also
+    /// matches before one final newline.
     static func isEmail(_ text: String) -> Bool {
-        let scalars = Array(text.unicodeScalars)
-        guard !scalars.contains(where: { CharSet.space.contains($0.value) }) else { return false }
-        let ats = scalars.indices.filter { scalars[$0] == "@" }
-        guard ats.count == 1, let at = ats.first, at > 0 else { return false }
-        let domain = Array(scalars[(at + 1)...])
-        guard let dot = domain.lastIndex(of: "."), dot > 0, domain.count - dot - 1 >= 2 else { return false }
-        return true
+        var scalars = Array(text.unicodeScalars)
+        if scalars.last == "\n" { scalars.removeLast() }
+        func letter(_ c: Unicode.Scalar) -> Bool { ("a"..."z").contains(c) || ("A"..."Z").contains(c) }
+        func digit(_ c: Unicode.Scalar) -> Bool { ("0"..."9").contains(c) }
+        guard let at = scalars.firstIndex(of: "@"), at > 0 else { return false }
+        let local = scalars[..<at], domain = Array(scalars[(at + 1)...])
+        guard local.allSatisfy({ letter($0) || digit($0) || "._%+-".unicodeScalars.contains($0) }) else { return false }
+        guard domain.allSatisfy({ letter($0) || digit($0) || $0 == "." || $0 == "-" }) else { return false }
+        // The top-level part is letters only, so it follows the last dot.
+        guard let dot = domain.lastIndex(of: "."), dot > 0 else { return false }
+        let top = domain[(dot + 1)...]
+        return top.count >= 2 && top.allSatisfy(letter)
     }
 
     /// Whether a value is a `ValidationResult`: an object with a boolean `valid`.

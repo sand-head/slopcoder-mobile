@@ -31,14 +31,21 @@ public struct A2UIBindingValue: Hashable, Sendable {
     public var pending: Bool
     /// The error code when evaluating it failed.
     public var errorCode: String?
+    /// The catalog declares it a `DynamicBoolean`: draw `A2UICoercion.bool(value)`.
+    /// The value itself is left as it resolved.
+    public var isBoolean: Bool
 
     public var writable: Bool { path != nil }
 
-    public init(value: JSONValue?, path: String? = nil, pending: Bool = false, errorCode: String? = nil) {
+    /// What a renderer draws for a boolean property.
+    public var boolValue: Bool { A2UICoercion.bool(value) }
+
+    public init(value: JSONValue?, path: String? = nil, pending: Bool = false, errorCode: String? = nil, isBoolean: Bool = false) {
         self.value = value
         self.path = path
         self.pending = pending
         self.errorCode = errorCode
+        self.isBoolean = isBoolean
     }
 }
 
@@ -617,6 +624,10 @@ public final class A2UINodeResolver {
                     node: node, path: ["@accessibility"], evaluator: evaluator, request: { _, _ in 0 }
                 )
                 accessibility = A2UIValue.flattened(resolved, positions: [:])
+                if case .object(var object)? = accessibility, let hidden = object["hidden"] {
+                    object["hidden"] = .bool(A2UICoercion.bool(hidden))
+                    accessibility = .object(object)
+                }
             }
             if !model.checks.isEmpty {
                 validation = checks(model.checks, node: node, evaluator: evaluator)
@@ -693,11 +704,13 @@ public final class A2UINodeResolver {
             if case .object(let object) = value, object.count == 1, let path = object["@path"]?.string {
                 bound = A2UIPath.resolve(path, in: node.scope.path)
             }
-            var resolved = outcome.value
-            if shape == .dynamicBoolean, case .value = outcome { resolved = .bool(A2UICoercion.bool(resolved)) }
+            // Uncoerced, as the C# core reports it: the renderer coerces a
+            // DynamicBoolean through `A2UICoercion.bool`, told by `isBoolean`.
             var code: String?
             if outcome == .failed { code = evaluator.errors.count > before ? evaluator.errors[before].wireCode : "EXPRESSION_ERROR" }
-            return .binding(A2UIBindingValue(value: resolved, path: bound, pending: outcome == .pending, errorCode: code))
+            return .binding(A2UIBindingValue(
+                value: outcome.value, path: bound, pending: outcome == .pending, errorCode: code, isBoolean: shape == .dynamicBoolean
+            ))
         case .action:
             return .action(A2UIActionValue(componentId: node.componentId, property: path, definition: value))
         case .child:
@@ -853,5 +866,34 @@ extension A2UIValue {
         case .list(let items): return .array(items.map { flattened($0, positions: positions) })
         case .object(let fields): return .object(JSONObject(fields.map { ($0.name, flattened($0.value, positions: positions)) }))
         }
+    }
+}
+
+/// What differs between two trees of one surface. A node that kept its id
+/// is the same instance; the core reuses ids for every node whose position
+/// and component stood, so an unchanged node is an equal value in both.
+public struct A2UITreeDiff: Hashable, Sendable {
+    /// In both trees, with different props, check results, accessibility or children.
+    public var changed: [A2UINodeID] = []
+    /// In both trees, with different `@metadata`.
+    public var metadataChanged: [A2UINodeID] = []
+    public var added: [A2UINodeID] = []
+    public var removed: [A2UINodeID] = []
+
+    public var isEmpty: Bool { changed.isEmpty && metadataChanged.isEmpty && added.isEmpty && removed.isEmpty }
+
+    public init(from old: A2UIResolvedSurface, to new: A2UIResolvedSurface) {
+        for (id, node) in new.nodes.sorted(by: { $0.key < $1.key }) {
+            guard let before = old.nodes[id] else {
+                added.append(id)
+                continue
+            }
+            if before.props != node.props || before.validation != node.validation || before.accessibility != node.accessibility
+                || before.children != node.children {
+                changed.append(id)
+            }
+            if before.metadata != node.metadata { metadataChanged.append(id) }
+        }
+        removed = old.nodes.keys.filter { new.nodes[$0] == nil }.sorted()
     }
 }

@@ -634,13 +634,19 @@ public final class A2UIMessageProcessor {
         }
         let compatible = catalogs.filter { $0.isCompatible(with: A2UIVersion.v1) }
         guard let catalog = surface?.availableCatalogs[catalogId] ?? compatible.first(where: { $0.id == catalogId }) else {
+            if let other = catalogs.first(where: { $0.id == catalogId }) {
+                return .error(
+                    code: invalid,
+                    message: "Catalog '\(catalogId)' protocol version \(other.protocolVersion ?? "v0.9") does not match message protocol version 1.0."
+                )
+            }
             return .error(code: invalid, message: "Catalog not found: \(catalogId).")
         }
         guard !name.hasPrefix("@") else {
             return .error(code: invalid, message: "The system function '\(name)' cannot be called by agent.")
         }
         guard let definition = catalog.functions[name], catalog.implements(name) else {
-            return .error(code: invalid, message: "Function '\(name)' is not registered in catalog '\(catalogId)'.")
+            return .error(code: invalid, message: "Function not found: \(name) is not registered in catalog '\(catalogId)'.")
         }
         if definition.allowedCallers == .rendererOnly {
             return .error(code: invalid, message: "Function '\(name)' cannot be called by agent (allowedCallers is rendererOnly).")
@@ -652,11 +658,31 @@ public final class A2UIMessageProcessor {
         if A2UIDepth.exceeds(call["args"] ?? .null, limit: options.limits.maxDepth) {
             return .error(code: A2UIRpcCode.executionError, message: "The call's arguments nest deeper than \(options.limits.maxDepth) levels.")
         }
+        // So are the calls inside a template a template function interpolates,
+        // which resolve in that function's catalog: a boundary error there
+        // wins over any other error the template would meet first.
+        var boundary: [(String, A2UICatalog?)] = []
+        func templateCalls(_ object: JSONObject, in owner: A2UICatalog?) {
+            guard let owner, owner.implementations[object["@call"]?.string ?? ""]?.isTemplate == true,
+                  case .string(let text)? = object["args"]?["value"], text.contains("${"),
+                  let parts = try? A2UITemplate.parse(text) else { return }
+            func visit(_ expression: A2UIExpression) {
+                guard case .call(let name, let arguments) = expression else { return }
+                if !name.hasPrefix("@") { boundary.append((name, owner)) }
+                for argument in arguments { visit(argument.value) }
+            }
+            for case .expression(let expression) in parts { visit(expression) }
+        }
+        templateCalls(call, in: catalog)
         for (_, nested) in A2UIDirectives.calls(in: call["args"] ?? .null, path: "") {
             let nestedName = nested["@call"]?.string ?? ""
             if nestedName.hasPrefix("@") { continue }
             let nestedCatalog = nested["catalogId"]?.string.flatMap { id in surface?.availableCatalogs[id] ?? compatible.first { $0.id == id } }
                 ?? surface?.defaultCatalog
+            boundary.append((nestedName, nestedCatalog))
+            templateCalls(nested, in: nestedCatalog)
+        }
+        for (nestedName, nestedCatalog) in boundary {
             guard let nestedDefinition = nestedCatalog?.functions[nestedName] else { continue }
             if nestedDefinition.allowedCallers == .rendererOnly {
                 return .error(code: invalid, message: "Function '\(nestedName)' cannot be called by agent (allowedCallers is rendererOnly).")

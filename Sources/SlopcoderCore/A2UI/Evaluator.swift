@@ -73,6 +73,9 @@ protocol A2UIAgentCaller: AnyObject {
 public final class A2UIImperativeCalls {
     var results: [Int: A2UIOutcome] = [:]
     var sent: [Int: String] = [:]
+    /// What the step's local calls returned, by their order, so running the
+    /// step again does not repeat their effects.
+    var localResults: [Int: JSONValue] = [:]
     /// Called when one of the calls settles, to run the step again.
     var resume: (() -> Void)?
     /// The agent's error, once one of the calls failed.
@@ -109,6 +112,7 @@ public final class A2UIEvaluator {
     private(set) var failedCalls: Set<String> = []
     private var depth = 0
     private var ordinal = 0
+    private var localOrdinal = 0
 
     init(
         surface: A2UISurfaceModel?, dataModel: DataModel? = nil, kind: A2UIEvaluationKind, userActivated: Bool = false,
@@ -150,6 +154,7 @@ public final class A2UIEvaluator {
         awaitedCalls.removeAll()
         failedCalls.removeAll()
         ordinal = 0
+        localOrdinal = 0
     }
 
     // MARK: values
@@ -337,11 +342,16 @@ public final class A2UIEvaluator {
             }
         }
 
-        let resolved: JSONObject
+        var resolved: JSONObject
         switch resolveArguments(arguments, scope: scope, catalog: catalog) {
         case .value(let value): resolved = value?.object ?? JSONObject()
         case .pending: return .pending
         case .failed: return .failed
+        }
+        // An agent's argument that reads nothing is null, not absent: the
+        // call it answers names every argument it sent.
+        if kind == .agentCall, case .wire(let object) = arguments {
+            for key in object.keys where resolved[A2UIIdentifier.unescape(key)] == nil { resolved[A2UIIdentifier.unescape(key)] = .null }
         }
         guard var checked = check(resolved, of: name, in: catalog) else { return .failed }
         checked = coerce(checked, function: definition)
@@ -349,8 +359,13 @@ public final class A2UIEvaluator {
             surfaceId: surface?.id, userActivated: userActivated, index: scope.indices.last, dataPath: scope.path,
             now: now, openURL: openURL
         )
+        let localNumber = localOrdinal
+        localOrdinal += 1
+        let remembers = !kind.reactive ? imperative : nil
+        if let cached = remembers?.localResults[localNumber] { return .value(cached) }
         do {
             let result = try implementation.body?(checked, &context) ?? .null
+            remembers?.localResults[localNumber] = result
             for write in context.writes {
                 do {
                     try dataModel.set(write.path, write.value)

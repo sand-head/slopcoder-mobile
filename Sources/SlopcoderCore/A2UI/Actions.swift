@@ -22,6 +22,8 @@ public final class A2UIActionRun {
     }
 
     public private(set) var state: State = .running
+    /// What a `functionCall` action's function returned, once it has.
+    public private(set) var result: JSONValue?
     public let onFinished = A2UIEventSource<State>()
 
     let surface: A2UISurfaceModel
@@ -147,7 +149,7 @@ public final class A2UIActionRun {
                         return
                     }
                 case .call:
-                    break
+                    result = resolved ?? .null
                 }
             }
             stepIndex += 1
