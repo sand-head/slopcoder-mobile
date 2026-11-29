@@ -1,0 +1,24 @@
+{
+  "catalog": "test_data/catalogs/event_property_catalog_v1_0.json",
+  "data": {},
+  "components": [
+    {
+      "id": "root",
+      "component": "Select",
+      "label": "Color",
+      "event": "picked",
+      "options": [
+        {
+          "label": "Red",
+          "event": "red"
+        },
+        "Blue"
+      ],
+      "action": {
+        "event": {
+          "name": "submit"
+        }
+      }
+    }
+  ]
+}

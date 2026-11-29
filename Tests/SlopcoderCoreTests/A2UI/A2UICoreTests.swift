@@ -1,0 +1,226 @@
+// What the conformance suites leave to each SDK: the regex engine's own
+// semantics and bounds, snapshots, limits, and hostile input.
+
+import Foundation
+import Testing
+@testable import SlopcoderCore
+
+@Suite struct A2UIRegexTests {
+    private func regex(_ pattern: String) throws -> A2UIRegex { try A2UIRegex(pattern, dialect: .dialect) }
+
+    private func rejection(_ pattern: String) -> String? {
+        do {
+            _ = try regex(pattern)
+            return nil
+        } catch let error as A2UIError {
+            return error.message
+        } catch {
+            return "\(error)"
+        }
+    }
+
+    @Test func acceptsTheSpecsExamples() throws {
+        #expect(try regex(#"^[a-z]+@[a-z]+\.com$"#).test("ada@example.com"))
+        #expect(try regex(#"^(?=.*\d).{8,}$"#).test("password1"))
+        #expect(try !regex(#"^(?=.*\d).{8,}$"#).test("password"))
+        #expect(try regex(#"\w+\s+\w+"#).test("two words"))
+        #expect(try regex(#"^\d{10}$"#).test("1234567890"))
+    }
+
+    @Test func rejectsTheSpecsExamplesWithTheirTokens() {
+        #expect(rejection("(a+)+$")?.hasPrefix("NESTED_QUANTIFIER") == true)
+        #expect(rejection("(a|ab)*c")?.hasPrefix("OVERLAPPING_ALTERNATION") == true)
+        #expect(rejection(#"\d+\s*\d+"#)?.hasPrefix("ADJACENT_OVERLAP") == true)
+        #expect(rejection(#"(\w)\1"#)?.hasPrefix("UNSUPPORTED_SYNTAX") == true)
+        #expect(rejection(String(repeating: "a", count: 257))?.hasPrefix("PATTERN_TOO_LONG") == true)
+        for pattern in [#"(?<=a)b"#, #"(?<name>a)"#, #"\p{L}"#, #"\cA"#, #"\01"#, "(?i)a", #"\k<a>"#, "a{2,1}", "[z-a]", "*a", "a**"] {
+            #expect(rejection(pattern)?.hasPrefix("UNSUPPORTED_SYNTAX") == true, "accepted \(pattern)")
+        }
+    }
+
+    @Test func matchesAsECMAScriptDoesInUnicodeMode() throws {
+        // `$` does not match before a final newline; `.` stops at line terminators.
+        #expect(try !regex("^a$").test("a\n"))
+        #expect(try !regex("^.$").test("\n"))
+        #expect(try !regex("^.$").test("\u{2028}"))
+        #expect(try regex("^.$").test("😀"))
+        // \d, \w and \b are ASCII.
+        #expect(try !regex(#"^\d$"#).test("٣"))
+        #expect(try !regex(#"^\w$"#).test("é"))
+        #expect(try !regex(#"\bé"#).test("é"))  // é is not an ASCII word character
+        // \s is ECMAScript's set.
+        #expect(try regex(#"^\s$"#).test("\u{00A0}"))
+        #expect(try regex(#"^\s$"#).test("\u{FEFF}"))
+        // Search semantics, escapes, classes, lazy quantifiers, lookahead.
+        #expect(try regex("b").test("abc"))
+        #expect(try regex(#"^\u{1F600}\x41B$"#).test("😀AB"))
+        #expect(try regex(#"^😀$"#).test("😀"))
+        #expect(try regex("^[^a-c]+$").test("xyz"))
+        #expect(try regex("^a+?b$").test("aaab"))
+        #expect(try regex("^(?!x)a").test("ab"))
+        #expect(try regex("^(?:ab){2,3}$").test("ababab"))
+        #expect(try !regex("^(?:ab){2,3}$").test("abababab"))
+    }
+
+    @Test func givesUpRatherThanRunningLong() throws {
+        // The schema dialect has no static check, so the budget is the bound.
+        let slow = try A2UIRegex("^(a*)*$", dialect: .schema)
+        #expect(throws: A2UIError.self) { try slow.test(String(repeating: "a", count: 40) + "b") }
+    }
+
+    @Test func knowsTheIdentifierProperties() throws {
+        let identifier = try A2UIRegex(#"^[\p{XID_Start}_][\p{XID_Continue}]*$"#, dialect: .schema)
+        #expect(try identifier.test("user_card"))
+        #expect(try identifier.test("𝑥Label"))
+        #expect(try !identifier.test("user-card"))
+        #expect(try !identifier.test("1st"))
+    }
+}
+
+@Suite struct A2UIProcessorTests {
+    private func processor(_ options: A2UIProcessorOptions = A2UIProcessorOptions(validation: .strict)) throws -> A2UIMessageProcessor {
+        try A2UIMessageProcessor(catalogs: [A2UIHarness.basic], options: options)
+    }
+
+    private let basicId = A2UISchemas.basicCatalogId
+
+    @Test func aSnapshotRecreatesTheSurfaceAndLaterUpdatesReplayOnIt() throws {
+        let live = try processor()
+        let messages: JSONValue = [
+            ["version": "1.0", "createSurface": [
+                "surfaceId": "card", "catalogId": .string(basicId), "sendDataModel": true,
+                "metadata": ["extensions": ["com_example_trace": "t1"]],
+                "dataModel": ["user": ["name": "Ada"], "items": [1, 2]],
+            ]],
+            ["version": "1.0", "updateComponents": ["surfaceId": "card", "components": [
+                ["id": "root", "component": "Column", "children": ["name", "field"]],
+                ["id": "name", "component": "Text", "text": ["@path": "/user/name"], "@metadata": ["extensions": ["com_example_x": 1]]],
+                ["id": "field", "component": "TextField", "label": "Name", "value": ["@path": "/user/name"],
+                 "@checks": [["condition": ["@call": "required", "args": ["value": ["@path": "/user/name"]]]]]],
+            ]]],
+            ["version": "1.0", "updateDataModel": ["surfaceId": "card", "path": "/user/name", "value": "Grace"]],
+        ]
+        try live.process(messages)
+        let snapshot = try #require(live.snapshot("card"))
+        #expect(snapshot.count == 1)
+
+        let copy = try processor()
+        try copy.process(.array(snapshot))
+        #expect(copy.snapshot("card") == snapshot)
+        // Deterministic, down to key order.
+        #expect(copy.snapshot("card")?.map { $0.serialized() } == snapshot.map { $0.serialized() })
+
+        let later: JSONValue = [
+            ["version": "1.0", "updateDataModel": ["surfaceId": "card", "path": "/items/2", "value": 3]],
+            ["version": "1.0", "updateComponents": ["surfaceId": "card", "components": [["id": "name", "component": "Text", "text": "Done"]]]],
+        ]
+        try live.process(later)
+        try copy.process(later)
+        #expect(copy.snapshot("card")?.map { $0.serialized() } == live.snapshot("card")?.map { $0.serialized() })
+        #expect(copy.rendererDataModel() == live.rendererDataModel())
+        #expect(live.rendererDataModel() == ["version": "1.0", "surfaces": ["card": ["user": ["name": "Grace"], "items": [1, 2, 3]]]])
+    }
+
+    @Test func aSnapshotOfAPrimitiveRootAddsTheWriteThatMakesIt() throws {
+        let live = try processor()
+        try live.process([
+            ["version": "1.0", "createSurface": ["surfaceId": "s"]],
+            ["version": "1.0", "updateDataModel": ["surfaceId": "s", "value": 7]],
+        ])
+        let snapshot = try #require(live.snapshot("s"))
+        #expect(snapshot.count == 2)
+        let copy = try processor()
+        try copy.process(.array(snapshot))
+        #expect(copy.model.getSurface("s")?.dataModel.root == 7)
+    }
+
+    @Test func limitsAreValidationErrorsNotTraps() throws {
+        var limits = A2UIProcessingLimits()
+        limits.maxComponentsPerSurface = 2
+        limits.maxStringLength = 70
+        limits.maxDataModelBytes = 40
+        limits.maxMessageBytes = 400
+        let small = try processor(A2UIProcessorOptions(validation: .relaxed, limits: limits))
+        var sent: [JSONValue] = []
+        small.onOutbound.subscribe { sent.append($0) }
+        try small.process(["version": "1.0", "createSurface": ["surfaceId": "s", "catalogId": .string(basicId)]])
+
+        func refused(_ payload: JSONValue) -> A2UIError? {
+            do {
+                try small.process(payload)
+                return nil
+            } catch let error as A2UIError {
+                return error
+            } catch {
+                return nil
+            }
+        }
+        let many: JSONValue = ["version": "1.0", "updateComponents": ["surfaceId": "s", "components": [
+            ["id": "root", "component": "Text", "text": "a"], ["id": "b", "component": "Text", "text": "b"],
+            ["id": "c", "component": "Text", "text": "c"],
+        ]]]
+        #expect(refused(many)?.is(.validation) == true)
+        let long: JSONValue = ["version": "1.0", "updateDataModel": ["surfaceId": "s", "value": ["k": .string(String(repeating: "x", count: 80))]]]
+        #expect(refused(long)?.is(.validation) == true)
+        let big: JSONValue = ["version": "1.0", "updateDataModel": ["surfaceId": "s", "value": ["a": "0123456789", "b": "0123456789", "c": "0123456789", "d": "0123456789"]]]
+        #expect(refused(big)?.is(.validation) == true)
+        #expect(throws: A2UIError.self) { try small.process(text: String(repeating: " ", count: 500) + "{}") }
+        // Each refusal was told to the agent, and nothing it refused landed.
+        #expect(sent.count == 4)
+        #expect(small.model.getSurface("s")?.components.count == 0)
+        #expect(small.model.getSurface("s")?.dataModel.root == .object(JSONObject()))
+    }
+
+    @Test func hostileNestingIsRefusedQuietly() throws {
+        var deep: JSONValue = "leaf"
+        for _ in 0..<200 { deep = ["next": deep] }
+        let live = try processor()
+        try live.process(["version": "1.0", "createSurface": ["surfaceId": "s"]])
+        #expect(throws: A2UIError.self) {
+            try live.process(["version": "1.0", "updateDataModel": ["surfaceId": "s", "value": deep]])
+        }
+        // Deeper than the JSON parser takes at all.
+        let text = String(repeating: "[", count: 5_000) + String(repeating: "]", count: 5_000)
+        #expect(throws: A2UIError.self) { try live.process(text: text) }
+        // Wrappers nested past the limit.
+        var wrapped: JSONValue = ["version": "1.0", "deleteSurface": ["surfaceId": "s"]]
+        for _ in 0..<40 { wrapped = ["messages": [wrapped]] }
+        #expect(throws: A2UIError.self) { try live.process(wrapped) }
+    }
+
+    @Test func everyOutboundErrorIsAValidRendererToAgentMessage() throws {
+        let live = try processor()
+        var sent: [JSONValue] = []
+        live.onOutbound.subscribe { sent.append($0) }
+        let bad: [JSONValue] = [
+            ["version": "1.0", "updateComponents": ["surfaceId": "nowhere", "components": [["id": "root", "component": "Text", "text": "x"]]]],
+            ["createSurface": ["surfaceId": "s"]],
+            ["version": "1.0", "callRendererFunction": ["functionCallId": "c1"]],
+            ["version": "1.0", "createSurface": ["surfaceId": "s", "catalogId": "unknown"]],
+            "not an object",
+        ]
+        for message in bad { _ = try? live.process(message) }
+        #expect(sent.count == bad.count)
+        let validator = SchemaValidator(registry: A2UISchemas.registry)
+        for message in sent {
+            #expect(validator.validate(message, document: "renderer_to_agent.json").isEmpty, "\(message.serialized())")
+        }
+    }
+
+    @Test func componentModelsKeepIdentityAcrossUpdatesAndAreReplacedOnTypeChange() throws {
+        let live = try processor(A2UIProcessorOptions(validation: .relaxed))
+        try live.process([
+            ["version": "1.0", "createSurface": ["surfaceId": "s", "catalogId": .string(basicId)]],
+            ["version": "1.0", "updateComponents": ["surfaceId": "s", "components": [["id": "root", "component": "Text", "text": "a"]]]],
+        ])
+        let surface = try #require(live.model.getSurface("s"))
+        let first = try #require(surface.components.get("root"))
+        var updates = 0
+        first.onUpdated.subscribe { _ in updates += 1 }
+        try live.process(["version": "1.0", "updateComponents": ["surfaceId": "s", "components": [["id": "root", "component": "Text", "text": "b"]]]])
+        #expect(surface.components.get("root") === first)
+        #expect(updates == 1)
+        try live.process(["version": "1.0", "updateComponents": ["surfaceId": "s", "components": [["id": "root", "component": "Column", "children": []]]]])
+        #expect(surface.components.get("root") !== first)
+    }
+}
