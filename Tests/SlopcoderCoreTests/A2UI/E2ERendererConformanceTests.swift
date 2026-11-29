@@ -49,7 +49,7 @@ import Testing
             var errors: [A2UIError] = []
             for part in turn["expectWire"].arrayValue {
                 for message in part["a2ui"].arrayValue {
-                    do { try processor.process(message) } catch let error as A2UIError { errors.append(error) }
+                    do { try processor.processThrowing(message) } catch let error as A2UIError { errors.append(error) }
                 }
             }
             for (surfaceId, want) in turn["expectViewTree"].objectValue.entries {

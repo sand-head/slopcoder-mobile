@@ -100,12 +100,12 @@ import Testing
             ]]],
             ["version": "1.0", "updateDataModel": ["surfaceId": "card", "path": "/user/name", "value": "Grace"]],
         ]
-        try live.process(messages)
+        try live.processThrowing(messages)
         let snapshot = try #require(live.snapshot("card"))
         #expect(snapshot.count == 1)
 
         let copy = try processor()
-        try copy.process(.array(snapshot))
+        try copy.processThrowing(.array(snapshot))
         #expect(copy.snapshot("card") == snapshot)
         // Deterministic, down to key order.
         #expect(copy.snapshot("card")?.map { $0.serialized() } == snapshot.map { $0.serialized() })
@@ -114,8 +114,8 @@ import Testing
             ["version": "1.0", "updateDataModel": ["surfaceId": "card", "path": "/items/2", "value": 3]],
             ["version": "1.0", "updateComponents": ["surfaceId": "card", "components": [["id": "name", "component": "Text", "text": "Done"]]]],
         ]
-        try live.process(later)
-        try copy.process(later)
+        try live.processThrowing(later)
+        try copy.processThrowing(later)
         #expect(copy.snapshot("card")?.map { $0.serialized() } == live.snapshot("card")?.map { $0.serialized() })
         #expect(copy.rendererDataModel() == live.rendererDataModel())
         #expect(live.rendererDataModel() == ["version": "1.0", "surfaces": ["card": ["user": ["name": "Grace"], "items": [1, 2, 3]]]])
@@ -123,14 +123,14 @@ import Testing
 
     @Test func aSnapshotOfAPrimitiveRootAddsTheWriteThatMakesIt() throws {
         let live = try processor()
-        try live.process([
+        try live.processThrowing([
             ["version": "1.0", "createSurface": ["surfaceId": "s"]],
             ["version": "1.0", "updateDataModel": ["surfaceId": "s", "value": 7]],
         ])
         let snapshot = try #require(live.snapshot("s"))
         #expect(snapshot.count == 2)
         let copy = try processor()
-        try copy.process(.array(snapshot))
+        try copy.processThrowing(.array(snapshot))
         #expect(copy.model.getSurface("s")?.dataModel.root == 7)
     }
 
@@ -143,11 +143,11 @@ import Testing
         let small = try processor(A2UIProcessorOptions(validation: .relaxed, limits: limits))
         var sent: [JSONValue] = []
         small.onOutbound.subscribe { sent.append($0) }
-        try small.process(["version": "1.0", "createSurface": ["surfaceId": "s", "catalogId": .string(basicId)]])
+        try small.processThrowing(["version": "1.0", "createSurface": ["surfaceId": "s", "catalogId": .string(basicId)]])
 
         func refused(_ payload: JSONValue) -> A2UIError? {
             do {
-                try small.process(payload)
+                try small.processThrowing(payload)
                 return nil
             } catch let error as A2UIError {
                 return error
@@ -164,7 +164,7 @@ import Testing
         #expect(refused(long)?.is(.validation) == true)
         let big: JSONValue = ["version": "1.0", "updateDataModel": ["surfaceId": "s", "value": ["a": "0123456789", "b": "0123456789", "c": "0123456789", "d": "0123456789"]]]
         #expect(refused(big)?.is(.validation) == true)
-        #expect(throws: A2UIError.self) { try small.process(text: String(repeating: " ", count: 500) + "{}") }
+        #expect(throws: A2UIError.self) { try small.processThrowing(text: String(repeating: " ", count: 500) + "{}") }
         // Each refusal was told to the agent, and nothing it refused landed.
         #expect(sent.count == 4)
         #expect(small.model.getSurface("s")?.components.count == 0)
@@ -175,10 +175,10 @@ import Testing
         var limits = A2UIProcessingLimits()
         limits.maxDataModelBytes = 100
         let processor = try processor(A2UIProcessorOptions(limits: limits))
-        try processor.process(["version": "1.0", "createSurface": ["surfaceId": "s"]])
-        try processor.process(["version": "1.0", "createSurface": ["surfaceId": "t"]])
+        try processor.processThrowing(["version": "1.0", "createSurface": ["surfaceId": "s"]])
+        try processor.processThrowing(["version": "1.0", "createSurface": ["surfaceId": "t"]])
         func write(_ surface: String, _ key: String) throws {
-            try processor.process(["version": "1.0", "updateDataModel": ["surfaceId": .string(surface), "path": .string("/" + key), "value": "0123456789"]])
+            try processor.processThrowing(["version": "1.0", "updateDataModel": ["surfaceId": .string(surface), "path": .string("/" + key), "value": "0123456789"]])
         }
         // Each write is small; together they pass the limit.
         var accepted = 0
@@ -197,7 +197,7 @@ import Testing
         #expect(model.byteCount <= 100)
         // Another surface has its own total; deleting frees room.
         try write("t", "a")
-        try processor.process(["version": "1.0", "updateDataModel": ["surfaceId": "s", "path": "/k0", "value": .null]])
+        try processor.processThrowing(["version": "1.0", "updateDataModel": ["surfaceId": "s", "path": "/k0", "value": .null]])
         try write("s", "again")
         #expect(model.byteCount == model.root.serialized().utf8.count)
     }
@@ -215,21 +215,41 @@ import Testing
         }
     }
 
+    @Test func processingCarriesOnPastARefusedMessage() throws {
+        let messages: JSONValue = [
+            ["version": "1.0", "createSurface": ["surfaceId": "a"]],
+            ["version": "1.0", "updateDataModel": ["surfaceId": "nowhere", "path": "/x", "value": 1]],
+            ["version": "1.0", "createSurface": ["surfaceId": "b"]],
+        ]
+        let carrying = try processor()
+        var sent: [JSONValue] = []
+        carrying.onOutbound.subscribe { sent.append($0) }
+        let refusals = carrying.process(messages)
+        #expect(refusals.map(\.surfaceId) == ["nowhere"])
+        #expect(carrying.model.order == ["a", "b"])
+        #expect(sent.count == 1 && sent[0].has("error"))
+
+        let stopping = try processor()
+        #expect(stopping.process(messages, stopAtFirstError: true).count == 1)
+        #expect(stopping.model.order == ["a"])
+        #expect(throws: A2UIError.self) { try (try processor()).processThrowing(messages) }
+    }
+
     @Test func hostileNestingIsRefusedQuietly() throws {
         var deep: JSONValue = "leaf"
         for _ in 0..<200 { deep = ["next": deep] }
         let live = try processor()
-        try live.process(["version": "1.0", "createSurface": ["surfaceId": "s"]])
+        try live.processThrowing(["version": "1.0", "createSurface": ["surfaceId": "s"]])
         #expect(throws: A2UIError.self) {
-            try live.process(["version": "1.0", "updateDataModel": ["surfaceId": "s", "value": deep]])
+            try live.processThrowing(["version": "1.0", "updateDataModel": ["surfaceId": "s", "value": deep]])
         }
         // Deeper than the JSON parser takes at all.
         let text = String(repeating: "[", count: 5_000) + String(repeating: "]", count: 5_000)
-        #expect(throws: A2UIError.self) { try live.process(text: text) }
+        #expect(throws: A2UIError.self) { try live.processThrowing(text: text) }
         // Wrappers nested past the limit.
         var wrapped: JSONValue = ["version": "1.0", "deleteSurface": ["surfaceId": "s"]]
         for _ in 0..<40 { wrapped = ["messages": [wrapped]] }
-        #expect(throws: A2UIError.self) { try live.process(wrapped) }
+        #expect(throws: A2UIError.self) { try live.processThrowing(wrapped) }
     }
 
     @Test func everyOutboundErrorIsAValidRendererToAgentMessage() throws {
@@ -243,7 +263,7 @@ import Testing
             ["version": "1.0", "createSurface": ["surfaceId": "s", "catalogId": "unknown"]],
             "not an object",
         ]
-        for message in bad { _ = try? live.process(message) }
+        for message in bad { _ = try? live.processThrowing(message) }
         #expect(sent.count == bad.count)
         let validator = SchemaValidator(registry: A2UISchemas.registry)
         for message in sent {
@@ -253,7 +273,7 @@ import Testing
 
     @Test func componentModelsKeepIdentityAcrossUpdatesAndAreReplacedOnTypeChange() throws {
         let live = try processor(A2UIProcessorOptions(validation: .relaxed))
-        try live.process([
+        try live.processThrowing([
             ["version": "1.0", "createSurface": ["surfaceId": "s", "catalogId": .string(basicId)]],
             ["version": "1.0", "updateComponents": ["surfaceId": "s", "components": [["id": "root", "component": "Text", "text": "a"]]]],
         ])
@@ -261,10 +281,10 @@ import Testing
         let first = try #require(surface.components.get("root"))
         var updates = 0
         first.onUpdated.subscribe { _ in updates += 1 }
-        try live.process(["version": "1.0", "updateComponents": ["surfaceId": "s", "components": [["id": "root", "component": "Text", "text": "b"]]]])
+        try live.processThrowing(["version": "1.0", "updateComponents": ["surfaceId": "s", "components": [["id": "root", "component": "Text", "text": "b"]]]])
         #expect(surface.components.get("root") === first)
         #expect(updates == 1)
-        try live.process(["version": "1.0", "updateComponents": ["surfaceId": "s", "components": [["id": "root", "component": "Column", "children": []]]]])
+        try live.processThrowing(["version": "1.0", "updateComponents": ["surfaceId": "s", "components": [["id": "root", "component": "Column", "children": []]]]])
         #expect(surface.components.get("root") !== first)
     }
 }

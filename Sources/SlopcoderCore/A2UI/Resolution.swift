@@ -250,25 +250,26 @@ final class A2UIShapes {
     }
 }
 
-/// A live node: one position in the tree.
-public final class A2UIComponentNode {
-    public let id: A2UINodeID
-    public let instanceId: String
-    public let componentId: String
-    public let type: String?
-    public let state: A2UINodeState
-    public let scope: A2UIScope
-    public let catalogId: String?
-    public private(set) var props: [A2UIField] = []
-    public private(set) var metadata: JSONValue?
-    public private(set) var accessibility: JSONValue?
-    public private(set) var validation: A2UIValidationState?
-    public private(set) var disposed = false
-    public private(set) var children: [A2UIComponentNode] = []
+/// A live node: one position in the tree. Internal: the incremental
+/// engine behind `A2UINodeResolver.snapshot()`, never the renderer's API.
+final class A2UIComponentNode {
+    let id: A2UINodeID
+    let instanceId: String
+    let componentId: String
+    let type: String?
+    let state: A2UINodeState
+    let scope: A2UIScope
+    let catalogId: String?
+    private(set) var props: [A2UIField] = []
+    private(set) var metadata: JSONValue?
+    private(set) var accessibility: JSONValue?
+    private(set) var validation: A2UIValidationState?
+    private(set) var disposed = false
+    private(set) var children: [A2UIComponentNode] = []
 
-    public let onProps = A2UIEventSource<[A2UIField]>()
-    public let onMetadata = A2UIEventSource<JSONValue?>()
-    public let onDestroyed = A2UIEventSource<Void>()
+    let onProps = A2UIEventSource<[A2UIField]>()
+    let onMetadata = A2UIEventSource<JSONValue?>()
+    let onDestroyed = A2UIEventSource<Void>()
 
     /// What resolving this node read.
     var reads: [A2UIPointer] = []
@@ -294,11 +295,11 @@ public final class A2UIComponentNode {
         self.ancestry = ancestry
     }
 
-    public var dataPath: String { scope.path }
-    public var isPlaceholder: Bool { state != .resolved }
+    var dataPath: String { scope.path }
+    var isPlaceholder: Bool { state != .resolved }
 
     /// The node as a value; `position` is filled in by the resolver's snapshot.
-    public var snapshot: A2UINode {
+    var snapshot: A2UINode {
         A2UINode(
             id: id, instanceId: instanceId, componentId: componentId, type: type, state: state, dataPath: scope.path,
             catalogId: catalogId, position: "", props: props, metadata: metadata, accessibility: accessibility, validation: validation,
@@ -354,13 +355,17 @@ public final class A2UINodeResolver {
     var routes = true
     var kind: A2UIEvaluationKind = .binding
 
-    public private(set) var root: A2UIComponentNode?
-    public let onRoot = A2UIEventSource<A2UIComponentNode?>()
+    private(set) var root: A2UIComponentNode?
+    let onRoot = A2UIEventSource<A2UIComponentNode?>()
     /// After each refresh that changed something: what it changed. A renderer
     /// re-reads the nodes in `updated` and `created`; the rest are as they were.
-    public let onChange = A2UIEventSource<A2UIChangeSet>()
+    let onChange = A2UIEventSource<A2UIChangeSet>()
     /// What the last refresh changed.
     public private(set) var lastChanges = A2UIChangeSet()
+    /// Counts the refreshes that changed the tree. A renderer re-takes
+    /// `snapshot()` after processing input, writing or invoking when this
+    /// moved, and draws by comparing trees.
+    public private(set) var version = 0
     /// Every error resolution reported, in order.
     public private(set) var errors: [A2UIError] = []
 
@@ -401,9 +406,9 @@ public final class A2UINodeResolver {
         lastChanges = A2UIChangeSet()
     }
 
-    public func node(_ id: A2UINodeID) -> A2UIComponentNode? { nodes[id] }
+    func node(_ id: A2UINodeID) -> A2UIComponentNode? { nodes[id] }
 
-    public var allNodes: [A2UIComponentNode] { nodes.values.sorted { $0.id < $1.id } }
+    var allNodes: [A2UIComponentNode] { nodes.values.sorted { $0.id < $1.id } }
 
     /// The tree as a value.
     public func snapshot() -> A2UIResolvedSurface {
@@ -515,7 +520,10 @@ public final class A2UINodeResolver {
         if let root { walk(root) }
         dirty.removeAll()
         lastChanges = changes
-        if !changes.isEmpty { onChange.emit(changes) }
+        if !changes.isEmpty {
+            version += 1
+            onChange.emit(changes)
+        }
     }
 
     private func walk(_ node: A2UIComponentNode) {

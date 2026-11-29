@@ -29,7 +29,7 @@ enum A2UISharedFixtures {
     static func processor(_ testCase: JSONValue, clock: Date? = nil) throws -> A2UIMessageProcessor {
         let processor = try A2UIMessageProcessor(catalogs: try catalogs())
         if let clock { processor.now = { clock } }
-        for message in testCase["messages"].arrayValue { try processor.process(message) }
+        for message in testCase["messages"].arrayValue { try processor.processThrowing(message) }
         return processor
     }
 
@@ -152,7 +152,7 @@ enum A2UISharedFixtures {
                 // Each message on its own: one refused message does not stop the next.
                 var errors: [A2UIError] = []
                 for message in testCase["messages"].arrayValue {
-                    do { try processor.process(message) } catch let error as A2UIError { errors.append(error) }
+                    do { try processor.processThrowing(message) } catch let error as A2UIError { errors.append(error) }
                 }
                 var problems: [String] = []
                 if let problem = A2UISharedFixtures.problem("errors", A2UIErrorList.describe(errors), testCase["expected"]["errors"]) {

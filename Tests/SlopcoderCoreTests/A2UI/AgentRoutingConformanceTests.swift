@@ -90,7 +90,7 @@ private final class RoutingCase {
         var body: JSONObject = ["surfaceId": "main"]
         if let catalogId = testCase["surface"]["catalogId"].string { body["catalogId"] = .string(catalogId) }
         if case .object = testCase["dataModel"] { body["dataModel"] = testCase["dataModel"] }
-        try processor.process(["version": "1.0", "createSurface": .object(body)])
+        try processor.processThrowing(["version": "1.0", "createSurface": .object(body)])
         let surface = try #require(processor.model.getSurface("main"))
         self.surface = surface
         subscriptions.append(surface.onError.subscribe { [unowned self] in errors.append($0) })
@@ -157,14 +157,14 @@ private final class RoutingCase {
             }
             var body: JSONObject = ["functionCallId": .string(sentCalls[index])]
             if respond.has("error") { body["error"] = respond["error"] } else { body["value"] = respond["value"] }
-            try processor.process(["version": "1.0", "agentFunctionResponse": .object(body)])
+            try processor.processThrowing(["version": "1.0", "agentFunctionResponse": .object(body)])
         } else if step.has("updateData") {
             let value = step["updateData"]["value"]
             try surface?.dataModel.set(step["updateData"]["path"].stringValue, value.isNull ? nil : value)
         } else if step.has("cancelSurfaceCalls") {
             processor.rpc.cancelSurfaceCalls("main")
         } else if step.has("deleteSurface") {
-            try processor.process(["version": "1.0", "deleteSurface": ["surfaceId": "main"]])
+            try processor.processThrowing(["version": "1.0", "deleteSurface": ["surfaceId": "main"]])
             for probe in probes { probe.resolver.dispose() }
             surface = nil
         }

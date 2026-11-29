@@ -59,7 +59,7 @@ private func median(_ values: [Double]) -> Double {
         let payloads = sizes.map { expand(testCase["payload"], $0) }
         func once(_ text: String) throws -> Double {
             let processor = try A2UIMessageProcessor(catalogs: catalogs, options: A2UIProcessorOptions(validation: validation))
-            return try seconds { try processor.process(text: text) }
+            return try seconds { try processor.processThrowing(text: text) }
         }
         _ = try once(payloads[0])
         _ = try once(payloads[1])
@@ -99,7 +99,7 @@ private func median(_ values: [Double]) -> Double {
         }
         let rows = JSONValue.array((0..<100).map { ["name": .string("Row \($0)")] })
         let processor = try A2UIMessageProcessor(catalogs: [A2UIBasicCatalog.catalog])
-        try processor.process(["version": "1.0", "createSurface": [
+        try processor.processThrowing(["version": "1.0", "createSurface": [
             "surfaceId": "s", "catalogId": .string(A2UISchemas.basicCatalogId), "components": .array(components),
             "dataModel": ["form": .object(form), "rows": rows],
         ]])

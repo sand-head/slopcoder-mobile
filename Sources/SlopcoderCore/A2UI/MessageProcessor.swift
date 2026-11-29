@@ -151,32 +151,63 @@ public final class A2UIMessageProcessor {
 
     // MARK: entry points
 
-    /// Parses and processes JSON text, after checking its size.
-    public func process(text: String, validation: A2UIValidationConfig?? = nil) throws {
+    /// Parses and processes JSON text, after checking its size. Returns the
+    /// refusals, as `process(_:)` does.
+    @discardableResult
+    public func process(text: String, validation: A2UIValidationConfig?? = nil, stopAtFirstError: Bool = false) -> [A2UIError] {
         guard text.utf8.count <= options.limits.maxMessageBytes else {
-            throw report(A2UIError(.validation, "The payload is larger than \(options.limits.maxMessageBytes) bytes.", surfaceId: ""))
+            return [report(A2UIError(.validation, "The payload is larger than \(options.limits.maxMessageBytes) bytes.", surfaceId: ""))]
         }
         guard let payload = JSONValue.parse(text) else {
-            throw report(A2UIError(.parse, "The payload is not valid JSON.", surfaceId: ""))
+            return [report(A2UIError(.parse, "The payload is not valid JSON.", surfaceId: ""))]
         }
-        try process(payload, validation: validation)
+        return process(payload, validation: validation, stopAtFirstError: stopAtFirstError)
     }
 
-    /// Processes a payload. `validation`, when given, replaces the processor's
-    /// own validation config for this call (`.some(nil)` turns it off).
-    public func process(_ payload: JSONValue, validation: A2UIValidationConfig?? = nil, userActivated: Bool = false) throws {
+    /// Processes a payload: one message, a list of them, or a `messages`
+    /// wrapper. Each message is atomic — it applies whole or not at all — and
+    /// a refused message is sent to the agent as an `error` and skipped, so
+    /// the messages after it still apply and a client draws what is valid.
+    /// Returns the refusals, in order; agent input never makes it throw.
+    ///
+    /// `validation`, when given, replaces the processor's own validation
+    /// config for this call (`.some(nil)` turns it off). `stopAtFirstError`
+    /// leaves the messages after a refusal unprocessed.
+    @discardableResult
+    public func process(
+        _ payload: JSONValue, validation: A2UIValidationConfig?? = nil, userActivated: Bool = false, stopAtFirstError: Bool = false
+    ) -> [A2UIError] {
         let config = validation ?? options.validation
         activation = userActivated
         defer { activation = false }
         var messages: [(JSONValue, String)] = []
-        try unwrap(payload, depth: 0, prefix: "", into: &messages)
+        do {
+            try unwrap(payload, depth: 0, prefix: "", into: &messages)
+        } catch let error as A2UIError {
+            return [error]
+        } catch {
+            return []
+        }
+        var refusals: [A2UIError] = []
         for (message, prefix) in messages {
             do {
                 try handle(message, prefix: prefix, config: config)
             } catch let error as A2UIError {
-                throw report(error)
-            }
+                refusals.append(report(error))
+                if stopAtFirstError { break }
+            } catch {}
         }
+        return refusals
+    }
+
+    /// `process(_:)` stopping at the first refused message, and throwing it.
+    public func processThrowing(_ payload: JSONValue, validation: A2UIValidationConfig?? = nil, userActivated: Bool = false) throws {
+        if let first = process(payload, validation: validation, userActivated: userActivated, stopAtFirstError: true).first { throw first }
+    }
+
+    /// `process(text:)` stopping at the first refused message, and throwing it.
+    public func processThrowing(text: String, validation: A2UIValidationConfig?? = nil) throws {
+        if let first = process(text: text, validation: validation, stopAtFirstError: true).first { throw first }
     }
 
     private func unwrap(_ payload: JSONValue, depth: Int, prefix: String, into messages: inout [(JSONValue, String)]) throws {

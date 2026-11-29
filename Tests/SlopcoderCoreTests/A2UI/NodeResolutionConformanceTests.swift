@@ -167,7 +167,7 @@ private final class NodeCase {
             body["dataModel"] = fixture["data"].object.map(JSONValue.object) ?? [:]
             let components = fixture["components"].arrayValue.map(component)
             if !components.isEmpty { body["components"] = .array(components) }
-            try processor.process(["version": "1.0", "createSurface": .object(body)], validation: .some(nil))
+            try processor.processThrowing(["version": "1.0", "createSurface": .object(body)], validation: .some(nil))
         }
         reresolve()
         reset()
@@ -209,7 +209,7 @@ private final class NodeCase {
         case "set_data":
             try surface?.dataModel.set(step["path"].stringValue, translated(step["value"]))
         case "update_components":
-            try processor.process([
+            try processor.processThrowing([
                 "version": "1.0", "updateComponents": ["surfaceId": "s", "components": .array(step["components"].arrayValue.map(component))],
             ], validation: .some(nil))
         case "remove_component":
@@ -224,7 +224,7 @@ private final class NodeCase {
             if case .failed(let error)? = run?.state { problems.append("invoke failed: \(error)") }
         case "process_messages":
             for item in step["messages"].arrayValue {
-                try processor.process(message(item))
+                try processor.processThrowing(message(item))
                 reresolve()
             }
         case "dispose":

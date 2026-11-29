@@ -165,7 +165,7 @@ enum MessageRunners {
                     try processor.addCatalog(try A2UICatalog.fromJSON(try A2UIFixtures.json(path)))
                 }
                 let messages = stepMessages(step)
-                if !messages.isNull { try processor.process(messages, validation: override) }
+                if !messages.isNull { try processor.processThrowing(messages, validation: override) }
             } catch {
                 thrown = error
             }
@@ -220,7 +220,7 @@ enum MessageRunners {
         )
         let processor = try A2UIMessageProcessor(catalogs: try A2UIHarness.catalogs(for: testCase))
         let batches = testCase.has("steps") ? testCase["steps"].arrayValue.map(stepMessages) : [testCase["messages"]]
-        for batch in batches { try processor.process(batch) }
+        for batch in batches { try processor.processThrowing(batch) }
         let model = processor.rendererDataModel(version: testCase["args"]["version"].string ?? A2UIVersion.v1) ?? .null
         if model != testCase["expect"] { problems.append("data model \(model.serialized()), expected \(testCase["expect"].serialized())") }
         return problems

@@ -118,7 +118,7 @@ private final class RpcCase {
             var body: JSONObject = ["surfaceId": .string(surfaceId), "catalogId": .string(primary)]
             if case .object = args["dataModel"] { body["dataModel"] = args["dataModel"] }
             // A surface of a v0.9 catalog cannot be created at 1.0; those cases do not set one up.
-            try processor.process(["version": "1.0", "createSurface": .object(body)], validation: .some(nil))
+            try processor.processThrowing(["version": "1.0", "createSurface": .object(body)], validation: .some(nil))
         }
     }
 
@@ -159,7 +159,7 @@ private final class RpcCase {
         let expectedError = testCase.has("expectError") ? testCase["expectError"] : expect["error"]
         let activated = args["userActivationPresent"] == true
         do {
-            try processor.process(args["message"], userActivated: activated)
+            try processor.processThrowing(args["message"], userActivated: activated)
             if !expectedError.isNull { return ["expected an error, none was raised"] }
         } catch {
             if expectedError.isNull { return ["unexpected error \(error)"] }
@@ -209,7 +209,7 @@ private final class RpcCase {
         do {
             let id = try start(args["outboundCall"]) { result = $0 }
             if let want = expect["correlatedCallId"].string, id != want { return ["call id \(id), expected \(want)"] }
-            try processor.process(args["inboundResponse"])
+            try processor.processThrowing(args["inboundResponse"])
         } catch {
             return ["threw \(error)"]
         }
@@ -222,7 +222,7 @@ private final class RpcCase {
     func lateResponseIgnored() -> [String] {
         guard args.has("lateInboundResponse") else { return [] }
         let before = outbound.count
-        do { try processor.process(args["lateInboundResponse"]) } catch { return ["the late response threw \(error)"] }
+        do { try processor.processThrowing(args["lateInboundResponse"]) } catch { return ["the late response threw \(error)"] }
         guard expect["lateResponseIgnored"] == true else { return [] }
         var problems: [String] = []
         if outbound.count != before { problems.append("the late response sent \(outbound[before...])") }
@@ -257,7 +257,7 @@ private final class RpcCase {
             }
             if args.has("inboundResponse") {
                 _ = try start(call) { settled = $0 }
-                try processor.process(args["inboundResponse"])
+                try processor.processThrowing(args["inboundResponse"])
                 var problems: [String] = []
                 if let want = expected["code"].string, settledCode() != want { problems.append("settled \(String(describing: settled))") }
                 if let text = expected["message"].string, case .error(_, let message)? = settled, !message.contains(text) {
@@ -341,7 +341,7 @@ private final class RpcCase {
     func respond(_ scenario: JSONValue, _ id: String) throws {
         var response: JSONObject = ["functionCallId": .string(id)]
         if scenario.has("inboundResponseError") { response["error"] = scenario["inboundResponseError"] } else { response["value"] = scenario["inboundResponseValue"] }
-        try processor.process(["version": "1.0", "agentFunctionResponse": .object(response)])
+        try processor.processThrowing(["version": "1.0", "agentFunctionResponse": .object(response)])
     }
 
     func surfaceErrorProblems(_ errors: [A2UIError], _ id: String) -> [String] {
@@ -361,7 +361,7 @@ private final class RpcCase {
             "catalogId", "component", "components", "inboundResponseError", "inboundResponseValue", "localFunctions", "observe", "surfaceId",
         ], "uiBindingScenario")
         try processor.addCatalog(try scenarioCatalog(scenario, components: true))
-        try processor.process(["version": "1.0", "createSurface": ["surfaceId": scenario["surfaceId"], "catalogId": scenario["catalogId"]]])
+        try processor.processThrowing(["version": "1.0", "createSurface": ["surfaceId": scenario["surfaceId"], "catalogId": scenario["catalogId"]]])
         let surface = try #require(processor.model.getSurface(scenario["surfaceId"].stringValue))
         var errors: [A2UIError] = []
         let subscription = surface.onError.subscribe { errors.append($0) }
@@ -374,7 +374,7 @@ private final class RpcCase {
             object["@checks"] = checks
             return .object(object)
         }
-        try processor.process(["version": "1.0", "updateComponents": ["surfaceId": .string(surface.id), "components": .array(components)]], validation: .some(nil))
+        try processor.processThrowing(["version": "1.0", "updateComponents": ["surfaceId": .string(surface.id), "components": .array(components)]], validation: .some(nil))
         let observedId = scenario["observe"]["componentId"].string ?? "root"
         let property = scenario["observe"]["property"].string ?? "text"
         func observed() -> A2UINode? { resolver.snapshot().ordered.first { $0.componentId == observedId } }
@@ -421,7 +421,7 @@ private final class RpcCase {
             "actionPayload", "catalogId", "inboundResponseError", "inboundResponseValue", "localFunctions", "surfaceId",
         ], "uiActionFallbackScenario")
         try processor.addCatalog(try scenarioCatalog(scenario, components: false))
-        try processor.process(["version": "1.0", "createSurface": ["surfaceId": scenario["surfaceId"], "catalogId": scenario["catalogId"]]])
+        try processor.processThrowing(["version": "1.0", "createSurface": ["surfaceId": scenario["surfaceId"], "catalogId": scenario["catalogId"]]])
         let surface = try #require(processor.model.getSurface(scenario["surfaceId"].stringValue))
         var errors: [A2UIError] = []
         let subscription = surface.onError.subscribe { errors.append($0) }

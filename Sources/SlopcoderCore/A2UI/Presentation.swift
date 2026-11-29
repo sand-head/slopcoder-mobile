@@ -287,13 +287,7 @@ public enum A2UIOneShot {
         }
         processor.now = now
         var errors: [A2UIError] = []
-        for message in messages.array ?? [messages] {
-            do {
-                try processor.process(message)
-            } catch let error as A2UIError {
-                errors.append(error)
-            } catch {}
-        }
+        errors += processor.process(messages)
         guard let surface = processor.model.all.first else { return A2UIOneShotResult(surfaceId: nil, tree: nil, errors: errors) }
         let resolver = A2UINodeResolver(surface: surface, routes: false, now: now)
         defer { resolver.dispose() }
