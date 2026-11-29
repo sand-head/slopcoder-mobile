@@ -31,3 +31,6 @@ DerivedData/
 .bsp/
 build/
 *.xcodeproj
+
+# Python bytecode, from running the scripts.
+__pycache__/
