@@ -93,14 +93,16 @@ struct A2UITopology {
         if node(root) != nil {
             var stack: [String] = []
             var onStack = Set<String>()
-            _ = try height(root, path: &stack, onStack: &onStack, heights: &heights, reachable: &reachable, depth: 0)
+            var edges: [Bool] = []
+            _ = try height(root, path: &stack, edges: &edges, onStack: &onStack, heights: &heights, reachable: &reachable, depth: 0)
         }
         // Components the root does not reach still may not loop.
         for id in ids where !reachable.contains(id) {
             var stack: [String] = []
             var onStack = Set<String>()
             var unused = Set<String>()
-            _ = try height(id, path: &stack, onStack: &onStack, heights: &heights, reachable: &unused, depth: 0)
+            var edges: [Bool] = []
+            _ = try height(id, path: &stack, edges: &edges, onStack: &onStack, heights: &heights, reachable: &unused, depth: 0)
         }
         if !config.allowOrphanComponents, node(root) != nil {
             for id in ids where !reachable.contains(id) {
@@ -112,7 +114,7 @@ struct A2UITopology {
     /// The longest path below `id`, finding cycles and the depth limit on the
     /// way. Recursion stops at the depth limit, so it never runs deep.
     private func height(
-        _ id: String, path: inout [String], onStack: inout Set<String>, heights: inout [String: Int],
+        _ id: String, path: inout [String], edges: inout [Bool], onStack: inout Set<String>, heights: inout [String: Int],
         reachable: inout Set<String>, depth: Int
     ) throws -> Int {
         if let known = heights[id] {
@@ -126,6 +128,14 @@ struct A2UITopology {
         onStack.insert(id)
         var best = 0
         for reference in current.references {
+            // A loop that passes through a list template moves to another data
+            // scope each time round (a comment tree), so it is not a cycle;
+            // the depth limit bounds hostile data.
+            if reference.id == id, reference.template { continue }
+            if onStack.contains(reference.id) {
+                let start = path.firstIndex(of: reference.id) ?? 0
+                if reference.template || edges[min(start, edges.count)...].contains(true) { continue }
+            }
             if reference.id == id {
                 throw A2UIError(
                     .recursion, "Self-reference detected: component '\(id)' references itself in field '\(reference.field)'.",
@@ -139,7 +149,9 @@ struct A2UITopology {
                     .recursion, "Circular reference detected: Circular component reference \(loop).", surfaceId: surfaceId
                 )
             }
-            let below = try height(reference.id, path: &path, onStack: &onStack, heights: &heights, reachable: &reachable, depth: depth + 1)
+            edges.append(reference.template)
+            let below = try height(reference.id, path: &path, edges: &edges, onStack: &onStack, heights: &heights, reachable: &reachable, depth: depth + 1)
+            edges.removeLast()
             best = max(best, below + 1)
         }
         path.removeLast()
@@ -172,7 +184,8 @@ struct A2UITopology {
         var path: [String] = []
         var onStack = Set<String>()
         var reachable = Set<String>()
-        let below = try height(id, path: &path, onStack: &onStack, heights: &heights, reachable: &reachable, depth: 0)
+        var edges: [Bool] = []
+        let below = try height(id, path: &path, edges: &edges, onStack: &onStack, heights: &heights, reachable: &reachable, depth: 0)
         var above: [String: Int] = [:]
         let up = depthAbove(id, memo: &above, visiting: [])
         if up + max(below, 0) > maxDepth { throw depthError(id) }

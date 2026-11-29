@@ -258,7 +258,7 @@ import Testing
         // Declared kinds tell the renderer how to draw an uncoerced value.
         let agree = try #require(tree.ordered.first { $0.componentId == "agree" })
         guard case .binding(let flag)? = agree.prop("value") else { Issue.record("no binding"); return }
-        #expect(flag.kind == .boolean && flag.value == "TRUE" && flag.boolValue)
+        #expect(flag.kind == .boolean && flag.value == true && flag.boolValue)
         let name = try #require(tree.ordered.first { $0.componentId == "name" })
         guard case .binding(let text)? = name.prop("value") else { Issue.record("no binding"); return }
         #expect(text.kind == .string && text.textValue == "5")

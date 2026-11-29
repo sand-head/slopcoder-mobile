@@ -723,5 +723,387 @@
         }
       }
     }
+  },
+  {
+    "name": "self_nesting_template",
+    "description": "A comment tree: the 'comment' component lists its replies with a template over its own data, nesting three levels. The same component at a different data scope is not a cycle.",
+    "message": {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "thread",
+        "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+        "components": [
+          {
+            "id": "root",
+            "component": "List",
+            "children": {
+              "componentId": "comment",
+              "path": "/comments"
+            }
+          },
+          {
+            "id": "comment",
+            "component": "Column",
+            "children": [
+              "body",
+              "replies"
+            ]
+          },
+          {
+            "id": "body",
+            "component": "Text",
+            "text": {
+              "@path": "text"
+            }
+          },
+          {
+            "id": "replies",
+            "component": "List",
+            "children": {
+              "componentId": "comment",
+              "path": "replies"
+            }
+          }
+        ],
+        "dataModel": {
+          "comments": [
+            {
+              "text": "Level 1",
+              "replies": [
+                {
+                  "text": "Level 2",
+                  "replies": [
+                    {
+                      "text": "Level 3",
+                      "replies": []
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "expected": {
+      "surfaceId": "thread",
+      "root": {
+        "position": "root",
+        "id": "root",
+        "type": "List",
+        "props": {
+          "children": {
+            "template": "/comments",
+            "children": [
+              {
+                "position": "root/children/0",
+                "id": "comment",
+                "instance": "comment_0",
+                "type": "Column",
+                "dataPath": "/comments/0",
+                "props": {
+                  "children": {
+                    "children": [
+                      {
+                        "position": "root/children/0/children/0",
+                        "id": "body",
+                        "instance": "body_0",
+                        "type": "Text",
+                        "dataPath": "/comments/0",
+                        "props": {
+                          "text": {
+                            "value": "Level 1",
+                            "binding": "/comments/0/text"
+                          }
+                        }
+                      },
+                      {
+                        "position": "root/children/0/children/1",
+                        "id": "replies",
+                        "instance": "replies_0",
+                        "type": "List",
+                        "dataPath": "/comments/0",
+                        "props": {
+                          "children": {
+                            "template": "/comments/0/replies",
+                            "children": [
+                              {
+                                "position": "root/children/0/children/1/children/0",
+                                "id": "comment",
+                                "instance": "comment_0_0",
+                                "type": "Column",
+                                "dataPath": "/comments/0/replies/0",
+                                "props": {
+                                  "children": {
+                                    "children": [
+                                      {
+                                        "position": "root/children/0/children/1/children/0/children/0",
+                                        "id": "body",
+                                        "instance": "body_0_0",
+                                        "type": "Text",
+                                        "dataPath": "/comments/0/replies/0",
+                                        "props": {
+                                          "text": {
+                                            "value": "Level 2",
+                                            "binding": "/comments/0/replies/0/text"
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "position": "root/children/0/children/1/children/0/children/1",
+                                        "id": "replies",
+                                        "instance": "replies_0_0",
+                                        "type": "List",
+                                        "dataPath": "/comments/0/replies/0",
+                                        "props": {
+                                          "children": {
+                                            "template": "/comments/0/replies/0/replies",
+                                            "children": [
+                                              {
+                                                "position": "root/children/0/children/1/children/0/children/1/children/0",
+                                                "id": "comment",
+                                                "instance": "comment_0_0_0",
+                                                "type": "Column",
+                                                "dataPath": "/comments/0/replies/0/replies/0",
+                                                "props": {
+                                                  "children": {
+                                                    "children": [
+                                                      {
+                                                        "position": "root/children/0/children/1/children/0/children/1/children/0/children/0",
+                                                        "id": "body",
+                                                        "instance": "body_0_0_0",
+                                                        "type": "Text",
+                                                        "dataPath": "/comments/0/replies/0/replies/0",
+                                                        "props": {
+                                                          "text": {
+                                                            "value": "Level 3",
+                                                            "binding": "/comments/0/replies/0/replies/0/text"
+                                                          }
+                                                        }
+                                                      },
+                                                      {
+                                                        "position": "root/children/0/children/1/children/0/children/1/children/0/children/1",
+                                                        "id": "replies",
+                                                        "instance": "replies_0_0_0",
+                                                        "type": "List",
+                                                        "dataPath": "/comments/0/replies/0/replies/0",
+                                                        "props": {
+                                                          "children": {
+                                                            "template": "/comments/0/replies/0/replies/0/replies",
+                                                            "children": []
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "dynamic_boolean_coercion",
+    "description": "CheckBox.value is a DynamicBoolean: bound to a string, a number and a ValidationResult it resolves coerced (\"TRUE\" true, other strings false, 0 false, other numbers true, a ValidationResult its valid).",
+    "message": {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "flags",
+        "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+        "components": [
+          {
+            "id": "root",
+            "component": "Column",
+            "children": [
+              "textTrue",
+              "textOther",
+              "zero",
+              "number",
+              "resultValid",
+              "resultInvalid"
+            ]
+          },
+          {
+            "id": "textTrue",
+            "component": "CheckBox",
+            "label": "textTrue",
+            "value": {
+              "@path": "/flags/textTrue"
+            }
+          },
+          {
+            "id": "textOther",
+            "component": "CheckBox",
+            "label": "textOther",
+            "value": {
+              "@path": "/flags/textOther"
+            }
+          },
+          {
+            "id": "zero",
+            "component": "CheckBox",
+            "label": "zero",
+            "value": {
+              "@path": "/flags/zero"
+            }
+          },
+          {
+            "id": "number",
+            "component": "CheckBox",
+            "label": "number",
+            "value": {
+              "@path": "/flags/number"
+            }
+          },
+          {
+            "id": "resultValid",
+            "component": "CheckBox",
+            "label": "resultValid",
+            "value": {
+              "@path": "/flags/resultValid"
+            }
+          },
+          {
+            "id": "resultInvalid",
+            "component": "CheckBox",
+            "label": "resultInvalid",
+            "value": {
+              "@path": "/flags/resultInvalid"
+            }
+          }
+        ],
+        "dataModel": {
+          "flags": {
+            "textTrue": "TRUE",
+            "textOther": "yes",
+            "zero": 0,
+            "number": 2.5,
+            "resultValid": {
+              "valid": true
+            },
+            "resultInvalid": {
+              "valid": false,
+              "message": "No"
+            }
+          }
+        }
+      }
+    },
+    "expected": {
+      "surfaceId": "flags",
+      "root": {
+        "position": "root",
+        "id": "root",
+        "type": "Column",
+        "props": {
+          "children": {
+            "children": [
+              {
+                "position": "root/children/0",
+                "id": "textTrue",
+                "type": "CheckBox",
+                "props": {
+                  "label": {
+                    "value": "textTrue"
+                  },
+                  "value": {
+                    "value": true,
+                    "binding": "/flags/textTrue"
+                  }
+                }
+              },
+              {
+                "position": "root/children/1",
+                "id": "textOther",
+                "type": "CheckBox",
+                "props": {
+                  "label": {
+                    "value": "textOther"
+                  },
+                  "value": {
+                    "value": false,
+                    "binding": "/flags/textOther"
+                  }
+                }
+              },
+              {
+                "position": "root/children/2",
+                "id": "zero",
+                "type": "CheckBox",
+                "props": {
+                  "label": {
+                    "value": "zero"
+                  },
+                  "value": {
+                    "value": false,
+                    "binding": "/flags/zero"
+                  }
+                }
+              },
+              {
+                "position": "root/children/3",
+                "id": "number",
+                "type": "CheckBox",
+                "props": {
+                  "label": {
+                    "value": "number"
+                  },
+                  "value": {
+                    "value": true,
+                    "binding": "/flags/number"
+                  }
+                }
+              },
+              {
+                "position": "root/children/4",
+                "id": "resultValid",
+                "type": "CheckBox",
+                "props": {
+                  "label": {
+                    "value": "resultValid"
+                  },
+                  "value": {
+                    "value": true,
+                    "binding": "/flags/resultValid"
+                  }
+                }
+              },
+              {
+                "position": "root/children/5",
+                "id": "resultInvalid",
+                "type": "CheckBox",
+                "props": {
+                  "label": {
+                    "value": "resultInvalid"
+                  },
+                  "value": {
+                    "value": false,
+                    "binding": "/flags/resultInvalid"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
   }
 ]

@@ -15,15 +15,7 @@ import Testing
 
 @Suite struct A2UINodeResolutionConformanceTests {
     @Test func nodeResolution() throws {
-        // Resolved values stay uncoerced (the decision both cores follow);
-        // these cases observe that rewriting a DynamicBoolean to another
-        // value with the same coercion ("True" for true, 2 for true) is no
-        // change, where the uncoerced value did change.
-        let sameCoercion = "observes no change when a DynamicBoolean is rewritten to another value with the same coercion; resolved values are reported uncoerced, so the value changed"
-        let run = SuiteRun("node_resolution", skips: [
-            "dynamic_boolean_coercion_string_true_any_case": sameCoercion,
-            "dynamic_boolean_coercion_nonzero_number": sameCoercion,
-        ])
+        let run = SuiteRun("node_resolution")
         var translated = 0
         for testCase in try A2UIFixtures.suite("node_resolution") {
             let fixture = try A2UIFixtures.json("conformance/" + testCase["fixture"].stringValue.replacingOccurrences(of: ".yaml", with: ".json"))

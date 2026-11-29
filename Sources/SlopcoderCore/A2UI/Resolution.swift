@@ -786,12 +786,14 @@ public final class A2UINodeResolver {
             if case .object(let object) = value, object.count == 1, let path = object["@path"]?.string {
                 bound = A2UIPath.resolve(path, in: node.scope.path)
             }
-            // Uncoerced, as the C# core reports it: the renderer coerces a
-            // DynamicBoolean through `A2UICoercion.bool`, told by `isBoolean`.
             var code: String?
             if outcome == .failed { code = evaluator.errors.count > before ? evaluator.errors[before].wireCode : "EXPRESSION_ERROR" }
+            // Values arrive uncoerced, except a DynamicBoolean, which arrives
+            // a boolean (as node_resolution and the C# core have it).
+            var resolved = outcome.value
+            if kind == .boolean, case .value = outcome { resolved = .bool(A2UICoercion.bool(resolved)) }
             return .binding(A2UIBindingValue(
-                value: outcome.value, path: bound, pending: outcome == .pending, errorCode: code, kind: kind
+                value: resolved, path: bound, pending: outcome == .pending, errorCode: code, kind: kind
             ))
         case .action:
             return .action(A2UIActionValue(componentId: node.componentId, property: path, definition: value))
