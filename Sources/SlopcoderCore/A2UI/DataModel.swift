@@ -95,9 +95,16 @@ public enum A2UIPath {
     /// are the scope itself.
     public static func resolve(_ relative: String, in scope: String) -> String {
         if relative.hasPrefix("/") { return relative }
-        if relative.isEmpty || relative == "." { return scope.isEmpty ? "/" : scope }
-        let base = scope == "/" || scope.isEmpty ? "" : (scope.hasSuffix("/") ? String(scope.dropLast()) : scope)
-        return base + "/" + relative
+        var segments = scope.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        for segment in relative.split(separator: "/", omittingEmptySubsequences: true) {
+            if segment == "." { continue }
+            if segment == ".." {
+                if !segments.isEmpty { segments.removeLast() }
+                continue
+            }
+            segments.append(String(segment))
+        }
+        return "/" + segments.joined(separator: "/")
     }
 
     public static func isAbsolute(_ path: String) -> Bool { path.hasPrefix("/") || path.isEmpty }
@@ -108,6 +115,10 @@ public final class DataModel {
     private var observers: [(id: Int, pointer: A2UIPointer, handler: (JSONValue?) -> Void)] = []
     private var nextId = 0
     private var batchDepth = 0
+    /// Every committed write, by the pointer it wrote: what reactive
+    /// consumers use to find what they must re-evaluate.
+    public let onWrite = A2UIEventSource<A2UIPointer>()
+    private var pendingWrites: [A2UIPointer] = []
     private var pendingNotifications: [(Int, JSONValue?)] = []
 
     public init(_ initial: JSONValue = .object(JSONObject())) {
@@ -275,13 +286,18 @@ public final class DataModel {
     /// Detaches every observer. The data stays readable.
     public func dispose() {
         observers.removeAll()
+        onWrite.removeAll()
         pendingNotifications.removeAll()
     }
 
     private func commit(_ next: JSONValue, at pointer: A2UIPointer) {
         let old = root
         root = next
-        guard !observers.isEmpty else { return }
+        pendingWrites.append(pointer)
+        guard !observers.isEmpty else {
+            if batchDepth == 0 { flush() }
+            return
+        }
         let leafChanged = Self.value(in: old, at: pointer) != Self.value(in: next, at: pointer)
             || Self.holdsExplicitNull(old, pointer) != Self.holdsExplicitNull(next, pointer)
         for observer in observers {
@@ -301,6 +317,8 @@ public final class DataModel {
     }
 
     private func flush() {
+        let writes = pendingWrites
+        pendingWrites.removeAll()
         var seen = Set<Int>()
         let pending = pendingNotifications.filter { seen.insert($0.0).inserted }
         pendingNotifications.removeAll()
@@ -308,5 +326,6 @@ public final class DataModel {
             guard let observer = observers.first(where: { $0.id == id }) else { continue }
             observer.handler(Self.value(in: root, at: observer.pointer))
         }
+        for write in writes { onWrite.emit(write) }
     }
 }

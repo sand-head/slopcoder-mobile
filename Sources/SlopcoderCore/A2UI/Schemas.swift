@@ -32,6 +32,7 @@ public enum A2UISchemas {
     /// it may belong to another catalog than the component it sits in.
     static let stubs: JSONValue = [
         "$defs": [
+            "anyValue": true,
             "anyComponent": [
                 "type": "object",
                 "properties": ["component": ["type": "string"]],

@@ -40,35 +40,59 @@ public struct A2UIFunctionDefinition: Hashable, Sendable {
 }
 
 /// What a function does on the renderer. `arguments` are already resolved
-/// to plain values.
+/// to plain values, coerced where the declaration says `DynamicBoolean`, and
+/// checked against the declared schema with its defaults applied.
 public struct A2UIFunctionImplementation: Sendable {
-    public typealias Body = @Sendable (_ arguments: JSONObject, _ context: A2UIFunctionContext) throws -> JSONValue
+    public typealias Body = @Sendable (_ arguments: JSONObject, _ context: inout A2UIFunctionContext) throws -> JSONValue
 
-    public let body: Body
+    let body: Body?
+    /// `formatString`'s kind: the evaluator interpolates `args.value` in the
+    /// call's own data context, resolving template calls in the call's catalog.
+    let isTemplate: Bool
 
-    public init(_ body: @escaping Body) { self.body = body }
+    public init(_ body: @escaping Body) {
+        self.body = body
+        isTemplate = false
+    }
+
+    private init(template: Void) {
+        body = nil
+        isTemplate = true
+    }
+
+    /// The template interpolation `formatString` performs.
+    public static let template = A2UIFunctionImplementation(template: ())
 }
 
-/// What an implementation may ask of where it runs.
+/// What an implementation may ask of where it runs, and the writes it asks
+/// for: an effect function sets data through `write`, and the evaluator
+/// applies the writes once it returns.
 public struct A2UIFunctionContext: Sendable {
     public var surfaceId: String?
     public var userActivated: Bool
     /// The 0-based index of the innermost list template item, if any.
     public var index: Int?
-    public var locale: String
+    /// The data scope, as an absolute pointer.
+    public var dataPath: String
     public var now: @Sendable () -> Date
     public var openURL: (@Sendable (URL) -> Bool)?
+    public private(set) var writes: [(path: String, value: JSONValue?)] = []
 
     public init(
-        surfaceId: String? = nil, userActivated: Bool = false, index: Int? = nil, locale: String = "en_US",
+        surfaceId: String? = nil, userActivated: Bool = false, index: Int? = nil, dataPath: String = "/",
         now: @escaping @Sendable () -> Date = { Date() }, openURL: (@Sendable (URL) -> Bool)? = nil
     ) {
         self.surfaceId = surfaceId
         self.userActivated = userActivated
         self.index = index
-        self.locale = locale
+        self.dataPath = dataPath
         self.now = now
         self.openURL = openURL
+    }
+
+    /// Asks for `value` (nil deletes) at `path`, relative to the data scope.
+    public mutating func write(_ path: String, _ value: JSONValue?) {
+        writes.append((A2UIPath.resolve(path, in: dataPath), value))
     }
 }
 

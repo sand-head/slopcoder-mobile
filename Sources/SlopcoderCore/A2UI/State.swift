@@ -68,6 +68,8 @@ public final class A2UISurfaceComponentsModel {
 
     public let onCreated = A2UIEventSource<A2UIComponentModel>()
     public let onDeleted = A2UIEventSource<String>()
+    /// The id of every component that was added, replaced, updated or removed.
+    public let onChanged = A2UIEventSource<String>()
 
     public var count: Int { order.count }
 
@@ -85,6 +87,7 @@ public final class A2UISurfaceComponentsModel {
         order.append(component.id)
         link(component)
         onCreated.emit(component)
+        onChanged.emit(component.id)
     }
 
     /// Puts `component` where an earlier one of its id was, or at the end.
@@ -95,6 +98,7 @@ public final class A2UISurfaceComponentsModel {
             link(component)
             onDeleted.emit(component.id)
             onCreated.emit(component)
+            onChanged.emit(component.id)
         } else {
             try? addComponent(component)
         }
@@ -103,6 +107,7 @@ public final class A2UISurfaceComponentsModel {
     func updated(_ component: A2UIComponentModel, oldReferences: [A2UIChildReference]) {
         for reference in oldReferences { decrement(reference.id, parent: component.id) }
         link(component)
+        onChanged.emit(component.id)
     }
 
     public func removeComponent(_ id: String) {
@@ -110,6 +115,7 @@ public final class A2UISurfaceComponentsModel {
         unlink(old)
         order.removeAll { $0 == id }
         onDeleted.emit(id)
+        onChanged.emit(id)
     }
 
     public func dispose() {
@@ -160,6 +166,19 @@ public final class A2UISurfaceModel {
     /// Errors found while this surface evaluated something (expressions,
     /// functions), as outbound `error` bodies would carry them.
     public let onError = A2UIEventSource<A2UIError>()
+    /// Actions this surface dispatched: the `action` body of each.
+    public let onAction = A2UIEventSource<JSONValue>()
+    /// Fires when an update the processor is applying is complete, so
+    /// resolvers settle once per message rather than once per change.
+    public let onUpdateEnd = A2UIEventSource<Void>()
+    public private(set) var updateDepth = 0
+
+    func beginUpdate() { updateDepth += 1 }
+
+    func endUpdate() {
+        updateDepth = max(0, updateDepth - 1)
+        if updateDepth == 0 { onUpdateEnd.emit(()) }
+    }
 
     public init(
         id: String, version: String = A2UIVersion.v1, defaultCatalog: A2UICatalog?, availableCatalogs: [A2UICatalog],
@@ -226,7 +245,10 @@ public final class A2UISurfaceModel {
         try setMetadata(envelope.isEmpty ? nil : .object(envelope))
     }
 
+    public private(set) var isDisposed = false
+
     func dispose() {
+        isDisposed = true
         components.dispose()
         dataModel.dispose()
         onError.removeAll()

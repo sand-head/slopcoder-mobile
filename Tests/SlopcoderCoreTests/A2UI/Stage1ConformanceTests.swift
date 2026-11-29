@@ -170,6 +170,16 @@ enum MessageRunners {
                 thrown = error
             }
             if !expectError.isNull {
+                // A payload that processed may still fail to resolve: the
+                // first error resolution reports counts, as a validation error.
+                if thrown == nil {
+                    for surface in processor.model.all {
+                        if let first = processor.resolver(surface.id)?.errors.first {
+                            thrown = A2UIError(.validation, first.message, code: first.code, surfaceId: first.surfaceId, path: first.path)
+                            break
+                        }
+                    }
+                }
                 problems += A2UIHarness.errorProblems(thrown, outbound: outbound, expected: expectError).map { "step \(index): \($0)" }
                 continue
             }
@@ -241,10 +251,6 @@ enum MessageRunners {
     }
 }
 
-/// Cases whose expectations read resolved component values — evaluated
-/// functions, check rules — which node resolution (stage 2) provides.
-private let needsResolution = "reads resolved component values, which node resolution (stage 2) provides"
-
 @Suite struct A2UIMessageConformanceTests {
     @Test func validatorV1() throws {
         let run = SuiteRun("validator_v1_0")
@@ -298,10 +304,7 @@ private let needsResolution = "reads resolved component values, which node resol
     }
 
     @Test func multiCatalog() throws {
-        let run = SuiteRun("multi_catalog", skips: [
-            "test_multi_catalog_function_call_catalog_id_override": needsResolution,
-            "test_multi_catalog_format_string_index_and_catalog_call_without_default": needsResolution,
-        ])
+        let run = SuiteRun("multi_catalog")
         for testCase in try A2UIFixtures.suite("multi_catalog") {
             if testCase["action"] == "select_catalog" {
                 run.run(testCase) { try Self.selectCatalog(testCase) }

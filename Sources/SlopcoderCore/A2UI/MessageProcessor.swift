@@ -44,10 +44,26 @@ public final class A2UIMessageProcessor {
     public private(set) var catalogs: [A2UICatalog] = []
     public var options: A2UIProcessorOptions
 
-    /// Every message bound for the agent: `error`, and later the RPC replies.
+    /// Every message bound for the agent: `action`, `error`,
+    /// `callAgentFunction` and `rendererFunctionResponse` envelopes. The
+    /// transport sends them with `transportMetadata()` beside them.
     public let onOutbound = A2UIEventSource<JSONValue>()
 
+    /// The renderer's side of the function calls between renderer and agent.
+    public let rpc = A2UIRpcHandler()
+
+    /// Read by actions for their timestamp, and by `formatDate` callers.
+    public var now: @Sendable () -> Date = { Date() } {
+        didSet { rpc.now = now }
+    }
+    /// Opens a URL for `openUrl`; nil refuses nothing and opens nothing.
+    public var openURL: (@Sendable (URL) -> Bool)?
+
     private var validators: [String: A2UIPayloadValidator] = [:]
+    private var activation = false
+    private var runtimes: [String: A2UISurfaceRuntime] = [:]
+    private var resolvers: [String: A2UINodeResolver] = [:]
+    private var surfaceSubscriptions: [String: [A2UISubscription]] = [:]
 
     public static let actionKeys = [
         "createSurface", "updateComponents", "updateDataModel", "deleteSurface", "callRendererFunction", "agentFunctionResponse",
@@ -59,6 +75,60 @@ public final class A2UIMessageProcessor {
     public init(catalogs: [A2UICatalog], options: A2UIProcessorOptions = A2UIProcessorOptions()) throws {
         self.options = options
         for catalog in catalogs { try addCatalog(catalog) }
+        rpc.send = { [weak self] message in self?.onOutbound.emit(message) }
+        rpc.reachable = { [weak self] in self?.onOutbound.hasListeners ?? false }
+    }
+
+    /// The surface's agent function caller.
+    public func runtime(_ surfaceId: String) -> A2UISurfaceRuntime? { runtimes[surfaceId] }
+
+    /// The live node tree of a surface, made on first use and kept until the
+    /// surface is deleted.
+    public func resolver(_ surfaceId: String) -> A2UINodeResolver? {
+        if let resolver = resolvers[surfaceId] { return resolver }
+        guard let surface = model.getSurface(surfaceId) else { return nil }
+        let resolver = A2UINodeResolver(surface: surface, runtime: runtimes[surfaceId], now: now, openURL: openURL)
+        resolvers[surfaceId] = resolver
+        return resolver
+    }
+
+    /// The transport metadata to send beside any renderer-to-agent message:
+    /// `a2uiRendererDataModel` when a surface asked for its data model.
+    public func transportMetadata() -> JSONValue? {
+        rendererDataModel().map { ["a2uiRendererDataModel": $0] }
+    }
+
+    /// Sends a renderer-initiated call to the agent (blueprint: mirrored from
+    /// `rpc` for convenience).
+    @discardableResult
+    public func callAgentFunction(
+        surfaceId: String, callFunction: JSONObject, functionCallId: String? = nil, timeout: TimeInterval? = nil,
+        completion: @escaping (A2UIRpcHandler.Result) -> Void
+    ) throws -> String {
+        try rpc.callAgentFunction(surfaceId: surfaceId, callFunction: callFunction, functionCallId: functionCallId, timeout: timeout, completion: completion)
+    }
+
+    /// Disposes the RPC state and every surface.
+    public func dispose(reason: String? = nil) {
+        rpc.dispose(reason: reason)
+        for id in model.order { tearDown(id) }
+    }
+
+    private func attach(_ surface: A2UISurfaceModel) {
+        let runtime = A2UISurfaceRuntime(surface: surface, rpc: rpc)
+        runtimes[surface.id] = runtime
+        surfaceSubscriptions[surface.id] = [
+            surface.onError.subscribe { [weak self] error in self?.onOutbound.emit(Self.errorMessage(error)) },
+            surface.onAction.subscribe { [weak self] action in self?.onOutbound.emit(["version": "1.0", "action": action]) },
+        ]
+    }
+
+    private func tearDown(_ id: String) {
+        rpc.cancelSurfaceCalls(id)
+        runtimes.removeValue(forKey: id)?.dispose()
+        resolvers.removeValue(forKey: id)?.dispose()
+        for subscription in surfaceSubscriptions.removeValue(forKey: id) ?? [] { subscription.unsubscribe() }
+        model.deleteSurface(id)
     }
 
     /// Adds a catalog. Surfaces created afterwards may use it; earlier ones
@@ -94,8 +164,10 @@ public final class A2UIMessageProcessor {
 
     /// Processes a payload. `validation`, when given, replaces the processor's
     /// own validation config for this call (`.some(nil)` turns it off).
-    public func process(_ payload: JSONValue, validation: A2UIValidationConfig?? = nil) throws {
+    public func process(_ payload: JSONValue, validation: A2UIValidationConfig?? = nil, userActivated: Bool = false) throws {
         let config = validation ?? options.validation
+        activation = userActivated
+        defer { activation = false }
         var messages: [(JSONValue, String)] = []
         try unwrap(payload, depth: 0, prefix: "", into: &messages)
         for (message, prefix) in messages {
@@ -276,6 +348,9 @@ public final class A2UIMessageProcessor {
             try checkDataModelSize(data, surface: id)
         }
         try model.addSurface(surface)
+        attach(surface)
+        surface.beginUpdate()
+        defer { surface.endUpdate() }
         if case .object(let data) = body["dataModel"] {
             // One write per top-level key, merged into the root, so observers
             // see each key arrive rather than one root replacement.
@@ -296,6 +371,8 @@ public final class A2UIMessageProcessor {
             throw A2UIError(.integrity, "Surface not found for message: \(id)", surfaceId: id)
         }
         let plan = try planComponents(body["components"]?.array ?? [], on: surface, config: config)
+        surface.beginUpdate()
+        defer { surface.endUpdate() }
         apply(plan, to: surface)
     }
 
@@ -503,6 +580,8 @@ public final class A2UIMessageProcessor {
         do {
             let pointer = try A2UIPointer.parse(path)
             if !value.isNull { try checkDataModelSize(value, surface: id, adding: surface.dataModel.root) }
+            surface.beginUpdate()
+            defer { surface.endUpdate() }
             try surface.dataModel.set(pointer, value.isNull ? nil : value, text: path)
         } catch let error as A2UIError {
             throw error.with(surfaceId: id)
@@ -522,23 +601,90 @@ public final class A2UIMessageProcessor {
     private func deleteSurface(_ body: JSONObject) throws {
         let id = body["surfaceId"]?.string ?? ""
         // Deleting a surface that is not there leaves things as they are.
-        model.deleteSurface(id)
+        if model.getSurface(id) != nil { tearDown(id) }
     }
 
-    // MARK: RPC (stage 2 completes these)
+    // MARK: RPC
 
+    /// An agent's `callRendererFunction`: answered with one
+    /// `rendererFunctionResponse`, whatever happens.
     func handleCallRendererFunction(_ body: JSONObject) {
         let callId = body["functionCallId"]?.string ?? ""
-        onOutbound.emit([
-            "version": "1.0",
-            "rendererFunctionResponse": [
-                "functionCallId": .string(callId),
-                "error": ["code": .string(A2UIRpcCode.executionError), "message": "Renderer functions are not available yet."],
-            ],
-        ])
+        let response = rendererFunctionResponse(body)
+        var message: JSONObject = ["functionCallId": .string(callId)]
+        switch response {
+        case .value(let value): message["value"] = value
+        case .error(let code, let text): message["error"] = ["code": .string(code), "message": .string(text)]
+        }
+        onOutbound.emit(["version": "1.0", "rendererFunctionResponse": .object(message)])
     }
 
-    func handleAgentFunctionResponse(_ body: JSONObject) {}
+    func rendererFunctionResponse(_ body: JSONObject) -> A2UIRpcHandler.Result {
+        let invalid = A2UIRpcCode.invalidFunctionCall
+        let call = body["callFunction"]?.object ?? JSONObject()
+        let name = call["@call"]?.string ?? ""
+        let catalogId = call["catalogId"]?.string ?? ""
+        var surface: A2UISurfaceModel?
+        if let surfaceId = body["surfaceId"]?.string {
+            guard let found = model.getSurface(surfaceId) else {
+                return .error(code: invalid, message: "No active surface '\(surfaceId)' to evaluate the call in.")
+            }
+            surface = found
+        }
+        let compatible = catalogs.filter { $0.isCompatible(with: A2UIVersion.v1) }
+        guard let catalog = surface?.availableCatalogs[catalogId] ?? compatible.first(where: { $0.id == catalogId }) else {
+            return .error(code: invalid, message: "Catalog not found: \(catalogId).")
+        }
+        guard !name.hasPrefix("@") else {
+            return .error(code: invalid, message: "The system function '\(name)' cannot be called by agent.")
+        }
+        guard let definition = catalog.functions[name], catalog.implements(name) else {
+            return .error(code: invalid, message: "Function '\(name)' is not registered in catalog '\(catalogId)'.")
+        }
+        if definition.allowedCallers == .rendererOnly {
+            return .error(code: invalid, message: "Function '\(name)' cannot be called by agent (allowedCallers is rendererOnly).")
+        }
+        if definition.requiresUserActivation, !activation {
+            return .error(code: invalid, message: "Function '\(name)' requires user activation, and the call has none.")
+        }
+        // Calls nested in the arguments are checked before anything runs.
+        if A2UIDepth.exceeds(call["args"] ?? .null, limit: options.limits.maxDepth) {
+            return .error(code: A2UIRpcCode.executionError, message: "The call's arguments nest deeper than \(options.limits.maxDepth) levels.")
+        }
+        for (_, nested) in A2UIDirectives.calls(in: call["args"] ?? .null, path: "") {
+            let nestedName = nested["@call"]?.string ?? ""
+            if nestedName.hasPrefix("@") { continue }
+            let nestedCatalog = nested["catalogId"]?.string.flatMap { id in surface?.availableCatalogs[id] ?? compatible.first { $0.id == id } }
+                ?? surface?.defaultCatalog
+            guard let nestedDefinition = nestedCatalog?.functions[nestedName] else { continue }
+            if nestedDefinition.allowedCallers == .rendererOnly {
+                return .error(code: invalid, message: "Function '\(nestedName)' cannot be called by agent (allowedCallers is rendererOnly).")
+            }
+            if nestedDefinition.requiresUserActivation, !activation {
+                return .error(code: invalid, message: "Function '\(nestedName)' requires user activation, and the call has none.")
+            }
+        }
+        let evaluator = A2UIEvaluator(surface: surface, dataModel: surface == nil ? DataModel() : nil, kind: .agentCall, userActivated: activation)
+        evaluator.now = now
+        evaluator.openURL = openURL
+        evaluator.rootCatalogs = Dictionary(compatible.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let outcome = evaluator.invoke(
+            name, in: catalog, arguments: .wire(call["args"]?.object ?? JSONObject()), scope: .root, fromTemplate: false
+        )
+        if let error = evaluator.errors.first {
+            if error.code == invalid { return .error(code: invalid, message: error.message) }
+            return .error(code: A2UIRpcCode.executionError, message: error.message)
+        }
+        switch outcome {
+        case .value(let value): return .value(value ?? .null)
+        case .pending: return .error(code: A2UIRpcCode.executionError, message: "An argument of the function call could not be resolved.")
+        case .failed: return .error(code: A2UIRpcCode.executionError, message: "An argument of the function call could not be resolved.")
+        }
+    }
+
+    func handleAgentFunctionResponse(_ body: JSONObject) {
+        rpc.handleAgentFunctionResponse(body)
+    }
 
     // MARK: errors
 

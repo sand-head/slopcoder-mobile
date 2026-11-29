@@ -110,7 +110,7 @@ enum A2UIHarness {
     static let basic: A2UICatalog = {
         // The bundled document is the published one, so this is the SDK's
         // own basic catalog as well as the fixture's.
-        (try? A2UICatalog.fromJSON(A2UISchemas.basicCatalogDocument)) ?? A2UICatalog.fromJSONOrEmpty()
+        A2UIBasicCatalog.catalog
     }()
 
     /// A catalog with the basic catalog's components (and its leaf `$defs`)
@@ -127,7 +127,8 @@ enum A2UIHarness {
             defs["anyFunction"] = ["not": [:]]
             document["$defs"] = .object(defs)
         }
-        return (try? A2UICatalog.fromJSON(.object(document))) ?? basic
+        let made = (try? A2UICatalog.fromJSON(.object(document))) ?? basic
+        return functions ? made.adding(A2UIBasicCatalog.implementations) : made
     }
 
     static func inlineCatalog(_ spec: JSONValue, id: String, version: String, forbidUnlistedFunctions: Bool, capabilities: Bool) throws -> A2UICatalog {
@@ -401,10 +402,27 @@ enum A2UIHarness {
             if want.has("metadata"), (surface.metadata ?? .null) != want["metadata"] {
                 problems.append("surface \(id) metadata \(surface.metadata?.serialized() ?? "none")")
             }
-            func actual(_ model: A2UIComponentModel) -> JSONObject {
-                var object = displayed(.object(model.json(defaultCatalogId: model.catalogId))).objectValue
+            let resolved = instances(processor, id)
+            func actual(_ key: String, _ model: A2UIComponentModel?) -> JSONObject {
+                var object: JSONObject
+                if let node = resolved[key] {
+                    object = ["id": .string(node.componentId), "component": .string(node.type)]
+                    for field in node.props { object[field.name] = normalized(field.value, resolved: processor.resolver(id)) }
+                    if let metadata = node.metadata { object["@metadata"] = metadata }
+                } else if let model {
+                    object = displayed(.object(model.json(defaultCatalogId: model.catalogId))).objectValue
+                } else {
+                    return JSONObject()
+                }
                 object["@catalogId"] = nil
                 return object
+            }
+            func matches(_ have: JSONValue?, _ want: JSONValue) -> Bool {
+                let have = have ?? .null
+                if have == want { return true }
+                // As the reference harness: a number reads as its decimal text.
+                if case .number(let number) = have, case .string(let text) = want { return A2UINumberText.javascript(number) == text }
+                return false
             }
             switch want["components"] {
             case .array(let list):
@@ -413,32 +431,78 @@ enum A2UIHarness {
                 }
                 for item in list {
                     let componentId = item["id"].stringValue
-                    guard let model = surface.components.get(componentId) else {
+                    guard surface.components.get(componentId) != nil || resolved[componentId] != nil else {
                         problems.append("surface \(id) lacks component \(componentId)")
                         continue
                     }
-                    let have = actual(model)
-                    for (key, value) in item.objectValue.entries where (have[key] ?? .null) != value {
+                    let have = actual(componentId, surface.components.get(componentId))
+                    for (key, value) in item.objectValue.entries where !matches(have[key], value) {
                         problems.append("component \(componentId) is \(JSONValue.object(have).serialized()), expected \(item.serialized())")
                         break
                     }
                 }
             case .object(let map):
                 for (componentId, item) in map.entries {
-                    guard let model = surface.components.get(componentId) else {
+                    guard surface.components.get(componentId) != nil || resolved[componentId] != nil else {
                         problems.append("surface \(id) lacks component \(componentId)")
                         continue
                     }
-                    let have = actual(model)
-                    for (key, value) in item.objectValue.entries where (have[key] ?? .null) != value {
+                    let have = actual(componentId, surface.components.get(componentId))
+                    for (key, value) in item.objectValue.entries where !matches(have[key], value) {
                         problems.append("component \(componentId).\(key) is \(have[key]?.serialized() ?? "absent"), expected \(value.serialized())")
                     }
                 }
             default:
                 break
             }
+            for field in ["isValid", "validationErrors", "validationResults", "validationResult"] where want.has(field) {
+                for (componentId, value) in want[field].objectValue.entries {
+                    guard let node = resolved[componentId] else {
+                        problems.append("no resolved node \(componentId) for \(field)")
+                        continue
+                    }
+                    let have: JSONValue
+                    switch field {
+                    case "isValid": have = .bool(node.validation?.isValid ?? true)
+                    case "validationErrors": have = .array((node.validation?.errors ?? []).map(JSONValue.string))
+                    case "validationResults": have = .array(node.validation?.results ?? [])
+                    default: have = node.validation?.first ?? ["valid": true]
+                    }
+                    if have != value { problems.append("\(componentId).\(field) is \(have.serialized()), expected \(value.serialized())") }
+                }
+            }
         }
         return problems
+    }
+
+    /// The resolved nodes of a surface by the names the suites give them: a
+    /// component's id at the root scope, and `<id>_<index>` for an instance
+    /// in a list template, after the innermost index.
+    static func instances(_ processor: A2UIMessageProcessor, _ surfaceId: String) -> [String: A2UINode] {
+        guard let resolver = processor.resolver(surfaceId) else { return [:] }
+        let tree = resolver.snapshot()
+        var out: [String: A2UINode] = [:]
+        for node in tree.nodes.values.sorted(by: { $0.id < $1.id }) {
+            let last = node.dataPath.split(separator: "/").last.map(String.init)
+            let key = last.flatMap(Int.init).map { "\(node.componentId)_\($0)" } ?? node.componentId
+            if out[key] == nil { out[key] = node }
+        }
+        return out
+    }
+
+    /// A resolved value as the suites write one: a binding as its value, a
+    /// child as its component id.
+    static func normalized(_ value: A2UIValue, resolved resolver: A2UINodeResolver?) -> JSONValue {
+        switch value {
+        case .literal(let literal): return literal
+        case .binding(let binding): return binding.value ?? .null
+        case .action: return ["action": true]
+        case .child(let id): return resolver?.node(id).map { .string($0.componentId) } ?? .null
+        case .children(let ids): return .array(ids.map { resolver?.node($0).map { .string($0.componentId) } ?? .null })
+        case .list(let items): return .array(items.map { normalized($0, resolved: resolver) })
+        case .object(let fields):
+            return .object(JSONObject(fields.map { ($0.name, normalized($0.value, resolved: resolver)) }))
+        }
     }
 
     static func assertKnownKeys(_ object: JSONValue, _ allowed: Set<String>, _ place: String) -> [String] {
