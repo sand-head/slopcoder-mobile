@@ -77,8 +77,7 @@ struct UsageScreen: View {
             .readingWidth()
         }
         .pageBackground()
-        .navigationTitle("Usage")
-        .pageTitleMode()
+        .pageTitle("Usage")
         .refreshable { await load() }
         .task(id: range) { await load() }
     }

@@ -132,7 +132,14 @@ struct MainTabs: View {
                 .modifier(TabBarMinimizing())
         }
         .overlay { if layout == .overlay { DrawerOverlay(drawer: drawer) } }
-        .onGeometryChange(for: Bool.self) { $0.size.height > $0.size.width } action: { tall = $0 }
+        // The window's own shape, measured under the keyboard rather than above
+        // it: a keyboard coming up makes the space left over wider than tall,
+        // which is not the window turning to landscape.
+        .background {
+            Color.clear
+                .ignoresSafeArea()
+                .onGeometryChange(for: Bool.self) { $0.size.height > $0.size.width } action: { tall = $0 }
+        }
         // Docked, the sidebar starts out showing; over the page, it starts out
         // out of the way.
         .onChange(of: layout, initial: true) { _, now in drawer.settle(docked: now == .docked) }
@@ -189,7 +196,7 @@ struct MainTabs: View {
             }
         case .usage:
             // One page, nothing to open beside it.
-            NavigationStack(path: $router.usage) { UsageScreen().drawerButton().drawerHidesTabBar().routes() }
+            NavigationStack(path: $router.usage) { UsageScreen().drawerHidesTabBar().routes() }
         case .settings:
             SplitTab(path: $router.settings, empty: "Settings", hint: "Choose a page from the list.") {
                 SettingsScreen()
@@ -220,7 +227,7 @@ struct SplitTab<Root: View>: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: compactColumn) {
-            root().drawerButton().drawerHidesTabBar()
+            root().drawerHidesTabBar()
         } detail: {
             NavigationStack(path: pushed) {
                 Group {

@@ -90,8 +90,7 @@ private struct SessionsView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .pageBackground()
-        .navigationTitle("Sessions")
-        .pageTitleMode()
+        .pageTitle("Sessions")
         .searchable(text: $screen.query, prompt: "Search sessions")
         .textInputAutocapitalization(.never)
         .refreshable { await screen.load() }

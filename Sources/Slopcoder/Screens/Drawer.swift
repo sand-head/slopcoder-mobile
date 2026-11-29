@@ -59,9 +59,23 @@ extension View {
     /// A tab's root page hides the tab bar where the sidebar stands in for it.
     func drawerHidesTabBar() -> some View { modifier(DrawerHidesTabBar()) }
 
-    /// A page's title: large under the bar, or — with a sidebar button beside
-    /// it — large in the bar, leading, so the two share one row.
-    func pageTitleMode() -> some View { modifier(PageTitleMode()) }
+    /// A tab's root title. With a tab bar: large, under the bar. With a sidebar:
+    /// the sidebar button and then the title, large, at the leading end of the
+    /// bar — one row, as Claude has it on the same display. The system's own
+    /// title cannot be that: on iOS 26 a title in the bar takes the leading end
+    /// and moves the leading items to the trailing one.
+    func pageTitle(_ title: String) -> some View { modifier(PageTitle(title: title)) }
+}
+
+/// Shows the sidebar. Neutral, as the bar's other buttons are, not the accent.
+private struct DrawerToggle: View {
+    let drawer: Drawer
+
+    var body: some View {
+        BarButton("Show sidebar", systemImage: "sidebar.leading") { withAnimation(.snappy) { drawer.toggle() } }
+            .tint(Palette.foreground)
+            .accessibilityIdentifier("drawer.toggle")
+    }
 }
 
 private struct DrawerButton: ViewModifier {
@@ -70,10 +84,7 @@ private struct DrawerButton: ViewModifier {
     func body(content: Content) -> some View {
         content.toolbar {
             if let drawer, drawer.wantsButton {
-                ToolbarItem(placement: .topBarLeading) {
-                    BarButton("Show sidebar", systemImage: "sidebar.leading") { withAnimation(.snappy) { drawer.toggle() } }
-                        .accessibilityIdentifier("drawer.toggle")
-                }
+                ToolbarItem(placement: .topBarLeading) { DrawerToggle(drawer: drawer) }
             }
         }
     }
@@ -87,11 +98,49 @@ private struct DrawerHidesTabBar: ViewModifier {
     }
 }
 
-private struct PageTitleMode: ViewModifier {
+private struct PageTitle: ViewModifier {
+    let title: String
     @Environment(Drawer.self) private var drawer: Drawer?
 
+    // One shape either way, with only values and toolbar items changing, so a
+    // page that turns or folds keeps what is in it.
     func body(content: Content) -> some View {
-        content.toolbarTitleDisplayMode(drawer == nil ? .large : .inlineLarge)
+        content
+            // Still the page's name: the back button's, VoiceOver's, the app switcher's.
+            .navigationTitle(title)
+            .toolbarTitleDisplayMode(drawer == nil ? .large : .inline)
+            .toolbar {
+                if let drawer {
+                    // An empty centre in place of the bar's own title, which the
+                    // leading one below stands in for.
+                    ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+                    if drawer.wantsButton {
+                        ToolbarItem(placement: .topBarLeading) { DrawerToggle(drawer: drawer) }
+                    }
+                    ToolbarItem(placement: .topBarLeading) {
+                        Text(title)
+                            .font(AppFont.sansMedium(28, relativeTo: .title))
+                            .foregroundStyle(Palette.foreground)
+                            .lineLimit(1)
+                            .fixedSize()
+                            .padding(.leading, 4)
+                            .accessibilityAddTraits(.isHeader)
+                    }
+                    .bareInBar()
+                }
+            }
+    }
+}
+
+private extension ToolbarItem {
+    /// Words, not a button: no glass behind them (iOS 26).
+    @ToolbarContentBuilder
+    func bareInBar() -> some ToolbarContent {
+        if #available(iOS 26.0, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
     }
 }
 
