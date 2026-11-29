@@ -59,6 +59,7 @@ public final class A2UIActionRun {
     }
 
     private func fail(_ error: A2UIError) {
+        calls.resume = nil
         var error = error
         if error.surfaceId == nil, error.functionCallId == nil { error.surfaceId = surface.id }
         state = .failed(error)
@@ -94,6 +95,7 @@ public final class A2UIActionRun {
     private func advance() {
         while stepIndex < steps.count {
             if surface.isDisposed {
+                calls.resume = nil
                 state = .cancelled
                 onFinished.emit(state)
                 return
@@ -111,6 +113,7 @@ public final class A2UIActionRun {
             }
             let outcome = evaluator.evaluate(value, in: scope)
             if calls.cancelled {
+                calls.resume = nil
                 state = .cancelled
                 onFinished.emit(state)
                 return
@@ -131,7 +134,9 @@ public final class A2UIActionRun {
             switch outcome {
             case .pending:
                 state = .waiting
-                calls.resume = { [weak self] in self?.advance() }
+                // The waiting run keeps itself alive through its calls until
+                // they settle; nothing else need hold it.
+                calls.resume = { self.advance() }
                 return
             case .failed:
                 fail(A2UIError(.expression, "The action could not be resolved."))
@@ -153,6 +158,7 @@ public final class A2UIActionRun {
                 }
             }
             stepIndex += 1
+            calls.resume = nil
             calls = A2UIImperativeCalls()
         }
         if !isEvent {

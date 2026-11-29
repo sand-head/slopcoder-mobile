@@ -410,7 +410,7 @@ public final class A2UIEvaluator {
         let validator = A2UIArgumentValidators.validator(for: catalog)
         let violations = validator.violations(.object(arguments), function: name)
         if let first = violations.first {
-            record(A2UIError(.expression, "Invalid arguments for '\(name)': \(first.message)", code: kind == .agentCall ? A2UIRpcCode.invalidFunctionCall : nil))
+            record(A2UIError(.expression, "Validation failed for function '\(name)': Invalid arguments: \(first.message)", code: kind == .agentCall ? A2UIRpcCode.invalidFunctionCall : nil))
             return nil
         }
         return validator.withDefaults(.object(arguments), function: name).object ?? arguments
@@ -464,9 +464,11 @@ public final class A2UIEvaluator {
         var callFunction: JSONObject = ["@call": .string(name), "catalogId": .string(catalog.id)]
         callFunction["args"] = .object(argumentsToSend)
         let key = Self.canonicalKey(.object(callFunction))
+        // A call that failed for this subscriber stays failed, without a new
+        // error, until its arguments change; what encloses it fails too.
         if kind.reactive, rememberedFailures.contains(key) {
             failedCalls.insert(key)
-            return .value(nil)
+            return .failed
         }
         let number = ordinal
         ordinal += 1
