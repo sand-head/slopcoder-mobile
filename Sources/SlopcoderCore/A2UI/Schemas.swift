@@ -21,6 +21,10 @@ public enum A2UISchemas {
     /// implementations are added by `A2UIBasicCatalog`.
     public static let basicCatalogDocument = parse(A2UIBundledDocuments.basicCatalog)
 
+    /// slopcoder's transcript catalog (`urn:slopcoder:a2ui:catalog:transcript:v1`):
+    /// the components tool cards are drawn with, which agents may use too.
+    public static let transcriptCatalogDocument = parse(A2UIBundledDocuments.transcriptCatalog)
+
     /// The id of the published basic catalog.
     public static let basicCatalogId = basicCatalogDocument["catalogId"].stringValue
 

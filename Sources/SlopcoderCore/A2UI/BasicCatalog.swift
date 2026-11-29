@@ -113,6 +113,15 @@ public enum A2UIBasicCatalog {
     ]
 }
 
+/// slopcoder's transcript catalog: components only, no functions.
+public enum A2UITranscriptCatalog {
+    public static let catalog: A2UICatalog = (try? A2UICatalog.fromJSON(A2UISchemas.transcriptCatalogDocument))
+        ?? (try? A2UICatalog.fromJSON(["catalogId": .string(ToolCardSurface.catalogId), "protocolVersion": "1.0"]))!
+
+    /// What every surface in the app is drawn with: the basic catalog, then this one.
+    public static let withBasic: [A2UICatalog] = [A2UIBasicCatalog.catalog, catalog]
+}
+
 /// Compiled dialect patterns, kept so a check re-run per keystroke does not
 /// re-parse its pattern.
 enum A2UIRegexCache {

@@ -1,0 +1,985 @@
+{
+  "about": "Tool cards as A2UI surfaces: ToolCardSurfaces.From(card, state, surfaceId) for every case of tool-cards.json (variant 'ran': the card ToolCards.Build makes from the case, in the state it leaves the call in; variant 'proposal': ToolCards.BuildProposal for the case's tool and input, pending, once per distinct input), and ToolCardSurfaces.StateUpdate per state. Surfaces are exact text: a port must produce the same bytes. Regenerate with TOOLCARD_SURFACES_REGENERATE=1 dotnet test --filter ToolCardSurfaceTests.",
+  "catalogId": "urn:slopcoder:a2ui:catalog:transcript:v1",
+  "surfaceId": "tool-card",
+  "stateUpdates": {
+    "running": "{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"tool-card\",\"path\":\"/state\",\"value\":\"running\"}}",
+    "ok": "{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"tool-card\",\"path\":\"/state\",\"value\":\"ok\"}}",
+    "failed": "{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"tool-card\",\"path\":\"/state\",\"value\":\"failed\"}}",
+    "pending": "{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"tool-card\",\"path\":\"/state\",\"value\":\"pending\"}}"
+  },
+  "cases": [
+    {
+      "case": "edit replaces a line",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Edit\",\"subject\":\"src/api/seam.ts\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"+1\",\"tone\":\"positive\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"-1\",\"tone\":\"negative\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"context\",\"text\":\"const a = 1;\"},{\"kind\":\"remove\",\"text\":\"if (res.status === 404) {\"},{\"kind\":\"add\",\"text\":\"if (res.status >= 400) {\"},{\"kind\":\"context\",\"text\":\"  return null;\"},{\"kind\":\"context\",\"text\":\"}\"},{\"kind\":\"context\",\"text\":\"const b = 2;\"}]}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "edit replaces a line",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Edit\",\"subject\":\"src/api/seam.ts\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"+1\",\"tone\":\"positive\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"-1\",\"tone\":\"negative\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"context\",\"text\":\"const a = 1;\"},{\"kind\":\"remove\",\"text\":\"if (res.status === 404) {\"},{\"kind\":\"add\",\"text\":\"if (res.status >= 400) {\"},{\"kind\":\"context\",\"text\":\"  return null;\"},{\"kind\":\"context\",\"text\":\"}\"},{\"kind\":\"context\",\"text\":\"const b = 2;\"}]}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "edit every match",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Edit\",\"subject\":\"app.css\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\",\"facet_2\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"+1\",\"tone\":\"positive\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"-1\",\"tone\":\"negative\"},{\"id\":\"facet_2\",\"component\":\"Chip\",\"text\":\"every match\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"remove\",\"text\":\"  color: red;\"},{\"kind\":\"add\",\"text\":\"  color: var(--destructive);\"}]}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "edit every match",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Edit\",\"subject\":\"app.css\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\",\"facet_2\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"+1\",\"tone\":\"positive\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"-1\",\"tone\":\"negative\"},{\"id\":\"facet_2\",\"component\":\"Chip\",\"text\":\"every match\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"remove\",\"text\":\"  color: red;\"},{\"kind\":\"add\",\"text\":\"  color: var(--destructive);\"}]}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "edit that changes nothing",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Edit\",\"subject\":\"a.txt\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "edit that changes nothing",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Edit\",\"subject\":\"a.txt\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "edit not yet finished",
+      "variant": "ran",
+      "state": "running",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Edit\",\"subject\":\"b.txt\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"+1\",\"tone\":\"positive\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"-1\",\"tone\":\"negative\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"remove\",\"text\":\"one\"},{\"kind\":\"add\",\"text\":\"two\"}]}],\"dataModel\":{\"state\":\"running\"}}}"
+    },
+    {
+      "case": "edit not yet finished",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Edit\",\"subject\":\"b.txt\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"+1\",\"tone\":\"positive\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"-1\",\"tone\":\"negative\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"remove\",\"text\":\"one\"},{\"kind\":\"add\",\"text\":\"two\"}]}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "edit that failed",
+      "variant": "ran",
+      "state": "failed",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Edit\",\"subject\":\"b.txt\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"+1\",\"tone\":\"positive\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"-1\",\"tone\":\"negative\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"remove\",\"text\":\"missing\"},{\"kind\":\"add\",\"text\":\"two\"}]},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Error: old_str not found in b.txt\",\"label\":\"error\",\"tone\":\"error\"}],\"dataModel\":{\"state\":\"failed\"}}}"
+    },
+    {
+      "case": "edit that failed",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Edit\",\"subject\":\"b.txt\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"+1\",\"tone\":\"positive\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"-1\",\"tone\":\"negative\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"remove\",\"text\":\"missing\"},{\"kind\":\"add\",\"text\":\"two\"}]}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "edit whose context runs off both ends",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Edit\",\"subject\":\"long.txt\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"+1\",\"tone\":\"positive\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"-1\",\"tone\":\"negative\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"remove\",\"text\":\"x\"},{\"kind\":\"add\",\"text\":\"y\"},{\"kind\":\"context\",\"text\":\"line 0\"},{\"kind\":\"context\",\"text\":\"line 1\"},{\"kind\":\"context\",\"text\":\"line 2\"},{\"kind\":\"hunk\",\"text\":\"17 unchanged lines\"}]}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "edit whose context runs off both ends",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Edit\",\"subject\":\"long.txt\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"+1\",\"tone\":\"positive\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"-1\",\"tone\":\"negative\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"remove\",\"text\":\"x\"},{\"kind\":\"add\",\"text\":\"y\"},{\"kind\":\"context\",\"text\":\"line 0\"},{\"kind\":\"context\",\"text\":\"line 1\"},{\"kind\":\"context\",\"text\":\"line 2\"},{\"kind\":\"hunk\",\"text\":\"17 unchanged lines\"}]}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "write a new file",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Write\",\"subject\":\"src/new.ts\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"2 lines\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"add\",\"text\":\"export const x = 1;\",\"newLine\":1},{\"kind\":\"add\",\"text\":\"export const y = 2;\",\"newLine\":2}]}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "write a new file",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Write\",\"subject\":\"src/new.ts\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"2 lines\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"add\",\"text\":\"export const x = 1;\",\"newLine\":1},{\"kind\":\"add\",\"text\":\"export const y = 2;\",\"newLine\":2}]}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "read with a window",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read\",\"subject\":\"Program.cs\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\",\"facet_2\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"2 lines\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"from 40\"},{\"id\":\"facet_2\",\"component\":\"Chip\",\"text\":\"limit 20\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"var builder = WebApplication.CreateBuilder(args);\\nbuilder.Services.AddRazorPages();\",\"peek\":true,\"title\":\"Program.cs\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "read with a window",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read\",\"subject\":\"Program.cs\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"from 40\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"limit 20\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "read an image the server kept",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read\",\"subject\":\"docs/shot.png\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"image/png\"},{\"id\":\"block_0\",\"component\":\"ToolImage\",\"imageId\":\"0199c0de-0000-7000-8000-00000000cafe\",\"mediaType\":\"image/png\",\"size\":\"182 KB\",\"description\":\"docs/shot.png, as the agent saw it\",\"title\":\"docs/shot.png\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "read an image the server kept",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read\",\"subject\":\"docs/shot.png\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "claude code reads an image",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read\",\"subject\":\"/tmp/shot.png\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"image/png\"},{\"id\":\"block_0\",\"component\":\"ToolImage\",\"imageId\":\"0199c0de-0000-7000-8000-00000000cafe\",\"mediaType\":\"image/png\",\"size\":\"182 KB\",\"description\":\"/tmp/shot.png, as the agent saw it\",\"title\":\"/tmp/shot.png\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "claude code reads an image",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read\",\"subject\":\"/tmp/shot.png\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "an image read from before images were kept",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read\",\"subject\":\"docs/shot.png\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"image/png\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"The agent looked at this image (image/png, 182 KB). It was not kept, so it cannot be shown here.\",\"tone\":\"muted\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "a claude code image read from before images were kept",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read\",\"subject\":\"/tmp/shot.png\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"The agent looked at this image. It was not kept, so it cannot be shown here.\",\"tone\":\"muted\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "a tiny image",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read\",\"subject\":\"icon.gif\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"image/gif\"},{\"id\":\"block_0\",\"component\":\"ToolImage\",\"imageId\":\"0199c0de-0000-7000-8000-00000000cafe\",\"mediaType\":\"image/gif\",\"size\":\"812 B\",\"description\":\"icon.gif, as the agent saw it\",\"title\":\"icon.gif\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "a tiny image",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read\",\"subject\":\"icon.gif\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "list a directory",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"List\",\"subject\":\"src\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"3 entries\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"EntryList\",\"entries\":[{\"text\":\"api/\"},{\"text\":\"ui/\"},{\"text\":\"index.ts\"}]}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "list a directory",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"List\",\"subject\":\"src\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "list an empty directory",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"List\",\"subject\":\".\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "list an empty directory",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"List\",\"subject\":\".\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "grep with hits",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Search\",\"subject\":\"TODO\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\",\"facet_2\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"2 matches\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"*.cs\"},{\"id\":\"facet_2\",\"component\":\"Chip\",\"text\":\"src\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"EntryList\",\"entries\":[{\"text\":\"src/A.cs:12\",\"detail\":\"// TODO: drop this\"},{\"text\":\"src/B.cs:340\",\"detail\":\"// TODO later\"}]}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "grep with hits",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Search\",\"subject\":\"TODO\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"*.cs\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"src\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "find files",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Find\",\"subject\":\"**/*.razor\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"2 files\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"src\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"EntryList\",\"entries\":[{\"text\":\"src/Pages/Sessions.razor\"},{\"text\":\"src/Pages/Usage.razor\"}]}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "find files",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Find\",\"subject\":\"**/*.razor\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"src\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "bash that succeeded",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subject\":\"npm test\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"exit 0\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"83 passing\\n8 suites\",\"label\":\"output\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "bash that succeeded",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subject\":\"npm test\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"npm test\",\"label\":\"command\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "bash that failed",
+      "variant": "ran",
+      "state": "failed",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subject\":\"npm run typecheck\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"exit 2\",\"tone\":\"negative\"},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"src/a.ts(3,1): error TS2304\",\"label\":\"error\",\"tone\":\"error\"}],\"dataModel\":{\"state\":\"failed\"}}}"
+    },
+    {
+      "case": "bash that failed",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subject\":\"npm run typecheck\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"npm run typecheck\",\"label\":\"command\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "bash in the background",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subject\":\"npm run dev\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"background\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"started job 7f3a\",\"label\":\"output\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "bash in the background",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subject\":\"npm run dev\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"background\"},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"npm run dev\",\"label\":\"command\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "powershell",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"PowerShell\",\"subject\":\"Get-ChildItem\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"exit 0\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"Mode LastWriteTime Name\",\"label\":\"output\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "powershell",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"PowerShell\",\"subject\":\"Get-ChildItem\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"Get-ChildItem\",\"label\":\"command\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "claude code bash with a description",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subject\":\"cd /repo && sed -n 1,130p src/Harness.cs\",\"subjectStyle\":\"command\",\"title\":\"Check StartProcessAsync signatures\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"cd /repo && sed -n 1,130p src/Harness.cs\",\"label\":\"command\"},{\"id\":\"block_1\",\"component\":\"Code\",\"text\":\"namespace Harness;\",\"label\":\"output\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "claude code bash with a description",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subject\":\"cd /repo && sed -n 1,130p src/Harness.cs\",\"subjectStyle\":\"command\",\"title\":\"Check StartProcessAsync signatures\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"cd /repo && sed -n 1,130p src/Harness.cs\",\"label\":\"command\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "claude code bash in the background",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subject\":\"npm run dev\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"background\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"Command running in background with ID: bash_1\",\"label\":\"output\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "claude code bash in the background",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subject\":\"npm run dev\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"background\"},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"npm run dev\",\"label\":\"command\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "claude code bash still running",
+      "variant": "ran",
+      "state": "running",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subject\":\"dotnet test\",\"subjectStyle\":\"command\",\"title\":\"Run the tests\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"dotnet test\",\"label\":\"command\"}],\"dataModel\":{\"state\":\"running\"}}}"
+    },
+    {
+      "case": "claude code bash still running",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subject\":\"dotnet test\",\"subjectStyle\":\"command\",\"title\":\"Run the tests\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"dotnet test\",\"label\":\"command\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "claude code powershell that failed",
+      "variant": "ran",
+      "state": "failed",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"PowerShell\",\"subject\":\"Get-Item missing.txt\",\"subjectStyle\":\"command\",\"title\":\"Look for the file\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\",\"block_1\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"Get-Item missing.txt\",\"label\":\"command\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Get-Item: Cannot find path 'missing.txt' because it does not exist.\",\"label\":\"error\",\"tone\":\"error\"}],\"dataModel\":{\"state\":\"failed\"}}}"
+    },
+    {
+      "case": "claude code powershell that failed",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"PowerShell\",\"subject\":\"Get-Item missing.txt\",\"subjectStyle\":\"command\",\"title\":\"Look for the file\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"Get-Item missing.txt\",\"label\":\"command\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "command on a node",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Run on workshop\",\"subject\":\"uptime\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"exit 0\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\" 14:02  up 9 days\",\"label\":\"output\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "command on a node",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Run on workshop\",\"subject\":\"uptime\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"uptime\",\"label\":\"command\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "job output",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Job output\",\"subject\":\"7f3a\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"from 120\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"listening on 5173\",\"label\":\"output\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "job output",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Job output\",\"subject\":\"7f3a\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"from 120\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "fetch a url",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Fetch\",\"subject\":\"https://example.com/docs\",\"subjectStyle\":\"url\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"max 4000\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"# Docs\\n\\nWelcome.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "fetch a url",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Fetch\",\"subject\":\"https://example.com/docs\",\"subjectStyle\":\"url\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"max 4000\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "web search",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Search web\",\"subject\":\"apns http/2 jwt\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"2 results\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"EntryList\",\"entries\":[{\"text\":\"Sending notification requests to APNs — developer.apple.com\"},{\"text\":\"APNs JWT tokens — developer.apple.com\"}]}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "web search",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Search web\",\"subject\":\"apns http/2 jwt\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "subagent",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Subagent\",\"subject\":\"explore\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"claude-sonnet-5\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Find every call site of MintAsync and list them.\",\"label\":\"task\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Found 3 call sites.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "subagent",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Subagent\",\"subject\":\"explore\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"claude-sonnet-5\"},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Find every call site of MintAsync and list them.\",\"label\":\"task\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "skill",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Skill\",\"subject\":\"verify\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Loaded skill verify.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "skill",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Skill\",\"subject\":\"verify\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "save a memory",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Remember\",\"subject\":\"rn-fonts\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"user\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"pinned\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"no CSS fallback stack in RN\",\"label\":\"description\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"A glyph the bundled font lacks fails silently.\",\"label\":\"content\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "save a memory",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Remember\",\"subject\":\"rn-fonts\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"user\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"pinned\"},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"no CSS fallback stack in RN\",\"label\":\"description\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"A glyph the bundled font lacks fails silently.\",\"label\":\"content\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "read a memory",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Recall\",\"subject\":\"rn-fonts\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"user\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"A glyph the bundled font lacks fails silently.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "read a memory",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Recall\",\"subject\":\"rn-fonts\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"user\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "clear the notepad",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Clear notepad\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "clear the notepad",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Clear notepad\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "open a pull request",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Open PR\",\"subject\":\"Readable tool cards\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"sand-head/slopcoder\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"feature/tool-cards to main\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Cards for every tool call.\",\"label\":\"body\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"https://forge.example/sand-head/slopcoder/pulls/116\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "open a pull request",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Open PR\",\"subject\":\"Readable tool cards\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"sand-head/slopcoder\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"feature/tool-cards to main\"},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Cards for every tool call.\",\"label\":\"body\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "pull request diff",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"PR diff\",\"subject\":\"sand-head/slopcoder#116\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"+1\",\"tone\":\"positive\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"-1\",\"tone\":\"negative\"},{\"id\":\"block_0\",\"component\":\"Diff\",\"lines\":[{\"kind\":\"hunk\",\"text\":\"diff --git a/a.txt b/a.txt\"},{\"kind\":\"hunk\",\"text\":\"index 1234567..89abcde 100644\"},{\"kind\":\"hunk\",\"text\":\"--- a/a.txt\"},{\"kind\":\"hunk\",\"text\":\"+++ b/a.txt\"},{\"kind\":\"hunk\",\"text\":\"@@ -1,3 +1,3 @@\"},{\"kind\":\"context\",\"text\":\"one\",\"oldLine\":1,\"newLine\":1},{\"kind\":\"remove\",\"text\":\"two\",\"oldLine\":2},{\"kind\":\"add\",\"text\":\"TWO\",\"newLine\":2},{\"kind\":\"context\",\"text\":\"three\",\"oldLine\":3,\"newLine\":3}]}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "pull request diff",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"PR diff\",\"subject\":\"sand-head/slopcoder#116\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "list issues",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Issues\",\"subject\":\"sand-head/slopcoder\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"open\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"page 2\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"EntryList\",\"label\":\"result\",\"entries\":[{\"text\":\"#12 Composer eats the prompt\"},{\"text\":\"#15 Push token never refreshes\"}]}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "list issues",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Issues\",\"subject\":\"sand-head/slopcoder\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"open\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"page 2\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "get an issue",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Issue\",\"subject\":\"sand-head/slopcoder#12\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Composer eats the prompt\\n\\nSteering an ended turn 404s.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "get an issue",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Issue\",\"subject\":\"sand-head/slopcoder#12\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "new issue",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"New issue\",\"subject\":\"Tool cards for the TUI\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"sand-head/slopcoder\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"The model is shared already.\",\"label\":\"body\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"https://forge.example/sand-head/slopcoder/issues/20\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "new issue",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"New issue\",\"subject\":\"Tool cards for the TUI\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"sand-head/slopcoder\"},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"The model is shared already.\",\"label\":\"body\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "comment on an issue",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Comment\",\"subject\":\"sand-head/slopcoder#12\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Fixed on main.\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Comment added.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "comment on an issue",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Comment\",\"subject\":\"sand-head/slopcoder#12\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Fixed on main.\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "browser click",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Click\",\"subject\":\"412, 260\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"left\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"double\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"clicked\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "browser click",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Click\",\"subject\":\"412, 260\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"left\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"double\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "browser navigate",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Navigate\",\"subject\":\"http://localhost:5173/sessions\",\"subjectStyle\":\"url\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"loaded\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "browser navigate",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Navigate\",\"subject\":\"http://localhost:5173/sessions\",\"subjectStyle\":\"url\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "browser console",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Console\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"[vite] connected.\\nWarning: key prop missing\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "browser console",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Console\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "a browser screenshot",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Screenshot\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"ToolImage\",\"imageId\":\"0199c0de-0000-7000-8000-00000000f00d\",\"mediaType\":\"image/webp\",\"size\":\"47 KB\",\"description\":\"The image screenshot returned\",\"title\":\"Screenshot\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "a browser screenshot",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Screenshot\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "a browser click and the screenshot it took",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Click\",\"subject\":\"120, 300\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Clicked (120, 300).\",\"label\":\"result\"},{\"id\":\"block_1\",\"component\":\"ToolImage\",\"imageId\":\"0199c0de-0000-7000-8000-00000000f00d\",\"mediaType\":\"image/webp\",\"size\":\"47 KB\",\"description\":\"The image click returned\",\"title\":\"120, 300\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "a browser click and the screenshot it took",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Click\",\"subject\":\"120, 300\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "an mcp tool that answered with words and a picture",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Render\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"details_0\",\"block_1\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"charts\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"spec bar\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Rendered 3 bars.\",\"label\":\"result\"},{\"id\":\"block_1\",\"component\":\"ToolImage\",\"imageId\":\"0199c0de-0000-7000-8000-00000000cafe\",\"mediaType\":\"image/png\",\"size\":\"2.3 MB\",\"description\":\"The image render returned\",\"title\":\"Render\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "an mcp tool that answered with words and a picture",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Render\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"charts\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"spec bar\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "app output",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"App output\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"listening on 5173\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "app output",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"App output\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "search sessions",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Search sessions\",\"subject\":\"apns\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"2 hits\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"EntryList\",\"entries\":[{\"text\":\"2026-09-12  Device auth + APNs\"},{\"text\":\"2026-09-10  Push plumbing\"}]}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "search sessions",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Search sessions\",\"subject\":\"apns\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "read a session",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read session\",\"subject\":\"0199-abc\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"from 40\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"20 events\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"40 UserPrompt\\n41 AssistantText\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "read a session",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read session\",\"subject\":\"0199-abc\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"from 40\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"20 events\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "transcribe",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Transcribe\",\"subject\":\"clip.m4a\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Start a session on slopcoder.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "transcribe",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Transcribe\",\"subject\":\"clip.m4a\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "an unknown tool",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Check weather\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"city Portland\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"units metric\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"Pairs\",\"label\":\"input\",\"pairs\":[{\"key\":\"detail\",\"value\":\"Give me the hourly breakdown with wind, humidity and pressure for the whole day please.\"}]},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"62F, light rain\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "an unknown tool",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Check weather\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"city Portland\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"units metric\"},{\"id\":\"block_0\",\"component\":\"Pairs\",\"label\":\"input\",\"pairs\":[{\"key\":\"detail\",\"value\":\"Give me the hourly breakdown with wind, humidity and pressure for the whole day please.\"}]}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "an mcp tool",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Create issue\",\"subject\":\"Broken link\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\",\"facet_2\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"github\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"repo octocat/hello\"},{\"id\":\"facet_2\",\"component\":\"Chip\",\"text\":\"labels bug, docs\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"created\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "an mcp tool",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Create issue\",\"subject\":\"Broken link\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\",\"facet_2\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"github\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"repo octocat/hello\"},{\"id\":\"facet_2\",\"component\":\"Chip\",\"text\":\"labels bug, docs\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "an mcp tool with no server",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Echo\",\"subject\":\"hi\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"hi\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "an mcp tool with no server",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Echo\",\"subject\":\"hi\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "input that is not json",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"exit 0\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"ok\",\"label\":\"output\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "input that is not json",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Bash\",\"subjectStyle\":\"command\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "input that is empty",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Screenshot\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"captured 1280x720\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "input that is empty",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Screenshot\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "unknown tool still running",
+      "variant": "ran",
+      "state": "running",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Check weather\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"city Portland\"}],\"dataModel\":{\"state\":\"running\"}}}"
+    },
+    {
+      "case": "unknown tool still running",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Check weather\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"city Portland\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "unknown tool that failed",
+      "variant": "ran",
+      "state": "failed",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Check weather\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"city Portland\"},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Error: no such city\",\"label\":\"error\",\"tone\":\"error\"}],\"dataModel\":{\"state\":\"failed\"}}}"
+    },
+    {
+      "case": "open a sub-session",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Open\",\"subject\":\"push relay\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"coder\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"claude-sonnet-5\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Add tests for the push relay.\\nReport the files you touched.\",\"label\":\"prompt\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Opened brisk-comet-42 (push relay) on claude-sonnet-5: it starts on this now. Its reply is not returned by this call. It is delivered separately: into your current turn if you are mid-turn, or as a new turn if you are idle.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "open a sub-session",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Open\",\"subject\":\"push relay\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"coder\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"claude-sonnet-5\"},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Add tests for the push relay.\\nReport the files you touched.\",\"label\":\"prompt\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "prompt a sub-session",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Send to\",\"subject\":\"brisk-comet-42\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Now cover the duplicate-subscriber case.\",\"label\":\"prompt\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Sent to brisk-comet-42 (push relay) on claude-sonnet-5: 1 earlier prompt of yours is queued ahead of this one.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "prompt a sub-session",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Send to\",\"subject\":\"brisk-comet-42\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Now cover the duplicate-subscriber case.\",\"label\":\"prompt\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "prompt a sub-session nobody answers to",
+      "variant": "ran",
+      "state": "failed",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Send to\",\"subject\":\"Bartholomew\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\",\"block_1\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Continue.\",\"label\":\"prompt\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Error: you have no sub-session called \\\"Bartholomew\\\".\",\"label\":\"error\",\"tone\":\"error\"}],\"dataModel\":{\"state\":\"failed\"}}}"
+    },
+    {
+      "case": "prompt a sub-session nobody answers to",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Send to\",\"subject\":\"Bartholomew\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Continue.\",\"label\":\"prompt\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "promote a sub-session",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Change profile\",\"subject\":\"brisk-comet-42\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"brisk-comet-42 now runs with the coder profile, from its next turn.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "promote a sub-session",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Change profile\",\"subject\":\"brisk-comet-42\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "move a sub-session to another model",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Move to claude-opus-5\",\"subject\":\"brisk-comet-42\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"brisk-comet-42 now runs with claude-opus-5 (its history carries over; the cache does not) and high effort, from its next turn.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "move a sub-session to another model",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Move to claude-opus-5\",\"subject\":\"brisk-comet-42\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "stop a sub-session's current turn",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Stop\",\"subject\":\"brisk-comet-42\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"brisk-comet-42's turn was cancelled mid-flight; the work is unfinished and no reply will be sent. It keeps its context; prompt brisk-comet-42 with what to do next.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "stop a sub-session's current turn",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Stop\",\"subject\":\"brisk-comet-42\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "close a sub-session",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Set aside\",\"subject\":\"brisk-comet-42\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"brisk-comet-42 is set aside. Prompt it to reopen it.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "close a sub-session",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Set aside\",\"subject\":\"brisk-comet-42\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "prompt a sub-session (legacy inlined reply)",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Send to\",\"subject\":\"push relay tests\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Now cover the duplicate-subscriber case.\",\"label\":\"prompt\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Added one more fact; all 5 pass.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "prompt a sub-session (legacy inlined reply)",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Send to\",\"subject\":\"0199a1b2\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Now cover the duplicate-subscriber case.\",\"label\":\"prompt\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "publish a report the agent wrote",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"@catalogId\":\"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Artifact\",\"name\":\"battery-landscape\",\"kind\":\"Markdown\",\"size\":\"1.2 KB\",\"artifactId\":\"0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "publish a report the agent wrote",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Publish\",\"subject\":\"Battery chemistry landscape\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\",\"block_1\",\"block_2\"]},{\"id\":\"block_0\",\"component\":\"Artifact\",\"name\":\"battery-landscape\",\"kind\":\"Markdown\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Where sodium-ion actually stands, with sources.\",\"label\":\"description\"},{\"id\":\"block_2\",\"component\":\"PlainText\",\"text\":\"# Battery chemistry\\n\\nSodium-ion is shipping in grid storage, not in cars.\\n\",\"label\":\"content\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "publish a file a routine generated",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"@catalogId\":\"https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Artifact\",\"name\":\"overnight-build-log\",\"kind\":\"Text\",\"size\":\"84.2 KB\",\"artifactId\":\"0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "publish a file a routine generated",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Publish\",\"subject\":\"Overnight build log\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"Artifact\",\"name\":\"overnight-build-log\",\"kind\":\"Text\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"home/logs/build.log\",\"label\":\"file\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "publish that was refused",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Publish\",\"subject\":\"Everything\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"...\",\"label\":\"content\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Error: pass content or path, not both.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "publish that was refused",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Publish\",\"subject\":\"Everything\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"...\",\"label\":\"content\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "list the published artifacts",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Artifacts\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"EntryList\",\"label\":\"result\",\"entries\":[{\"text\":\"- `battery-landscape` — Battery chemistry landscape (markdown, 1.2 KB, v1, updated 2026-09-17)\"},{\"text\":\"- `overnight-build-log` — Overnight build log (text, 84.2 KB, v6, updated 2026-09-17)\"}]}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "list the published artifacts",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Artifacts\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "read an artifact back",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read artifact\",\"subject\":\"battery-landscape\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"# Battery chemistry\\n\\nSodium-ion is shipping in grid storage, not in cars.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "read an artifact back",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Read artifact\",\"subject\":\"battery-landscape\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "delete an artifact",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Delete artifact\",\"subject\":\"overnight-build-log\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Deleted artifact `overnight-build-log`.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "delete an artifact",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Delete artifact\",\"subject\":\"overnight-build-log\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "open a scene",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Open scene\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Created models/table.slopmodel at revision 0. Use \\\"models/table.slopmodel\\\" as `scene` in the other scene tools.\\n\\nScene \\\"table\\\": 0 object(s), 0 triangles.\\nThe scene is empty.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "open a scene",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Open scene\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "a modelling script with its render",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Model\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\",\"block_1\",\"details_1\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"rev 1\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"Scene.Add(Mesh.Box(1.2, 0.7, 0.04), \\\"top\\\").MoveTo(0, 0, 0.73);\",\"label\":\"script\"},{\"id\":\"block_1\",\"component\":\"SceneRender\",\"scene\":\"models/table\",\"revision\":1,\"renderId\":\"0199c0de-0000-7000-8000-00000000beef\"},{\"id\":\"details_1\",\"component\":\"Details\",\"children\":[\"block_2\"]},{\"id\":\"block_2\",\"component\":\"PlainText\",\"text\":\"Revision 1 of models/table.\\n  + top: 1.2 x 0.7 x 0.04 m, 12 tris\\nScene now: 1 object(s), 12 tris, 1.2 x 0.7 x 0.04 m.\\n\\n[render attached: front, right, top and perspective views]\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "a modelling script with its render",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Model\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"Scene.Add(Mesh.Box(1.2, 0.7, 0.04), \\\"top\\\").MoveTo(0, 0, 0.73);\",\"label\":\"script\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "a modelling script that changed nothing",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Model\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"scripts/table.csx\",\"label\":\"script file\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"No revision made (models/table is still at revision 1).\\nThe script ran and changed nothing; no revision was made.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "a modelling script that changed nothing",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Model\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"scripts/table.csx\",\"label\":\"script file\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "a modelling script after someone else changed the scene",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Model\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"rev 3\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\",\"block_1\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"Scene.Add(Mesh.Box(1.2, 0.7, 0.04), \\\"top\\\").MoveTo(0, 0, 0.73);\",\"label\":\"script\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Note: revision 2 was made by someone else since your last call (scene_history shows it).\\nRevision 3 of models/table.\\n  + top: 1.2 x 0.7 x 0.04 m, 12 tris\\nScene now: 1 object(s), 12 tris, 1.2 x 0.7 x 0.04 m.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "a modelling script after someone else changed the scene",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Model\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"Scene.Add(Mesh.Box(1.2, 0.7, 0.04), \\\"top\\\").MoveTo(0, 0, 0.73);\",\"label\":\"script\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "a modelling script that did not compile",
+      "variant": "ran",
+      "state": "failed",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Model\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\",\"block_1\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"Scene.Add(Mesh.Bx(1, 1, 1), \\\"x\\\");\",\"label\":\"script\"},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Error: The script did not compile (nothing was run):\\n  line 1, col 16: 'Mesh' does not contain a definition for 'Bx'. Did you mean Box?\\nUse scene_api to look up the exact names and signatures.\\n\\nThe scene is still at revision 1.\",\"label\":\"error\",\"tone\":\"error\"}],\"dataModel\":{\"state\":\"failed\"}}}"
+    },
+    {
+      "case": "a modelling script that did not compile",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Model\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"Scene.Add(Mesh.Bx(1, 1, 1), \\\"x\\\");\",\"label\":\"script\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "a modelling script still running",
+      "variant": "ran",
+      "state": "running",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Model\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"Code\",\"text\":\"Scene.Add(Mesh.Box(1.2, 0.7, 0.04), \\\"top\\\").MoveTo(0, 0, 0.73);\",\"label\":\"script\"}],\"dataModel\":{\"state\":\"running\"}}}"
+    },
+    {
+      "case": "look at a scene",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Look at scene\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"],\"children\":[\"block_0\",\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"id\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"front iso\"},{\"id\":\"block_0\",\"component\":\"SceneRender\",\"scene\":\"models/table\",\"revision\":1,\"renderId\":\"0199c0de-0000-7000-8000-00000000beef\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_1\"]},{\"id\":\"block_1\",\"component\":\"PlainText\",\"text\":\"Revision 1: 1.2 x 0.7 x 0.04 m  |  1 object, 12 tris  |  id  |  grid 20 cm.\\nViews, left to right then top to bottom: front, iso.\\nColours:\\n  top = red (#e6194b)\\n[render attached]\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "look at a scene",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Look at scene\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\",\"facet_1\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"id\"},{\"id\":\"facet_1\",\"component\":\"Chip\",\"text\":\"front iso\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "inspect one object",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Inspect scene\",\"subject\":\"models/table · top\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Revision 1.\\nObject \\\"top\\\"\\n  parent: (none)\\n  world size: 1.2 x 0.7 x 0.04 m\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "inspect one object",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Inspect scene\",\"subject\":\"models/table · top\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "compare two revisions of a scene",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Compare revisions\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"rev 2\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Revision 1 -> 2: +1 object.\\n  + leg\\n[render attached: the earlier revision on the left, the later on the right]\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "compare two revisions of a scene",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Compare revisions\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"rev 2\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "revert a scene",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Revert scene\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"],\"children\":[\"details_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"rev 1\"},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Revision 3 of models/table: the scene as it was at revision 1.\\n\\nScene \\\"table\\\": 1 object(s), 12 triangles.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "revert a scene",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Revert scene\",\"subject\":\"models/table\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"facets\":[\"facet_0\"]},{\"id\":\"facet_0\",\"component\":\"Chip\",\"text\":\"rev 1\"}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "export a scene",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Export scene\",\"subject\":\"assets/table.glb\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"Wrote assets/table.glb (1,204 bytes): 1 object(s), 12 triangles.\\nglTF 2.0 binary, metres, Y-up (a root node rotates the Z-up scene); hierarchy, transforms and PBR materials kept.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "export a scene",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Export scene\",\"subject\":\"assets/table.glb\",\"subjectStyle\":\"path\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    },
+    {
+      "case": "look up the scene api",
+      "variant": "ran",
+      "state": "ok",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Scene API\",\"subject\":\"Mesh.Box\",\"state\":{\"@path\":\"/state\"},\"children\":[\"details_0\"]},{\"id\":\"details_0\",\"component\":\"Details\",\"children\":[\"block_0\"]},{\"id\":\"block_0\",\"component\":\"PlainText\",\"text\":\"static Mesh Box(double sizeX, double sizeY, double sizeZ)\\n      A box centred on the origin.\",\"label\":\"result\"}],\"dataModel\":{\"state\":\"ok\"}}}"
+    },
+    {
+      "case": "look up the scene api",
+      "variant": "proposal",
+      "state": "pending",
+      "surface": "{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"tool-card\",\"catalogId\":\"urn:slopcoder:a2ui:catalog:transcript:v1\",\"components\":[{\"id\":\"root\",\"component\":\"ToolCard\",\"verb\":\"Scene API\",\"subject\":\"Mesh.Box\",\"state\":{\"@path\":\"/state\"}}],\"dataModel\":{\"state\":\"pending\"}}}"
+    }
+  ]
+}

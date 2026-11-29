@@ -46,7 +46,7 @@ public final class SurfaceBook {
     /// The ordinals already looked at: a contiguous range, grown at both ends.
     private var scanned: Range<Int>?
 
-    public init(catalogs: [A2UICatalog] = [A2UIBasicCatalog.catalog]) {
+    public init(catalogs: [A2UICatalog] = A2UITranscriptCatalog.withBasic) {
         // One catalog per id, so a processor can always be made from them.
         var seen = Set<String>()
         self.catalogs = catalogs.filter { seen.insert($0.id).inserted }
