@@ -528,6 +528,59 @@ public final class Seam: Sendable {
         return rows
     }
 
+    /// Everything the Usage page draws for `range`, with days and hours bucketed
+    /// in `timeZoneId` (an IANA id).
+    ///
+    /// A server from before analytics answers 404; its dashboard is asked
+    /// instead and mapped into the same shape (`UsageLegacy.analytics`), with
+    /// `known` saying what it could not tell. Nil only when neither route exists.
+    /// A body that is there and cannot be read is an error, not an empty page.
+    public func usageAnalytics(_ range: UsageRange, timeZoneId: String) async throws -> UsageAnalytics? {
+        let name = range.name ?? String(range.rawValue)
+        let (status, data) = try await requestRaw("GET", "api/seam/usage/analytics?range=\(name)&tz=\(encodeURIComponent(timeZoneId))")
+        if status != 404 {
+            guard let data, let analytics = try? Wire.decode(UsageAnalytics.self, from: data) else { throw Seam.unreadableUsage }
+            return analytics
+        }
+        let (_, legacy) = try await requestRaw("GET", "api/seam/usage?range=\(name)")
+        guard let legacy else { return nil }
+        guard let old = try? Wire.decode(UsageDashboard.self, from: legacy) else { throw Seam.unreadableUsage }
+        return UsageLegacy.analytics(old, range: range, timeZoneId: "UTC")
+    }
+
+    static let unreadableUsage = SeamError(status: 200, message: "The server's usage figures could not be read.")
+    static let unreadableLimits = SeamError(status: 200, message: "The server's plan limits could not be read.")
+
+    /// Every subscription connection's limits, with pace and forecast. A server
+    /// from before limits answers 404; its plan quotas (and, older still, its
+    /// Codex quotas) are mapped in instead, with `forecasts` false.
+    public func planLimits(refresh: Bool = false, now: Date = Date()) async throws -> [PlanLimits] {
+        let (status, data) = try await requestRaw("GET", "api/seam/usage/limits?refresh=\(refresh)")
+        if status != 404 {
+            guard let data else { return [] }
+            guard let limits = try? Wire.decode([PlanLimits].self, from: data) else { throw Seam.unreadableLimits }
+            return limits
+        }
+        return UsageLegacy.limits(try await planQuotas(refresh: refresh), now: now)
+    }
+
+    /// The caller's limit-alert settings; nil from a server that has no alerts,
+    /// which is how the page knows to leave the row out.
+    public func limitAlerts() async throws -> PlanLimitAlertSettings? {
+        let (status, data) = try await requestRaw("GET", "api/seam/usage/limit-alerts")
+        if status == 404 { return nil }
+        guard let data else { return .default }
+        return (try? Wire.decode(PlanLimitAlertSettings.self, from: data)) ?? .default
+    }
+
+    /// Saves and answers the settings as stored (the server clamps the threshold);
+    /// nil from a server that has no alerts.
+    public func saveLimitAlerts(_ settings: PlanLimitAlertSettings) async throws -> PlanLimitAlertSettings? {
+        let (status, data) = try await requestRaw("PUT", "api/seam/usage/limit-alerts", body: try Wire.encode(settings))
+        if status == 404 { return nil }
+        return data.flatMap { try? Wire.decode(PlanLimitAlertSettings.self, from: $0) } ?? settings
+    }
+
     /// Full-text search over the caller's own past sessions — what was said, not titles.
     public func sessionSearch(_ query: String, limit: Int = 10) async throws -> [SessionSearchHit] {
         try await get([SessionSearchHit].self, "api/seam/session-search?query=\(encodeURIComponent(query))&limit=\(limit)") ?? []
