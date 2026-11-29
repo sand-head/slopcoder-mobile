@@ -146,6 +146,14 @@ import Testing
         let ci = try text(".github/workflows/ci.yml")
         #expect(ci.contains("-scheme SlopcoderUITests -configuration Debug"))
         #expect(ci.contains("-retry-tests-on-failure"))
+        // Built once and then tested, each step with its own timeout, and the
+        // helper scripts the job calls are there.
+        #expect(ci.contains("xcodebuild build-for-testing"))
+        #expect(ci.contains("xcodebuild test-without-building"))
+        for script in ["pick-simulator.py", "wait-for-simulator.sh", "format-xcodebuild.sh", "export-screenshots.py", "launch-smoke.sh"] {
+            #expect(ci.contains("scripts/ci/\(script)"), "\(script)")
+            #expect(FileManager.default.fileExists(atPath: PackagingTests.root.appendingPathComponent("scripts/ci/\(script)").path), "\(script)")
+        }
 
         let sources = try FileManager.default.contentsOfDirectory(atPath: PackagingTests.root.appendingPathComponent("App/UITests").path)
         #expect(sources.contains("SmokeTests.swift"))
@@ -163,6 +171,14 @@ import Testing
             #expect(tests.contains("\"\(line)\""), "\(line)")
         }
         #expect(tests.contains("\"Stub Person\""))
+        // A session row is found by its accessibility label, which is the title
+        // and what the row's dot says (Sessions.swift), for each stub session.
+        let rows = try text("Sources/Slopcoder/Screens/Sessions.swift")
+        #expect(rows.contains(".accessibilityLabel(\"\\(session.title), \\(activity.label.lowercased())\")"))
+        for session in StubWorld.sessions {
+            let label = "\(session.title), \(SessionActivity(session).label.lowercased())"
+            #expect(tests.contains("\"\(label)\""), "\(label)")
+        }
         #expect(StubWorld.idleEvents.last { $0.kind == "AssistantText" }?.payloadJson.contains(StubWorld.lastWords) == true)
         // The identifiers they find things by exist in the app.
         let composer = try text("Sources/Slopcoder/Screens/Composer.swift")

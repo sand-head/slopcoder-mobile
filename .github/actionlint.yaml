@@ -1,0 +1,5 @@
+# For actionlint (https://github.com/rhysd/actionlint): the runner label the Mac
+# jobs use, which is not one of GitHub's standard names.
+self-hosted-runner:
+  labels:
+    - xcode-27

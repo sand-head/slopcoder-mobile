@@ -34,7 +34,7 @@ jobs:
     outputs:
       key: ${{ steps.xcode.outputs.key }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: Find Xcode
         id: xcode
         run: |
@@ -48,7 +48,7 @@ jobs:
           echo "key=xcode-sdk-parts-${XCODE_VERSION}-${{ hashFiles('scripts/lend-xcode.sh') }}" >> "$GITHUB_OUTPUT"
       - name: Is it already in the cache?
         id: cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: xcode
           key: ${{ steps.xcode.outputs.key }}
@@ -63,7 +63,7 @@ jobs:
         run: scripts/lend-xcode.sh "${{ steps.xcode.outputs.app }}" xcode
       - name: Save them
         if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: xcode
           key: ${{ steps.xcode.outputs.key }}

@@ -264,23 +264,32 @@ warm, and refills it by itself when GitHub has expired it. Apple's files never l
 repository's cache. This is the pattern other xtool projects use; xtool's own CI goes one
 further and runs a Linux VM on a Mac to mount Xcode directly.
 
-- **`ci.yml`**, on every push to `main`. Development happens on Forgejo, which mirrors
-  `main` to GitHub, so this runs after a change merges, not on its branch:
+- **`ci.yml`**, on every push to `main` (and on a pull request opened on GitHub), except
+  one that changes only Markdown or `docs/`. Development happens on Forgejo, which mirrors
+  `main` to GitHub, so this runs after a change merges, not on its branch. The jobs run
+  side by side, every job and every slow step has a timeout, the actions are pinned to
+  commits, and a newer push to a pull request cancels the older run:
   - `test` — builds the package and runs the tests on Linux. No SDK.
-  - `ios` — builds the unsigned `.ipa` and a simulator build with xtool, on Linux.
-  - `xcode` — builds the release's Xcode project unsigned, so a change that breaks a
-    release is found when it reaches `main`, not on release day.
+  - `ios` — builds the unsigned `.ipa` with xtool, on Linux. The simulator build is made
+    only for the `simulator` job below, when a run is started by hand.
   - `ui-tests` — on a Mac runner, runs the XCUITests in `App/UITests` on a simulated
     iPhone: the session list, a session opening on its last words, a message sent and
     coming back, the session panel, and a settings page. The app runs in its stub mode
-    (below), so no account or network is involved. Failed tests get three goes; the
-    result bundle and a screenshot of every step are kept as artifacts. A simulator that
-    never boots is a warning, not a failure; anything after the boot is. The job is
-    capped at twenty minutes. It does not use the iPhone Duo simulator, which ran these
-    same four tests for over forty minutes on a hosted runner without finishing.
+    (below), so no account or network is involved. About ten minutes: the simulator boots
+    while the app compiles; `build-for-testing` and `test-without-building` are separate
+    steps with their own timeouts; a failed test gets one more go; a test that hangs is
+    stopped after three minutes. The result bundle, a screenshot of every step and
+    xcodebuild's full logs are kept as artifacts. A simulator that never boots is a
+    warning, not a failure; a build that fails, or anything after the boot, is. It does
+    not use the iPhone Duo simulator, which ran these same four tests for over forty
+    minutes on a hosted runner without finishing.
   - `simulator` — **only when a run is started by hand.** Opens the app as xtool built it
     on a simulated iPhone and iPhone Duo, fails if it exits within 15 seconds, and keeps
     a screenshot of each display. About a quarter of an hour, most of it simulator boots.
+
+  The jobs' longer shell steps live in `scripts/ci/`, where they can be read and run on a
+  Mac by hand. `.github/actionlint.yaml` lets
+  [actionlint](https://github.com/rhysd/actionlint) check the workflows.
 
 **Stub mode.** A debug build launched with `-SlopcoderStub 1` signs in from memory and
 talks to a canned server in process (`Sources/SlopcoderCore/Stub`) through the same

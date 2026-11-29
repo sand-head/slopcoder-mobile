@@ -4,20 +4,27 @@ import XCTest
 /// server the app runs with when launched with `-SlopcoderStub 1`.
 ///
 /// Each test launches the app afresh, so one that fails says which screen
-/// went wrong without taking the rest with it. Every wait is generous, because
-/// a hosted simulator can take seconds to draw what a phone draws at once, and
-/// there is no fixed sleep anywhere. Each step keeps a screenshot, pass or
-/// fail.
+/// went wrong without taking the rest with it. A wait polls and returns as soon
+/// as what it waits for is there, and there is no fixed sleep anywhere, so the
+/// timeout costs nothing when the app is right. It is long enough for a hosted
+/// simulator, which can take seconds to draw what a phone draws at once, and
+/// short enough that a test that is going to fail does so quickly: CI runs a
+/// failed test twice. Each step keeps a screenshot, pass or fail.
 ///
 /// The names and sentences looked for here are the stub's, from
-/// `Sources/SlopcoderCore/Stub/StubWorld.swift`; the two must change together.
+/// `Sources/SlopcoderCore/Stub/StubWorld.swift`, and a row's status word is
+/// `SessionActivity.label`; they must change together. `PackagingTests`, on
+/// Linux, fails when they do not.
 @MainActor
 final class SmokeTests: XCTestCase {
-    private let timeout: TimeInterval = 60
+    private let timeout: TimeInterval = 30
 
     private enum Stub {
         static let idle = "Fix the flaky upload test"
         static let running = "Move the hub to long polling"
+        /// The rows' accessibility labels: the title, then what the dot says.
+        static let idleRow = "Fix the flaky upload test, idle"
+        static let runningRow = "Move the hub to long polling, working"
         static let lastWords = "The upload test passes ten runs in a row now."
         static let reply = "Noted. This is the stub server, so nothing ran."
     }
@@ -58,7 +65,7 @@ final class SmokeTests: XCTestCase {
     }
 
     private func openIdleSession(_ app: XCUIApplication) {
-        let row = app.buttons["\(Stub.idle), idle"]
+        let row = app.buttons[Stub.idleRow]
         require(row, "the idle session in the list", in: app)
         row.tap()
         require(app.buttons["session.title"], "the session's title", in: app)
@@ -66,8 +73,8 @@ final class SmokeTests: XCTestCase {
 
     func testTheListShowsTheSessions() {
         let app = launch()
-        require(app.buttons["\(Stub.idle), idle"], "the idle session", in: app)
-        require(app.buttons["\(Stub.running), running"], "the running session", in: app)
+        require(app.buttons[Stub.idleRow], "the idle session", in: app)
+        require(app.buttons[Stub.runningRow], "the running session", in: app)
         snap(app, "1 sessions")
     }
 
