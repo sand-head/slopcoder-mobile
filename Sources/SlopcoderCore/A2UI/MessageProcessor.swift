@@ -580,7 +580,15 @@ public final class A2UIMessageProcessor {
         let value = body["value"] ?? .null
         do {
             let pointer = try A2UIPointer.parse(path)
-            if !value.isNull { try checkDataModelSize(value, surface: id, adding: surface.dataModel.root) }
+            // The surface's running total, not the size of the whole model.
+            let total = surface.dataModel.byteCount(afterWriting: value, at: pointer)
+                ?? surface.dataModel.byteCount + value.serialized().utf8.count + pointer.description.utf8.count
+            if total > options.limits.maxDataModelBytes, total > surface.dataModel.byteCount {
+                throw A2UIError(
+                    .validation, "The data model of surface '\(id)' would be larger than \(options.limits.maxDataModelBytes) bytes.",
+                    surfaceId: id, path: "/value"
+                )
+            }
             surface.beginUpdate()
             defer { surface.endUpdate() }
             try surface.dataModel.set(pointer, value.isNull ? nil : value, text: path)
@@ -589,8 +597,8 @@ public final class A2UIMessageProcessor {
         }
     }
 
-    private func checkDataModelSize(_ value: JSONValue, surface: String, adding existing: JSONValue? = nil) throws {
-        let size = value.serialized().utf8.count + (existing.map { $0.serialized().utf8.count } ?? 0)
+    private func checkDataModelSize(_ value: JSONValue, surface: String) throws {
+        let size = value.serialized().utf8.count
         if size > options.limits.maxDataModelBytes {
             throw A2UIError(
                 .validation, "The data model of surface '\(surface)' would be larger than \(options.limits.maxDataModelBytes) bytes.",

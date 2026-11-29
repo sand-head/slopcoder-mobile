@@ -171,6 +171,50 @@ import Testing
         #expect(small.model.getSurface("s")?.dataModel.root == .object(JSONObject()))
     }
 
+    @Test func theDataModelLimitIsARunningTotalPerSurface() throws {
+        var limits = A2UIProcessingLimits()
+        limits.maxDataModelBytes = 100
+        let processor = try processor(A2UIProcessorOptions(limits: limits))
+        try processor.process(["version": "1.0", "createSurface": ["surfaceId": "s"]])
+        try processor.process(["version": "1.0", "createSurface": ["surfaceId": "t"]])
+        func write(_ surface: String, _ key: String) throws {
+            try processor.process(["version": "1.0", "updateDataModel": ["surfaceId": .string(surface), "path": .string("/" + key), "value": "0123456789"]])
+        }
+        // Each write is small; together they pass the limit.
+        var accepted = 0
+        for index in 0..<20 {
+            do {
+                try write("s", "k\(index)")
+                accepted += 1
+            } catch let error as A2UIError {
+                #expect(error.is(.validation))
+                break
+            }
+        }
+        #expect(accepted > 2 && accepted < 20)
+        let model = try #require(processor.model.getSurface("s")?.dataModel)
+        #expect(model.byteCount == model.root.serialized().utf8.count)
+        #expect(model.byteCount <= 100)
+        // Another surface has its own total; deleting frees room.
+        try write("t", "a")
+        try processor.process(["version": "1.0", "updateDataModel": ["surfaceId": "s", "path": "/k0", "value": .null]])
+        try write("s", "again")
+        #expect(model.byteCount == model.root.serialized().utf8.count)
+    }
+
+    @Test func theRunningTotalStaysExactThroughMixedWrites() throws {
+        let model = DataModel()
+        let writes: [(String, JSONValue?)] = [
+            ("/a", "x"), ("/b", ["c": [1, 2.5, "é"]]), ("/b/c/1", .null), ("/b/c/0", ["deep": true]), ("/b/c/2", 7),
+            ("/new/branch/0", "made"), ("/a", nil), ("/b/c", nil), ("/list", [1, 2]), ("/list/2", 3), ("/list/0", nil),
+            ("/k\"q", "quoted key"), ("/", [1, 2, 3]), ("/1", "two"), ("/", ["fresh": "start"]),
+        ]
+        for (path, value) in writes {
+            try model.set(path, value)
+            #expect(model.byteCount == model.root.serialized().utf8.count, "after writing \(path)")
+        }
+    }
+
     @Test func hostileNestingIsRefusedQuietly() throws {
         var deep: JSONValue = "leaf"
         for _ in 0..<200 { deep = ["next": deep] }
