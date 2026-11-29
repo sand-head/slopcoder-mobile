@@ -17,7 +17,8 @@ enum UsageFixtures {
     /// Recorded from the server: `tests/fixtures/usage-analytics.json` in slopcoder, written by its
     /// own serializer. Copy it again when the contract changes.
     static func analytics() throws -> Data { try fixture("usage-analytics.recorded.json") }
-    static func limits() throws -> Data { try fixture("plan-limits.composed.json") }
+    /// Recorded from the server likewise: `tests/fixtures/plan-limits.json`.
+    static func limits() throws -> Data { try fixture("plan-limits.recorded.json") }
 
     static func composedAnalytics() throws -> Data { try fixture("usage-analytics.composed.json") }
     static func composedLimits() throws -> Data { try fixture("plan-limits.composed.json") }
