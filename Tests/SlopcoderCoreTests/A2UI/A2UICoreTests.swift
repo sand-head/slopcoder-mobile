@@ -235,6 +235,46 @@ import Testing
         #expect(throws: A2UIError.self) { try (try processor()).processThrowing(messages) }
     }
 
+    @Test func aRendererCanFollowChangesNodeByNode() throws {
+        let processor = try processor()
+        try processor.processThrowing(["version": "1.0", "createSurface": [
+            "surfaceId": "s", "catalogId": .string(basicId),
+            "components": [
+                ["id": "root", "component": "Column", "children": ["agree", "name", "list"]],
+                ["id": "agree", "component": "CheckBox", "label": "Agree", "value": ["@path": "/agree"]],
+                ["id": "name", "component": "TextField", "label": "Name", "value": ["@path": "/name"]],
+                ["id": "list", "component": "List", "children": ["componentId": "row", "path": "/rows"]],
+                ["id": "row", "component": "Text", "text": ["@path": "n"]],
+            ],
+            "dataModel": ["agree": "TRUE", "name": 5, "rows": [["n": "a"], ["n": "b"]]],
+        ]])
+        let resolver = try #require(processor.resolver("s"))
+        _ = resolver.takeChanges()
+        let tree = resolver.snapshot()
+        // Every node read one at a time is the node in the whole tree.
+        for (id, node) in tree.nodes { #expect(resolver.snapshot(of: id) == node) }
+        #expect(tree.ordered.map(\.position) == ["root", "root/children/0", "root/children/1", "root/children/2", "root/children/2/children/0", "root/children/2/children/1"])
+
+        // Declared kinds tell the renderer how to draw an uncoerced value.
+        let agree = try #require(tree.ordered.first { $0.componentId == "agree" })
+        guard case .binding(let flag)? = agree.prop("value") else { Issue.record("no binding"); return }
+        #expect(flag.kind == .boolean && flag.value == "TRUE" && flag.boolValue)
+        let name = try #require(tree.ordered.first { $0.componentId == "name" })
+        guard case .binding(let text)? = name.prop("value") else { Issue.record("no binding"); return }
+        #expect(text.kind == .string && text.textValue == "5")
+
+        // One process call, two refreshes: the changes accumulate until taken.
+        processor.process([
+            ["version": "1.0", "updateDataModel": ["surfaceId": "s", "path": "/rows/2", "value": ["n": "c"]]],
+            ["version": "1.0", "updateDataModel": ["surfaceId": "s", "path": "/name", "value": "Ada"]],
+        ])
+        let changes = resolver.takeChanges()
+        #expect(changes.created.count == 1)
+        #expect(Set(changes.updated) == [name.id, tree.ordered.first { $0.componentId == "list" }!.id])
+        #expect(resolver.takeChanges().isEmpty)
+        #expect(resolver.snapshot(of: changes.created[0])?.position == "root/children/2/children/2")
+    }
+
     @Test func hostileNestingIsRefusedQuietly() throws {
         var deep: JSONValue = "leaf"
         for _ in 0..<200 { deep = ["next": deep] }

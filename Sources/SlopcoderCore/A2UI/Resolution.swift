@@ -31,22 +31,41 @@ public struct A2UIBindingValue: Hashable, Sendable {
     public var pending: Bool
     /// The error code when evaluating it failed.
     public var errorCode: String?
-    /// The catalog declares it a `DynamicBoolean`: draw `A2UICoercion.bool(value)`.
-    /// The value itself is left as it resolved.
-    public var isBoolean: Bool
+    /// What the catalog declares the property to be. `value` is left as it
+    /// resolved; a renderer draws it through the accessor for the kind.
+    public var kind: A2UIValueKind
 
     public var writable: Bool { path != nil }
+    public var isBoolean: Bool { kind == .boolean }
 
-    /// What a renderer draws for a boolean property.
+    /// A `DynamicBoolean` as drawn: `A2UICoercion.bool`.
     public var boolValue: Bool { A2UICoercion.bool(value) }
+    /// A `DynamicString` as drawn: null is "", numbers in ECMAScript spelling,
+    /// objects as compact JSON (as `formatString` interpolates).
+    public var textValue: String { A2UINumberText.interpolated(value) }
+    /// A `DynamicNumber` as drawn: numeric strings parsed, anything else 0.
+    public var numberValue: Double { A2UICoercion.number(value, strict: false) ?? 0 }
+    /// A `DynamicStringList` as drawn: each item as text; a lone value is a list of one.
+    public var stringListValue: [String] {
+        switch value {
+        case nil, .null?: return []
+        case .array(let items)?: return items.map { A2UINumberText.interpolated($0) }
+        case let other?: return [A2UINumberText.interpolated(other)]
+        }
+    }
 
-    public init(value: JSONValue?, path: String? = nil, pending: Bool = false, errorCode: String? = nil, isBoolean: Bool = false) {
+    public init(value: JSONValue?, path: String? = nil, pending: Bool = false, errorCode: String? = nil, kind: A2UIValueKind = .any) {
         self.value = value
         self.path = path
         self.pending = pending
         self.errorCode = errorCode
-        self.isBoolean = isBoolean
+        self.kind = kind
     }
+}
+
+/// What a catalog declares a dynamic property to be.
+public enum A2UIValueKind: String, Hashable, Sendable {
+    case string, number, boolean, stringList, any
 }
 
 /// An action property: invoking it resolves the payload then, in the node's scope.
@@ -169,7 +188,10 @@ public struct A2UIChangeSet: Hashable, Sendable {
 
 /// What a property's schema makes it.
 indirect enum A2UIPropertyShape: Hashable, Sendable {
-    case dynamic, dynamicBoolean, action, child, childList, checks, literal
+    case dynamic(A2UIValueKind)
+    case action, child, childList, checks, literal
+
+    var isDynamic: Bool { if case .dynamic = self { return true } else { return false } }
     case list(A2UIPropertyShape)
     case object([String: A2UIPropertyShape])
 }
@@ -183,8 +205,9 @@ final class A2UIShapes {
         validator = A2UIPayloadValidator(catalog: catalog)
     }
 
-    static let dynamicNames: Set<String> = [
-        "DynamicString", "DynamicNumber", "DynamicStringList", "DynamicValue", "DataBinding", "FunctionCall",
+    static let dynamicKinds: [String: A2UIValueKind] = [
+        "DynamicString": .string, "DynamicNumber": .number, "DynamicBoolean": .boolean, "DynamicStringList": .stringList,
+        "DynamicValue": .any, "DataBinding": .any, "FunctionCall": .any,
     ]
 
     func shapes(_ type: String) -> [String: A2UIPropertyShape] {
@@ -215,14 +238,14 @@ final class A2UIShapes {
             let common = ref.contains("common_types.json") || document == "common_types.json"
                 || (ref.hasPrefix("#/$defs/") && !validator.catalog.document["$defs"].has(name))
             if common {
-                if name == "DynamicBoolean" { return .dynamicBoolean }
-                if Self.dynamicNames.contains(name) { return .dynamic }
+                if let kind = Self.dynamicKinds[name] { return .dynamic(kind) }
                 switch name {
                 case "Action": return .action
                 case "ComponentId", "Child": return .child
                 case "ChildList": return .childList
                 case "CheckRule": return .literal
-                case "AccessibilityAttributes": return .object(["label": .dynamic, "description": .dynamic, "hidden": .dynamic])
+                case "AccessibilityAttributes":
+                    return .object(["label": .dynamic(.string), "description": .dynamic(.string), "hidden": .dynamic(.boolean)])
                 default: break
                 }
             }
@@ -233,10 +256,17 @@ final class A2UIShapes {
         }
         for combiner in ["oneOf", "anyOf"] {
             let branches = schema[combiner].arrayValue.map { shape($0, document: document, depth: depth + 1) }
-            if branches.contains(.dynamicBoolean) { return .dynamicBoolean }
-            // An inline union of a boolean and a binding or call is a DynamicBoolean.
-            if branches.contains(.dynamic), schema[combiner].arrayValue.contains(where: { $0["type"] == "boolean" }) { return .dynamicBoolean }
-            if branches.contains(.dynamic) { return .dynamic }
+            if let typed = branches.first(where: { $0.isDynamic && $0 != .dynamic(.any) }) { return typed }
+            if branches.contains(.dynamic(.any)) {
+                // An inline union of a primitive and a binding or call takes
+                // the primitive's kind (a boolean one is a DynamicBoolean).
+                let types = schema[combiner].arrayValue.compactMap { $0["type"].string }
+                for (type, kind) in [("boolean", A2UIValueKind.boolean), ("number", .number), ("integer", .number), ("string", .string)]
+                where types.contains(type) {
+                    return .dynamic(kind)
+                }
+                return .dynamic(.any)
+            }
             if let first = branches.first(where: { $0 != .literal }) { return first }
         }
         if let items = schema["items"].object.map(JSONValue.object) {
@@ -266,6 +296,8 @@ final class A2UIComponentNode {
     private(set) var validation: A2UIValidationState?
     private(set) var disposed = false
     private(set) var children: [A2UIComponentNode] = []
+    /// Kept as the parent resolves: `root`, `root/child`, `root/tabs/1/child`.
+    var position = ""
 
     let onProps = A2UIEventSource<[A2UIField]>()
     let onMetadata = A2UIEventSource<JSONValue?>()
@@ -302,7 +334,7 @@ final class A2UIComponentNode {
     var snapshot: A2UINode {
         A2UINode(
             id: id, instanceId: instanceId, componentId: componentId, type: type, state: state, dataPath: scope.path,
-            catalogId: catalogId, position: "", props: props, metadata: metadata, accessibility: accessibility, validation: validation,
+            catalogId: catalogId, position: position, props: props, metadata: metadata, accessibility: accessibility, validation: validation,
             children: children.map(\.id)
         )
     }
@@ -376,6 +408,7 @@ public final class A2UINodeResolver {
     private var subscriptions: [A2UISubscription] = []
     private var disposed = false
     private var changes = A2UIChangeSet()
+    private var accumulated = A2UIChangeSet()
     private static let counter = Locked(0)
 
     public convenience init(
@@ -414,19 +447,54 @@ public final class A2UINodeResolver {
     public func snapshot() -> A2UIResolvedSurface {
         var values: [A2UINodeID: A2UINode] = [:]
         if let root {
-            var stack: [(A2UIComponentNode, String)] = [(root, "root")]
-            while let (node, position) = stack.popLast() {
+            var stack = [root]
+            while let node = stack.popLast() {
                 guard values[node.id] == nil else { continue }
-                var value = node.snapshot
-                value.position = position
-                values[node.id] = value
-                let byId = Dictionary(node.children.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-                for (id, path) in Self.childPositions(node.props) {
-                    if let child = byId[id] { stack.append((child, position + "/" + path)) }
-                }
+                values[node.id] = node.snapshot
+                stack.append(contentsOf: node.children)
             }
         }
         return A2UIResolvedSurface(surfaceId: surface.id, root: root?.id, nodes: values, errors: errors)
+    }
+
+    /// The root node's id, or nil before the root is defined.
+    public var rootID: A2UINodeID? { root?.id }
+
+    /// One mounted node as a value, without taking the whole tree: what a
+    /// renderer re-reads for each id a change set names.
+    public func snapshot(of id: A2UINodeID) -> A2UINode? { nodes[id]?.snapshot }
+
+    /// What changed since the last call, across every refresh in between
+    /// (one `process` call can refresh once per message). A node created
+    /// and destroyed in between is in neither list.
+    public func takeChanges() -> A2UIChangeSet {
+        defer { accumulated = A2UIChangeSet() }
+        return accumulated
+    }
+
+    private func accumulate(_ step: A2UIChangeSet) {
+        let destroyed = Set(step.destroyed)
+        let unseen = destroyed.intersection(accumulated.created)
+        accumulated.created = accumulated.created.filter { !destroyed.contains($0) } + step.created
+        accumulated.updated = accumulated.updated.filter { !destroyed.contains($0) }
+        let known = Set(accumulated.updated).union(accumulated.created)
+        accumulated.updated += step.updated.filter { !known.contains($0) }
+        accumulated.destroyed += step.destroyed.filter { !unseen.contains($0) }
+        accumulated.rootChanged = accumulated.rootChanged || step.rootChanged
+    }
+
+    /// Sets a node's position, and its descendants' where that moves them.
+    private func place(_ node: A2UIComponentNode, at position: String) {
+        guard node.position != position else { return }
+        node.position = position
+        placeChildren(of: node)
+    }
+
+    private func placeChildren(of node: A2UIComponentNode) {
+        let byId = Dictionary(node.children.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for (id, path) in Self.childPositions(node.props) {
+            if let child = byId[id] { place(child, at: node.position + "/" + path) }
+        }
     }
 
     /// Each child a node's props name, with its property path.
@@ -511,6 +579,7 @@ public final class A2UINodeResolver {
             } else {
                 old.map(retire)
                 root = rootModel == nil ? nil : build(componentId: rootId, scope: .root, ancestry: [], instanceId: rootId)
+                if let root { place(root, at: rootId == surface.rootId ? "root" : rootId) }
                 if old !== root {
                     changes.rootChanged = true
                     onRoot.emit(root)
@@ -521,6 +590,7 @@ public final class A2UINodeResolver {
         dirty.removeAll()
         lastChanges = changes
         if !changes.isEmpty {
+            accumulate(changes)
             version += 1
             onChange.emit(changes)
         }
@@ -548,6 +618,8 @@ public final class A2UINodeResolver {
         var error = error
         if error.surfaceId == nil, error.functionCallId == nil { error.surfaceId = surface.id }
         errors.append(error)
+        // The surface's onError carries every one; the tree keeps the latest.
+        if errors.count > 256 { errors.removeFirst(errors.count - 256) }
         surface.onError.emit(error)
     }
 
@@ -628,7 +700,7 @@ public final class A2UINodeResolver {
             }
             if let raw = model.accessibility {
                 let resolved = resolveValue(
-                    raw, shape: .object(["label": .dynamic, "description": .dynamic, "hidden": .dynamicBoolean]),
+                    raw, shape: .object(["label": .dynamic(.string), "description": .dynamic(.string), "hidden": .dynamic(.boolean)]),
                     node: node, path: ["@accessibility"], evaluator: evaluator, request: { _, _ in 0 }
                 )
                 accessibility = A2UIValue.flattened(resolved, positions: [:])
@@ -674,9 +746,11 @@ public final class A2UINodeResolver {
         node.rememberedFailures.formUnion(evaluator.failedCalls)
         node.requestedIds = Set(requests.map(\.componentId))
         for error in evaluator.errors { report(error) }
-        return node.assign(
+        let assigned = node.assign(
             props: fields, accessibility: accessibility, validation: validation, children: newChildren, metadata: model.metadata, notify: notify
         )
+        if !node.position.isEmpty { placeChildren(of: node) }
+        return assigned
     }
 
     func makeEvaluator(kind: A2UIEvaluationKind, userActivated: Bool = false) -> A2UIEvaluator {
@@ -705,7 +779,7 @@ public final class A2UINodeResolver {
         request: (String, A2UIScope) -> Int
     ) -> A2UIValue {
         switch shape {
-        case .dynamic, .dynamicBoolean:
+        case .dynamic(let kind):
             let before = evaluator.errors.count
             let outcome = evaluator.evaluate(value, in: node.scope)
             var bound: String?
@@ -717,7 +791,7 @@ public final class A2UINodeResolver {
             var code: String?
             if outcome == .failed { code = evaluator.errors.count > before ? evaluator.errors[before].wireCode : "EXPRESSION_ERROR" }
             return .binding(A2UIBindingValue(
-                value: outcome.value, path: bound, pending: outcome == .pending, errorCode: code, isBoolean: shape == .dynamicBoolean
+                value: outcome.value, path: bound, pending: outcome == .pending, errorCode: code, kind: kind
             ))
         case .action:
             return .action(A2UIActionValue(componentId: node.componentId, property: path, definition: value))
