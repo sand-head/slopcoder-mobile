@@ -1,0 +1,673 @@
+[
+  {
+    "name": "button_label_from_data",
+    "description": "A button whose label interpolates data, read after a local write.",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "form",
+          "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+          "sendDataModel": true,
+          "components": [
+            {
+              "id": "root",
+              "component": "Card",
+              "child": "col"
+            },
+            {
+              "id": "col",
+              "component": "Column",
+              "children": [
+                "title",
+                "name",
+                "agree",
+                "tabs",
+                "row",
+                "submit",
+                "list"
+              ]
+            },
+            {
+              "id": "title",
+              "component": "Text",
+              "text": "# Sign up"
+            },
+            {
+              "id": "name",
+              "component": "TextField",
+              "label": "Name",
+              "value": {
+                "@path": "/form/name"
+              },
+              "@checks": [
+                {
+                  "condition": {
+                    "@call": "required",
+                    "args": {
+                      "value": {
+                        "@path": "/form/name"
+                      }
+                    }
+                  },
+                  "message": "Name is required."
+                }
+              ]
+            },
+            {
+              "id": "agree",
+              "component": "CheckBox",
+              "label": "I agree",
+              "value": {
+                "@path": "/form/agree"
+              }
+            },
+            {
+              "id": "tabs",
+              "component": "Tabs",
+              "tabs": [
+                {
+                  "title": "One",
+                  "child": "t1"
+                },
+                {
+                  "title": "Two",
+                  "child": "t2"
+                }
+              ]
+            },
+            {
+              "id": "t1",
+              "component": "Text",
+              "text": "First tab"
+            },
+            {
+              "id": "t2",
+              "component": "Text",
+              "text": {
+                "@path": "/tab2"
+              }
+            },
+            {
+              "id": "row",
+              "component": "Row",
+              "children": [
+                "icon",
+                "rowText",
+                "divider"
+              ]
+            },
+            {
+              "id": "icon",
+              "component": "Icon",
+              "name": "mail"
+            },
+            {
+              "id": "rowText",
+              "component": "Text",
+              "text": "Inline"
+            },
+            {
+              "id": "divider",
+              "component": "Divider"
+            },
+            {
+              "id": "submit",
+              "component": "Button",
+              "child": "submitLabel",
+              "action": {
+                "event": {
+                  "name": "submit",
+                  "userMessage": {
+                    "@call": "formatString",
+                    "args": {
+                      "value": "Signed up as ${/form/name}"
+                    }
+                  },
+                  "context": {
+                    "name": {
+                      "@path": "/form/name"
+                    },
+                    "agree": {
+                      "@path": "/form/agree"
+                    },
+                    "@@literal": "kept"
+                  }
+                }
+              }
+            },
+            {
+              "id": "submitLabel",
+              "component": "Text",
+              "text": {
+                "@call": "formatString",
+                "args": {
+                  "value": "Sign up ${/form/name}"
+                }
+              }
+            },
+            {
+              "id": "list",
+              "component": "List",
+              "children": {
+                "componentId": "item",
+                "path": "/items"
+              }
+            },
+            {
+              "id": "item",
+              "component": "Row",
+              "children": [
+                "itemLabel",
+                "itemButton"
+              ]
+            },
+            {
+              "id": "itemLabel",
+              "component": "Text",
+              "text": {
+                "@call": "formatString",
+                "args": {
+                  "value": "${@index(offset: 1)}. ${name}"
+                }
+              }
+            },
+            {
+              "id": "itemButton",
+              "component": "Button",
+              "child": "itemButtonLabel",
+              "action": {
+                "event": {
+                  "name": "pick",
+                  "context": {
+                    "name": {
+                      "@path": "name"
+                    },
+                    "index": {
+                      "@call": "@index"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "itemButtonLabel",
+              "component": "Text",
+              "text": {
+                "@path": "name"
+              }
+            }
+          ],
+          "dataModel": {
+            "form": {
+              "name": "",
+              "agree": false
+            },
+            "tab2": "Second tab",
+            "items": [
+              {
+                "name": "Ada"
+              },
+              {
+                "name": "Lin"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "surfaceId": "form",
+    "writes": [
+      {
+        "path": "/form/name",
+        "value": "Grace"
+      }
+    ],
+    "componentId": "submit",
+    "expected": "Sign up Grace"
+  },
+  {
+    "name": "template_button",
+    "description": "A button inside a list template: its first instance's label.",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "form",
+          "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+          "sendDataModel": true,
+          "components": [
+            {
+              "id": "root",
+              "component": "Card",
+              "child": "col"
+            },
+            {
+              "id": "col",
+              "component": "Column",
+              "children": [
+                "title",
+                "name",
+                "agree",
+                "tabs",
+                "row",
+                "submit",
+                "list"
+              ]
+            },
+            {
+              "id": "title",
+              "component": "Text",
+              "text": "# Sign up"
+            },
+            {
+              "id": "name",
+              "component": "TextField",
+              "label": "Name",
+              "value": {
+                "@path": "/form/name"
+              },
+              "@checks": [
+                {
+                  "condition": {
+                    "@call": "required",
+                    "args": {
+                      "value": {
+                        "@path": "/form/name"
+                      }
+                    }
+                  },
+                  "message": "Name is required."
+                }
+              ]
+            },
+            {
+              "id": "agree",
+              "component": "CheckBox",
+              "label": "I agree",
+              "value": {
+                "@path": "/form/agree"
+              }
+            },
+            {
+              "id": "tabs",
+              "component": "Tabs",
+              "tabs": [
+                {
+                  "title": "One",
+                  "child": "t1"
+                },
+                {
+                  "title": "Two",
+                  "child": "t2"
+                }
+              ]
+            },
+            {
+              "id": "t1",
+              "component": "Text",
+              "text": "First tab"
+            },
+            {
+              "id": "t2",
+              "component": "Text",
+              "text": {
+                "@path": "/tab2"
+              }
+            },
+            {
+              "id": "row",
+              "component": "Row",
+              "children": [
+                "icon",
+                "rowText",
+                "divider"
+              ]
+            },
+            {
+              "id": "icon",
+              "component": "Icon",
+              "name": "mail"
+            },
+            {
+              "id": "rowText",
+              "component": "Text",
+              "text": "Inline"
+            },
+            {
+              "id": "divider",
+              "component": "Divider"
+            },
+            {
+              "id": "submit",
+              "component": "Button",
+              "child": "submitLabel",
+              "action": {
+                "event": {
+                  "name": "submit",
+                  "userMessage": {
+                    "@call": "formatString",
+                    "args": {
+                      "value": "Signed up as ${/form/name}"
+                    }
+                  },
+                  "context": {
+                    "name": {
+                      "@path": "/form/name"
+                    },
+                    "agree": {
+                      "@path": "/form/agree"
+                    },
+                    "@@literal": "kept"
+                  }
+                }
+              }
+            },
+            {
+              "id": "submitLabel",
+              "component": "Text",
+              "text": {
+                "@call": "formatString",
+                "args": {
+                  "value": "Sign up ${/form/name}"
+                }
+              }
+            },
+            {
+              "id": "list",
+              "component": "List",
+              "children": {
+                "componentId": "item",
+                "path": "/items"
+              }
+            },
+            {
+              "id": "item",
+              "component": "Row",
+              "children": [
+                "itemLabel",
+                "itemButton"
+              ]
+            },
+            {
+              "id": "itemLabel",
+              "component": "Text",
+              "text": {
+                "@call": "formatString",
+                "args": {
+                  "value": "${@index(offset: 1)}. ${name}"
+                }
+              }
+            },
+            {
+              "id": "itemButton",
+              "component": "Button",
+              "child": "itemButtonLabel",
+              "action": {
+                "event": {
+                  "name": "pick",
+                  "context": {
+                    "name": {
+                      "@path": "name"
+                    },
+                    "index": {
+                      "@call": "@index"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "itemButtonLabel",
+              "component": "Text",
+              "text": {
+                "@path": "name"
+              }
+            }
+          ],
+          "dataModel": {
+            "form": {
+              "name": "",
+              "agree": false
+            },
+            "tab2": "Second tab",
+            "items": [
+              {
+                "name": "Ada"
+              },
+              {
+                "name": "Lin"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "surfaceId": "form",
+    "writes": [],
+    "componentId": "itemButton",
+    "expected": "Ada"
+  },
+  {
+    "name": "text_component",
+    "description": "A component without children: its own text.",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "form",
+          "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+          "sendDataModel": true,
+          "components": [
+            {
+              "id": "root",
+              "component": "Card",
+              "child": "col"
+            },
+            {
+              "id": "col",
+              "component": "Column",
+              "children": [
+                "title",
+                "name",
+                "agree",
+                "tabs",
+                "row",
+                "submit",
+                "list"
+              ]
+            },
+            {
+              "id": "title",
+              "component": "Text",
+              "text": "# Sign up"
+            },
+            {
+              "id": "name",
+              "component": "TextField",
+              "label": "Name",
+              "value": {
+                "@path": "/form/name"
+              },
+              "@checks": [
+                {
+                  "condition": {
+                    "@call": "required",
+                    "args": {
+                      "value": {
+                        "@path": "/form/name"
+                      }
+                    }
+                  },
+                  "message": "Name is required."
+                }
+              ]
+            },
+            {
+              "id": "agree",
+              "component": "CheckBox",
+              "label": "I agree",
+              "value": {
+                "@path": "/form/agree"
+              }
+            },
+            {
+              "id": "tabs",
+              "component": "Tabs",
+              "tabs": [
+                {
+                  "title": "One",
+                  "child": "t1"
+                },
+                {
+                  "title": "Two",
+                  "child": "t2"
+                }
+              ]
+            },
+            {
+              "id": "t1",
+              "component": "Text",
+              "text": "First tab"
+            },
+            {
+              "id": "t2",
+              "component": "Text",
+              "text": {
+                "@path": "/tab2"
+              }
+            },
+            {
+              "id": "row",
+              "component": "Row",
+              "children": [
+                "icon",
+                "rowText",
+                "divider"
+              ]
+            },
+            {
+              "id": "icon",
+              "component": "Icon",
+              "name": "mail"
+            },
+            {
+              "id": "rowText",
+              "component": "Text",
+              "text": "Inline"
+            },
+            {
+              "id": "divider",
+              "component": "Divider"
+            },
+            {
+              "id": "submit",
+              "component": "Button",
+              "child": "submitLabel",
+              "action": {
+                "event": {
+                  "name": "submit",
+                  "userMessage": {
+                    "@call": "formatString",
+                    "args": {
+                      "value": "Signed up as ${/form/name}"
+                    }
+                  },
+                  "context": {
+                    "name": {
+                      "@path": "/form/name"
+                    },
+                    "agree": {
+                      "@path": "/form/agree"
+                    },
+                    "@@literal": "kept"
+                  }
+                }
+              }
+            },
+            {
+              "id": "submitLabel",
+              "component": "Text",
+              "text": {
+                "@call": "formatString",
+                "args": {
+                  "value": "Sign up ${/form/name}"
+                }
+              }
+            },
+            {
+              "id": "list",
+              "component": "List",
+              "children": {
+                "componentId": "item",
+                "path": "/items"
+              }
+            },
+            {
+              "id": "item",
+              "component": "Row",
+              "children": [
+                "itemLabel",
+                "itemButton"
+              ]
+            },
+            {
+              "id": "itemLabel",
+              "component": "Text",
+              "text": {
+                "@call": "formatString",
+                "args": {
+                  "value": "${@index(offset: 1)}. ${name}"
+                }
+              }
+            },
+            {
+              "id": "itemButton",
+              "component": "Button",
+              "child": "itemButtonLabel",
+              "action": {
+                "event": {
+                  "name": "pick",
+                  "context": {
+                    "name": {
+                      "@path": "name"
+                    },
+                    "index": {
+                      "@call": "@index"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "itemButtonLabel",
+              "component": "Text",
+              "text": {
+                "@path": "name"
+              }
+            }
+          ],
+          "dataModel": {
+            "form": {
+              "name": "",
+              "agree": false
+            },
+            "tab2": "Second tab",
+            "items": [
+              {
+                "name": "Ada"
+              },
+              {
+                "name": "Lin"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "surfaceId": "form",
+    "writes": [],
+    "componentId": "t2",
+    "expected": "Second tab"
+  }
+]

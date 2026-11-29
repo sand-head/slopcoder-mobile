@@ -320,7 +320,7 @@ public final class A2UIMessageProcessor {
         var defaultCatalog: A2UICatalog?
         if let catalogId = body["catalogId"]?.string {
             guard let catalog = catalog(catalogId) else {
-                throw A2UIError(.catalog, "Catalog '\(catalogId)' is not supported by this renderer.", surfaceId: id)
+                throw A2UIError(.catalog, "Catalog '\(catalogId)' is not supported by this renderer.", surfaceId: id, path: "/catalogId")
             }
             guard catalog.isCompatible(with: A2UIVersion.v1) else {
                 throw A2UIError(
@@ -347,8 +347,9 @@ public final class A2UIMessageProcessor {
         if let data = body["dataModel"] {
             try checkDataModelSize(data, surface: id)
         }
-        try model.addSurface(surface)
+        // Attached first, so whoever hears of the surface finds its runtime.
         attach(surface)
+        try model.addSurface(surface)
         surface.beginUpdate()
         defer { surface.endUpdate() }
         if case .object(let data) = body["dataModel"] {

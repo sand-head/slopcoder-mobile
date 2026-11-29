@@ -406,7 +406,7 @@ enum A2UIHarness {
             func actual(_ key: String, _ model: A2UIComponentModel?) -> JSONObject {
                 var object: JSONObject
                 if let node = resolved[key] {
-                    object = ["id": .string(node.componentId), "component": .string(node.type)]
+                    object = ["id": .string(node.componentId), "component": .string(node.type ?? "")]
                     for field in node.props { object[field.name] = normalized(field.value, resolved: processor.resolver(id)) }
                     if let metadata = node.metadata { object["@metadata"] = metadata }
                 } else if let model {
@@ -498,7 +498,7 @@ enum A2UIHarness {
         case .binding(let binding): return binding.value ?? .null
         case .action: return ["action": true]
         case .child(let id): return resolver?.node(id).map { .string($0.componentId) } ?? .null
-        case .children(let ids): return .array(ids.map { resolver?.node($0).map { .string($0.componentId) } ?? .null })
+        case .children(let ids, _): return .array(ids.map { resolver?.node($0).map { .string($0.componentId) } ?? .null })
         case .list(let items): return .array(items.map { normalized($0, resolved: resolver) })
         case .object(let fields):
             return .object(JSONObject(fields.map { ($0.name, normalized($0.value, resolved: resolver)) }))

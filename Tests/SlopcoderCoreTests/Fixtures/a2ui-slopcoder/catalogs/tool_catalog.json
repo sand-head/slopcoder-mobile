@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "catalogId": "https://slopcoder.dev/a2ui/fixtures/tool-catalog/v1",
+  "protocolVersion": "1.0",
+  "title": "slopcoder fixture tool catalog",
+  "description": "A small custom catalog used beside the basic catalog by the shared slopcoder A2UI fixtures.",
+  "components": {
+    "ToolCard": {
+      "type": "object",
+      "description": "A tool call card: a title, a status and a body.",
+      "properties": {
+        "component": {
+          "const": "ToolCard"
+        },
+        "title": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "running",
+            "done",
+            "failed"
+          ]
+        },
+        "body": {
+          "$ref": "common_types.json#/$defs/ComponentId"
+        },
+        "details": {
+          "type": "object",
+          "description": "Free-form literal details shown verbatim."
+        }
+      },
+      "required": [
+        "component",
+        "title"
+      ]
+    },
+    "KeyValue": {
+      "type": "object",
+      "description": "A labelled value.",
+      "properties": {
+        "component": {
+          "const": "KeyValue"
+        },
+        "key": {
+          "$ref": "common_types.json#/$defs/DynamicString"
+        },
+        "value": {
+          "$ref": "common_types.json#/$defs/DynamicValue"
+        }
+      },
+      "required": [
+        "component",
+        "key",
+        "value"
+      ]
+    }
+  },
+  "$defs": {
+    "anyComponent": {
+      "oneOf": [
+        {
+          "$ref": "#/components/ToolCard"
+        },
+        {
+          "$ref": "#/components/KeyValue"
+        }
+      ],
+      "discriminator": {
+        "propertyName": "component"
+      }
+    },
+    "anyFunction": {
+      "not": {}
+    }
+  }
+}

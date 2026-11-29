@@ -83,7 +83,7 @@ struct A2UITopology {
                     throw A2UIError(
                         .integrity,
                         "Dangling reference: component '\(id)' references non-existent component '\(reference.id)' in field '\(reference.field)'.",
-                        surfaceId: surfaceId, path: parent.index.map { "/components/\($0)\(reference.pointer)" }
+                        surfaceId: surfaceId
                     )
                 }
             }

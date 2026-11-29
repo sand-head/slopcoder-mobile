@@ -1,0 +1,727 @@
+[
+  {
+    "name": "tool_card",
+    "description": "A self-contained tool-card createSurface resolved in one shot.",
+    "message": {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "tool_1",
+        "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+        "components": [
+          {
+            "id": "root",
+            "component": "ToolCard",
+            "@catalogId": "https://slopcoder.dev/a2ui/fixtures/tool-catalog/v1",
+            "title": {
+              "@call": "formatString",
+              "args": {
+                "value": "Read ${/path}"
+              }
+            },
+            "status": "done",
+            "body": "body",
+            "details": {
+              "@@path": "/not/a/binding",
+              "note": "literal"
+            }
+          },
+          {
+            "id": "body",
+            "component": "Column",
+            "children": [
+              "summary",
+              "lines"
+            ]
+          },
+          {
+            "id": "summary",
+            "component": "Text",
+            "text": {
+              "@call": "formatString",
+              "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+              "args": {
+                "value": "${/lineCount} lines"
+              }
+            }
+          },
+          {
+            "id": "lines",
+            "component": "KeyValue",
+            "@catalogId": "https://slopcoder.dev/a2ui/fixtures/tool-catalog/v1",
+            "key": "First line",
+            "value": {
+              "@path": "/first"
+            }
+          }
+        ],
+        "dataModel": {
+          "path": "src/app.ts",
+          "lineCount": 120,
+          "first": "import x from 'y';"
+        }
+      }
+    },
+    "expected": {
+      "surfaceId": "tool_1",
+      "root": {
+        "position": "root",
+        "id": "root",
+        "type": "ToolCard",
+        "props": {
+          "title": {
+            "value": "Read src/app.ts"
+          },
+          "status": {
+            "value": "done"
+          },
+          "body": {
+            "child": {
+              "position": "root/body",
+              "id": "body",
+              "type": "Column",
+              "props": {
+                "children": {
+                  "children": [
+                    {
+                      "position": "root/body/children/0",
+                      "id": "summary",
+                      "type": "Text",
+                      "props": {
+                        "text": {
+                          "value": "120 lines"
+                        }
+                      }
+                    },
+                    {
+                      "position": "root/body/children/1",
+                      "id": "lines",
+                      "type": "KeyValue",
+                      "props": {
+                        "key": {
+                          "value": "First line"
+                        },
+                        "value": {
+                          "value": "import x from 'y';",
+                          "binding": "/first"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "details": {
+            "value": {
+              "@path": "/not/a/binding",
+              "note": "literal"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "form",
+    "description": "A form with checks, two-way bindings, tabs, a template list and actions.",
+    "message": {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "form",
+        "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+        "sendDataModel": true,
+        "components": [
+          {
+            "id": "root",
+            "component": "Card",
+            "child": "col"
+          },
+          {
+            "id": "col",
+            "component": "Column",
+            "children": [
+              "title",
+              "name",
+              "agree",
+              "tabs",
+              "row",
+              "submit",
+              "list"
+            ]
+          },
+          {
+            "id": "title",
+            "component": "Text",
+            "text": "# Sign up"
+          },
+          {
+            "id": "name",
+            "component": "TextField",
+            "label": "Name",
+            "value": {
+              "@path": "/form/name"
+            },
+            "@checks": [
+              {
+                "condition": {
+                  "@call": "required",
+                  "args": {
+                    "value": {
+                      "@path": "/form/name"
+                    }
+                  }
+                },
+                "message": "Name is required."
+              }
+            ]
+          },
+          {
+            "id": "agree",
+            "component": "CheckBox",
+            "label": "I agree",
+            "value": {
+              "@path": "/form/agree"
+            }
+          },
+          {
+            "id": "tabs",
+            "component": "Tabs",
+            "tabs": [
+              {
+                "title": "One",
+                "child": "t1"
+              },
+              {
+                "title": "Two",
+                "child": "t2"
+              }
+            ]
+          },
+          {
+            "id": "t1",
+            "component": "Text",
+            "text": "First tab"
+          },
+          {
+            "id": "t2",
+            "component": "Text",
+            "text": {
+              "@path": "/tab2"
+            }
+          },
+          {
+            "id": "row",
+            "component": "Row",
+            "children": [
+              "icon",
+              "rowText",
+              "divider"
+            ]
+          },
+          {
+            "id": "icon",
+            "component": "Icon",
+            "name": "mail"
+          },
+          {
+            "id": "rowText",
+            "component": "Text",
+            "text": "Inline"
+          },
+          {
+            "id": "divider",
+            "component": "Divider"
+          },
+          {
+            "id": "submit",
+            "component": "Button",
+            "child": "submitLabel",
+            "action": {
+              "event": {
+                "name": "submit",
+                "userMessage": {
+                  "@call": "formatString",
+                  "args": {
+                    "value": "Signed up as ${/form/name}"
+                  }
+                },
+                "context": {
+                  "name": {
+                    "@path": "/form/name"
+                  },
+                  "agree": {
+                    "@path": "/form/agree"
+                  },
+                  "@@literal": "kept"
+                }
+              }
+            }
+          },
+          {
+            "id": "submitLabel",
+            "component": "Text",
+            "text": {
+              "@call": "formatString",
+              "args": {
+                "value": "Sign up ${/form/name}"
+              }
+            }
+          },
+          {
+            "id": "list",
+            "component": "List",
+            "children": {
+              "componentId": "item",
+              "path": "/items"
+            }
+          },
+          {
+            "id": "item",
+            "component": "Row",
+            "children": [
+              "itemLabel",
+              "itemButton"
+            ]
+          },
+          {
+            "id": "itemLabel",
+            "component": "Text",
+            "text": {
+              "@call": "formatString",
+              "args": {
+                "value": "${@index(offset: 1)}. ${name}"
+              }
+            }
+          },
+          {
+            "id": "itemButton",
+            "component": "Button",
+            "child": "itemButtonLabel",
+            "action": {
+              "event": {
+                "name": "pick",
+                "context": {
+                  "name": {
+                    "@path": "name"
+                  },
+                  "index": {
+                    "@call": "@index"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "itemButtonLabel",
+            "component": "Text",
+            "text": {
+              "@path": "name"
+            }
+          }
+        ],
+        "dataModel": {
+          "form": {
+            "name": "",
+            "agree": false
+          },
+          "tab2": "Second tab",
+          "items": [
+            {
+              "name": "Ada"
+            },
+            {
+              "name": "Lin"
+            }
+          ]
+        }
+      }
+    },
+    "expected": {
+      "surfaceId": "form",
+      "root": {
+        "position": "root",
+        "id": "root",
+        "type": "Card",
+        "props": {
+          "child": {
+            "child": {
+              "position": "root/child",
+              "id": "col",
+              "type": "Column",
+              "props": {
+                "children": {
+                  "children": [
+                    {
+                      "position": "root/child/children/0",
+                      "id": "title",
+                      "type": "Text",
+                      "props": {
+                        "text": {
+                          "value": "# Sign up"
+                        }
+                      }
+                    },
+                    {
+                      "position": "root/child/children/1",
+                      "id": "name",
+                      "type": "TextField",
+                      "props": {
+                        "label": {
+                          "value": "Name"
+                        },
+                        "value": {
+                          "value": "",
+                          "binding": "/form/name"
+                        }
+                      },
+                      "checks": [
+                        {
+                          "valid": false,
+                          "message": "Name is required.",
+                          "severity": "error"
+                        }
+                      ],
+                      "valid": false
+                    },
+                    {
+                      "position": "root/child/children/2",
+                      "id": "agree",
+                      "type": "CheckBox",
+                      "props": {
+                        "label": {
+                          "value": "I agree"
+                        },
+                        "value": {
+                          "value": false,
+                          "binding": "/form/agree"
+                        }
+                      }
+                    },
+                    {
+                      "position": "root/child/children/3",
+                      "id": "tabs",
+                      "type": "Tabs",
+                      "props": {
+                        "tabs": {
+                          "value": [
+                            {
+                              "title": "One",
+                              "child": {
+                                "@node": "root/child/children/3/tabs/0/child"
+                              }
+                            },
+                            {
+                              "title": "Two",
+                              "child": {
+                                "@node": "root/child/children/3/tabs/1/child"
+                              }
+                            }
+                          ],
+                          "nodes": [
+                            {
+                              "position": "root/child/children/3/tabs/0/child",
+                              "id": "t1",
+                              "type": "Text",
+                              "props": {
+                                "text": {
+                                  "value": "First tab"
+                                }
+                              }
+                            },
+                            {
+                              "position": "root/child/children/3/tabs/1/child",
+                              "id": "t2",
+                              "type": "Text",
+                              "props": {
+                                "text": {
+                                  "value": "Second tab",
+                                  "binding": "/tab2"
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "position": "root/child/children/4",
+                      "id": "row",
+                      "type": "Row",
+                      "props": {
+                        "children": {
+                          "children": [
+                            {
+                              "position": "root/child/children/4/children/0",
+                              "id": "icon",
+                              "type": "Icon",
+                              "props": {
+                                "name": {
+                                  "value": "mail"
+                                }
+                              }
+                            },
+                            {
+                              "position": "root/child/children/4/children/1",
+                              "id": "rowText",
+                              "type": "Text",
+                              "props": {
+                                "text": {
+                                  "value": "Inline"
+                                }
+                              }
+                            },
+                            {
+                              "position": "root/child/children/4/children/2",
+                              "id": "divider",
+                              "type": "Divider"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "position": "root/child/children/5",
+                      "id": "submit",
+                      "type": "Button",
+                      "props": {
+                        "child": {
+                          "child": {
+                            "position": "root/child/children/5/child",
+                            "id": "submitLabel",
+                            "type": "Text",
+                            "props": {
+                              "text": {
+                                "value": "Sign up "
+                              }
+                            }
+                          }
+                        },
+                        "action": {
+                          "action": {
+                            "event": {
+                              "name": "submit",
+                              "userMessage": {
+                                "@call": "formatString",
+                                "args": {
+                                  "value": "Signed up as ${/form/name}"
+                                }
+                              },
+                              "context": {
+                                "name": {
+                                  "@path": "/form/name"
+                                },
+                                "agree": {
+                                  "@path": "/form/agree"
+                                },
+                                "@@literal": "kept"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "position": "root/child/children/6",
+                      "id": "list",
+                      "type": "List",
+                      "props": {
+                        "children": {
+                          "template": "/items",
+                          "children": [
+                            {
+                              "position": "root/child/children/6/children/0",
+                              "id": "item",
+                              "instance": "item_0",
+                              "type": "Row",
+                              "dataPath": "/items/0",
+                              "props": {
+                                "children": {
+                                  "children": [
+                                    {
+                                      "position": "root/child/children/6/children/0/children/0",
+                                      "id": "itemLabel",
+                                      "instance": "itemLabel_0",
+                                      "type": "Text",
+                                      "dataPath": "/items/0",
+                                      "props": {
+                                        "text": {
+                                          "value": "1. Ada"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "position": "root/child/children/6/children/0/children/1",
+                                      "id": "itemButton",
+                                      "instance": "itemButton_0",
+                                      "type": "Button",
+                                      "dataPath": "/items/0",
+                                      "props": {
+                                        "child": {
+                                          "child": {
+                                            "position": "root/child/children/6/children/0/children/1/child",
+                                            "id": "itemButtonLabel",
+                                            "instance": "itemButtonLabel_0",
+                                            "type": "Text",
+                                            "dataPath": "/items/0",
+                                            "props": {
+                                              "text": {
+                                                "value": "Ada",
+                                                "binding": "/items/0/name"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "action": {
+                                          "action": {
+                                            "event": {
+                                              "name": "pick",
+                                              "context": {
+                                                "name": {
+                                                  "@path": "name"
+                                                },
+                                                "index": {
+                                                  "@call": "@index"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "position": "root/child/children/6/children/1",
+                              "id": "item",
+                              "instance": "item_1",
+                              "type": "Row",
+                              "dataPath": "/items/1",
+                              "props": {
+                                "children": {
+                                  "children": [
+                                    {
+                                      "position": "root/child/children/6/children/1/children/0",
+                                      "id": "itemLabel",
+                                      "instance": "itemLabel_1",
+                                      "type": "Text",
+                                      "dataPath": "/items/1",
+                                      "props": {
+                                        "text": {
+                                          "value": "2. Lin"
+                                        }
+                                      }
+                                    },
+                                    {
+                                      "position": "root/child/children/6/children/1/children/1",
+                                      "id": "itemButton",
+                                      "instance": "itemButton_1",
+                                      "type": "Button",
+                                      "dataPath": "/items/1",
+                                      "props": {
+                                        "child": {
+                                          "child": {
+                                            "position": "root/child/children/6/children/1/children/1/child",
+                                            "id": "itemButtonLabel",
+                                            "instance": "itemButtonLabel_1",
+                                            "type": "Text",
+                                            "dataPath": "/items/1",
+                                            "props": {
+                                              "text": {
+                                                "value": "Lin",
+                                                "binding": "/items/1/name"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "action": {
+                                          "action": {
+                                            "event": {
+                                              "name": "pick",
+                                              "context": {
+                                                "name": {
+                                                  "@path": "name"
+                                                },
+                                                "index": {
+                                                  "@call": "@index"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      }
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "progressive",
+    "description": "A root referring to a component not defined yet: a pending placeholder.",
+    "message": {
+      "version": "1.0",
+      "createSurface": {
+        "surfaceId": "p",
+        "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+        "components": [
+          {
+            "id": "root",
+            "component": "Column",
+            "children": [
+              "later",
+              "now"
+            ]
+          },
+          {
+            "id": "now",
+            "component": "Text",
+            "text": "Here"
+          }
+        ]
+      }
+    },
+    "expected": {
+      "surfaceId": "p",
+      "root": {
+        "position": "root",
+        "id": "root",
+        "type": "Column",
+        "props": {
+          "children": {
+            "children": [
+              {
+                "position": "root/children/0",
+                "id": "later",
+                "state": "pending"
+              },
+              {
+                "position": "root/children/1",
+                "id": "now",
+                "type": "Text",
+                "props": {
+                  "text": {
+                    "value": "Here"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+]

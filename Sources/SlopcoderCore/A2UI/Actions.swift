@@ -137,7 +137,7 @@ public final class A2UIActionRun {
             case .value(let resolved):
                 switch step {
                 case .context(let key, _):
-                    if let resolved { context[key] = resolved }
+                    if let resolved { context[A2UIIdentifier.unescape(key)] = resolved }
                 case .userMessage:
                     switch resolved {
                     case nil, .null?: userMessage = nil

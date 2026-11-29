@@ -270,13 +270,16 @@ public final class A2UIPayloadValidator {
             ],
             "unevaluatedProperties": false,
         ]
-        violations += componentSchemas.validate(.object(body), schema: schema, in: "catalog.json")
-        violations += A2UIDirectives.reservedKeyViolations(.object(split.properties), path: "")
+        // A reserved key is reported on its own, before the schema, as the C#
+        // core does: it names the key rather than the schema branch it breaks.
+        var reserved = A2UIDirectives.reservedKeyViolations(.object(split.properties), path: "")
         for key in ["@accessibility", "@checks"] {
             if let value = split.envelope[key] {
-                violations += A2UIDirectives.reservedKeyViolations(value, path: "/" + key)
+                reserved += A2UIDirectives.reservedKeyViolations(value, path: "/" + key)
             }
         }
+        if !reserved.isEmpty { return reserved }
+        violations += componentSchemas.validate(.object(body), schema: schema, in: "catalog.json")
         return violations
     }
 

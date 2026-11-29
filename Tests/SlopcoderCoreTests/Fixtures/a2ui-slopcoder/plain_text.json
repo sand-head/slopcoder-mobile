@@ -1,0 +1,297 @@
+[
+  {
+    "name": "form",
+    "description": "Every basic component kind the plain-text rules name, a template list and a subtree.",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "form",
+          "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+          "sendDataModel": true,
+          "components": [
+            {
+              "id": "root",
+              "component": "Card",
+              "child": "col"
+            },
+            {
+              "id": "col",
+              "component": "Column",
+              "children": [
+                "title",
+                "name",
+                "agree",
+                "tabs",
+                "row",
+                "submit",
+                "list"
+              ]
+            },
+            {
+              "id": "title",
+              "component": "Text",
+              "text": "# Sign up"
+            },
+            {
+              "id": "name",
+              "component": "TextField",
+              "label": "Name",
+              "value": {
+                "@path": "/form/name"
+              },
+              "@checks": [
+                {
+                  "condition": {
+                    "@call": "required",
+                    "args": {
+                      "value": {
+                        "@path": "/form/name"
+                      }
+                    }
+                  },
+                  "message": "Name is required."
+                }
+              ]
+            },
+            {
+              "id": "agree",
+              "component": "CheckBox",
+              "label": "I agree",
+              "value": {
+                "@path": "/form/agree"
+              }
+            },
+            {
+              "id": "tabs",
+              "component": "Tabs",
+              "tabs": [
+                {
+                  "title": "One",
+                  "child": "t1"
+                },
+                {
+                  "title": "Two",
+                  "child": "t2"
+                }
+              ]
+            },
+            {
+              "id": "t1",
+              "component": "Text",
+              "text": "First tab"
+            },
+            {
+              "id": "t2",
+              "component": "Text",
+              "text": {
+                "@path": "/tab2"
+              }
+            },
+            {
+              "id": "row",
+              "component": "Row",
+              "children": [
+                "icon",
+                "rowText",
+                "divider"
+              ]
+            },
+            {
+              "id": "icon",
+              "component": "Icon",
+              "name": "mail"
+            },
+            {
+              "id": "rowText",
+              "component": "Text",
+              "text": "Inline"
+            },
+            {
+              "id": "divider",
+              "component": "Divider"
+            },
+            {
+              "id": "submit",
+              "component": "Button",
+              "child": "submitLabel",
+              "action": {
+                "event": {
+                  "name": "submit",
+                  "userMessage": {
+                    "@call": "formatString",
+                    "args": {
+                      "value": "Signed up as ${/form/name}"
+                    }
+                  },
+                  "context": {
+                    "name": {
+                      "@path": "/form/name"
+                    },
+                    "agree": {
+                      "@path": "/form/agree"
+                    },
+                    "@@literal": "kept"
+                  }
+                }
+              }
+            },
+            {
+              "id": "submitLabel",
+              "component": "Text",
+              "text": {
+                "@call": "formatString",
+                "args": {
+                  "value": "Sign up ${/form/name}"
+                }
+              }
+            },
+            {
+              "id": "list",
+              "component": "List",
+              "children": {
+                "componentId": "item",
+                "path": "/items"
+              }
+            },
+            {
+              "id": "item",
+              "component": "Row",
+              "children": [
+                "itemLabel",
+                "itemButton"
+              ]
+            },
+            {
+              "id": "itemLabel",
+              "component": "Text",
+              "text": {
+                "@call": "formatString",
+                "args": {
+                  "value": "${@index(offset: 1)}. ${name}"
+                }
+              }
+            },
+            {
+              "id": "itemButton",
+              "component": "Button",
+              "child": "itemButtonLabel",
+              "action": {
+                "event": {
+                  "name": "pick",
+                  "context": {
+                    "name": {
+                      "@path": "name"
+                    },
+                    "index": {
+                      "@call": "@index"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "itemButtonLabel",
+              "component": "Text",
+              "text": {
+                "@path": "name"
+              }
+            }
+          ],
+          "dataModel": {
+            "form": {
+              "name": "",
+              "agree": false
+            },
+            "tab2": "Second tab",
+            "items": [
+              {
+                "name": "Ada"
+              },
+              {
+                "name": "Lin"
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "surfaceId": "form",
+    "subtree": "list",
+    "expected": {
+      "surface": "# Sign up\nName:\n[ ] I agree\nOne:\n  First tab\nTwo:\n  Second tab\n[icon: mail] Inline ---\n[Sign up]\n1. Ada [Ada]\n2. Lin [Lin]",
+      "subtree": "1. Ada [Ada]\n2. Lin [Lin]"
+    }
+  },
+  {
+    "name": "tool_card",
+    "description": "A custom-catalog component (no rule of its own) prints its children.",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "tool_1",
+          "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+          "components": [
+            {
+              "id": "root",
+              "component": "ToolCard",
+              "@catalogId": "https://slopcoder.dev/a2ui/fixtures/tool-catalog/v1",
+              "title": {
+                "@call": "formatString",
+                "args": {
+                  "value": "Read ${/path}"
+                }
+              },
+              "status": "done",
+              "body": "body",
+              "details": {
+                "@@path": "/not/a/binding",
+                "note": "literal"
+              }
+            },
+            {
+              "id": "body",
+              "component": "Column",
+              "children": [
+                "summary",
+                "lines"
+              ]
+            },
+            {
+              "id": "summary",
+              "component": "Text",
+              "text": {
+                "@call": "formatString",
+                "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+                "args": {
+                  "value": "${/lineCount} lines"
+                }
+              }
+            },
+            {
+              "id": "lines",
+              "component": "KeyValue",
+              "@catalogId": "https://slopcoder.dev/a2ui/fixtures/tool-catalog/v1",
+              "key": "First line",
+              "value": {
+                "@path": "/first"
+              }
+            }
+          ],
+          "dataModel": {
+            "path": "src/app.ts",
+            "lineCount": 120,
+            "first": "import x from 'y';"
+          }
+        }
+      }
+    ],
+    "surfaceId": "tool_1",
+    "subtree": "body",
+    "expected": {
+      "surface": "Read src/app.ts · done\n120 lines\nFirst line · import x from 'y';",
+      "subtree": "120 lines\nFirst line · import x from 'y';"
+    }
+  }
+]

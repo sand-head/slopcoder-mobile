@@ -159,3 +159,107 @@ enum Stage2 {
         MessageRunners.dispatch(testCase, run: run)
     }
 }
+
+// MARK: - actions
+
+@Suite struct A2UIActionConformanceTests {
+    /// The local functions the actions suite names.
+    static let localFunctions: [String: A2UIFunctionImplementation] = [
+        "incrementCounter": A2UIFunctionImplementation { arguments, context in
+            let path = arguments["path"]?.string ?? "/count"
+            let step = arguments["step"]?.double ?? 1
+            let current = arguments["current"]?.double
+            context.write(path, .number((current ?? 0) + step))
+            return .null
+        },
+        "failingAction": A2UIFunctionImplementation { _, _ in
+            throw A2UIError(.rpc, "failingAction failed, as it always does.")
+        },
+    ]
+
+    @Test func actions() throws {
+        let v09Binding = "unversioned case binds context with the v0.9 {\"path\"} form, which v1.0 reads as a literal object"
+        let run = SuiteRun("actions", skips: [
+            "test_action_event_with_data_binding": v09Binding,
+            "test_action_event_with_relative_scope": v09Binding,
+        ])
+        for testCase in try A2UIFixtures.suite("actions") {
+            if let version = A2UIHarness.version(testCase), !A2UIHarness.isV1(version) {
+                run.skip(testCase["name"].stringValue, outOfVersion)
+                continue
+            }
+            run.run(testCase) { try Self.actionCase(testCase) }
+        }
+        run.finish()
+    }
+
+    static func actionCase(_ testCase: JSONValue) throws -> [String] {
+        var problems = A2UIHarness.assertKnownKeys(testCase, [
+            "action", "protocolVersion", "actionPayload", "dataModel", "scope", "surfaceId", "sourceComponentId", "userActivation",
+            "metadata", "expectDispatched", "expectDataModel", "expectError",
+        ], "case")
+        var catalog = A2UIBasicCatalog.catalog
+        // incrementCounter reads the counter it adds to.
+        catalog = catalog.adding(localFunctions)
+        let surface = A2UISurfaceModel(id: testCase["surfaceId"].string ?? "s", defaultCatalog: catalog, availableCatalogs: [catalog])
+        if case .object = testCase["dataModel"] { try surface.dataModel.set("/", testCase["dataModel"]) }
+        var payload = testCase["actionPayload"]
+        if case .object(var call) = payload["functionCall"], call["@call"] == "incrementCounter",
+           let path = call["args"]?["path"].string {
+            var args = call["args"]?.object ?? JSONObject()
+            args["current"] = ["@path": .string(path)]
+            call["args"] = .object(args)
+            payload = ["functionCall": .object(call)]
+        }
+        var dispatched: [JSONValue] = []
+        var errors: [A2UIError] = []
+        surface.onAction.subscribe { dispatched.append($0) }
+        surface.onError.subscribe { errors.append($0) }
+        let path = testCase["scope"].string ?? "/"
+        let index = path.split(separator: "/").last.flatMap { Int($0) }
+        A2UIActions.run(
+            payload, on: surface, sourceComponentId: testCase["sourceComponentId"].string ?? "button",
+            scope: A2UIScope(path: path, indices: index.map { [$0] } ?? []),
+            userActivated: testCase["userActivation"].bool ?? true,
+            metadata: testCase.has("metadata") ? testCase["metadata"] : nil,
+            now: { Date(timeIntervalSince1970: 1_780_000_000) }
+        )
+        if testCase.has("expectError") {
+            let expected = testCase["expectError"]
+            guard let error = errors.first else { return problems + ["expected an error, none was reported"] }
+            if let code = expected["code"].string, error.wireCode != code { problems.append("code \(error.wireCode), expected \(code)") }
+            if let surfaceId = expected["surfaceId"].string, error.surfaceId != surfaceId { problems.append("surfaceId \(error.surfaceId ?? "nil")") }
+            if let message = expected["message"].string, !A2UIHarness.messageMatches(error.message, message) {
+                problems.append("message '\(error.message)' does not match '\(message)'")
+            }
+            if let name = expected["category"].string, let kind = A2UIHarness.category(name), !error.is(kind) {
+                problems.append("category \(error.kind), expected \(name)")
+            }
+        } else if let error = errors.first {
+            problems.append("unexpected error \(error)")
+        }
+        if testCase.has("expectDispatched") {
+            let want = testCase["expectDispatched"]
+            if want.isNull {
+                if !dispatched.isEmpty { problems.append("dispatched \(dispatched) where nothing should be") }
+            } else if let action = dispatched.first {
+                for (key, value) in want.objectValue.entries {
+                    switch key {
+                    case "timestampIso8601":
+                        if A2UIDateTime.parse(action["timestamp"].stringValue) == nil { problems.append("timestamp \(action["timestamp"])") }
+                    case "context":
+                        if action["context"] != value { problems.append("context \(action["context"].serialized())") }
+                    default:
+                        if action[key] != value { problems.append("\(key) is \(action[key].serialized()), expected \(value.serialized())") }
+                    }
+                }
+            } else {
+                problems.append("nothing was dispatched")
+            }
+        }
+        if testCase.has("expectDataModel"), surface.dataModel.root != testCase["expectDataModel"] {
+            problems.append("data model \(surface.dataModel.root.serialized())")
+        }
+        return problems
+    }
+}
