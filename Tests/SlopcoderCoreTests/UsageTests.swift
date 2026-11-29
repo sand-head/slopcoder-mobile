@@ -6,12 +6,19 @@ import Foundation
 import Testing
 @testable import SlopcoderCore
 
-/// The JSON these tests decode. Composed from the contract for now; when the
+/// The JSON these tests decode.
+///
+/// `analytics()` and `limits()` are what the contract tests read, and only
+/// structurally. They are composed from the contract for now; when the
 /// server's serializer writes its own (`tests/fixtures/usage-analytics.json`,
-/// `plan-limits.json`), each is a one-line swap here.
+/// `plan-limits.json`), copy those into `Fixtures/` and change the one name
+/// here. The `composed…` ones stay: the wording tests assert their figures.
 enum UsageFixtures {
     static func analytics() throws -> Data { try fixture("usage-analytics.composed.json") }
     static func limits() throws -> Data { try fixture("plan-limits.composed.json") }
+
+    static func composedAnalytics() throws -> Data { try fixture("usage-analytics.composed.json") }
+    static func composedLimits() throws -> Data { try fixture("plan-limits.composed.json") }
 }
 
 /// Sunday 29 November 2026, noon in London (UTC in winter).
@@ -54,7 +61,7 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
     }
 
     @Test func readsTheComposedValuesThrough() throws {
-        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.analytics())
+        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.composedAnalytics())
         #expect(a.range == .days30)
         #expect(a.totals.meteredCost == 12.4)
         #expect(a.totals.planEquivalentCost == 184.2)
@@ -65,7 +72,7 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         #expect(a.topSessions[1].source == .codeReview)
         #expect(a.cache.hitRate == 0.8571)
 
-        let limits = try Wire.decode([PlanLimits].self, from: UsageFixtures.limits())
+        let limits = try Wire.decode([PlanLimits].self, from: UsageFixtures.composedLimits())
         #expect(limits[0].meters[0].status == .comfortable)
         #expect(limits[0].meters[1].usedPercent == 112)
         #expect(limits[0].manageUrl == "https://claude.ai/settings/usage")
@@ -117,7 +124,7 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
     func seam(_ transport: FakeTransport) -> Seam { Seam(baseUrl: "https://s", apiKey: "k", transport: transport) }
 
     @Test func asksForAnalyticsInTheDevicesZone() async throws {
-        let transport = FakeTransport(.json(200, String(decoding: try UsageFixtures.analytics(), as: UTF8.self)))
+        let transport = FakeTransport(.json(200, String(decoding: try UsageFixtures.composedAnalytics(), as: UTF8.self)))
         let a = try await seam(transport).usageAnalytics(.days90, timeZoneId: "America/New_York")
         #expect(transport.url(0) == "https://s/api/seam/usage/analytics?range=Days90&tz=America%2FNew_York")
         #expect(a?.known == .everything)
@@ -147,7 +154,7 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
     }
 
     @Test func readsLimitsAndFallsBackThroughBothOlderRoutes() async throws {
-        let transport = FakeTransport(.json(200, String(decoding: try UsageFixtures.limits(), as: UTF8.self)))
+        let transport = FakeTransport(.json(200, String(decoding: try UsageFixtures.composedLimits(), as: UTF8.self)))
         let limits = try await seam(transport).planLimits(refresh: true)
         #expect(transport.url(0) == "https://s/api/seam/usage/limits?refresh=true")
         #expect(limits.first?.forecasts == true)
@@ -298,7 +305,7 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
     }
 
     @Test func drawsHistoryOnlyFromThreeReadings() throws {
-        let limits = try Wire.decode([PlanLimits].self, from: UsageFixtures.limits())
+        let limits = try Wire.decode([PlanLimits].self, from: UsageFixtures.composedLimits())
         var meter = limits[0].meters[0]
         meter.resetsAt = "2026-11-29T14:00:00Z"
         meter.windowSeconds = 18_000
@@ -360,7 +367,7 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
 
 @Suite struct UsageTileTests {
     @Test func tilesTheTotals() throws {
-        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.analytics())
+        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.composedAnalytics())
         let tiles = UsageTiles.all(a)
         #expect(tiles.map(\.label) == ["API spend", "Plan usage", "Tokens", "Cache hit rate"])
         #expect(tiles[0].value == "$12.40")
@@ -423,7 +430,7 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
 
 @Suite struct UsageBreakdownTests {
     @Test func ranksRowsByApiValue() throws {
-        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.analytics())
+        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.composedAnalytics())
         let models = UsageRows.rows(.models, in: a, context: noon)
         #expect(models[0].title == "Opus 5.5")
         #expect(models[0].amounts == ["$12.40 API", "≈ $120.00 plan"])
@@ -455,7 +462,7 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
 
 @Suite struct UsageChartTests {
     @Test func stacksByBilling() throws {
-        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.analytics())
+        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.composedAnalytics())
         let chart = try #require(UsageCharts.chart(a, metric: .cost, split: .billing, context: noon))
         #expect(chart.series.map(\.label) == ["API spend", "Plan usage"])
         #expect(chart.series.map(\.slot) == [0, 1])
@@ -474,7 +481,7 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
 
     /// Colour follows the entity: a series keeps its slot, and `other` is grey.
     @Test func stacksByModel() throws {
-        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.analytics())
+        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.composedAnalytics())
         let chart = try #require(UsageCharts.chart(a, metric: .cost, split: .model, context: noon))
         #expect(chart.split == .model)
         #expect(chart.series.map(\.slot) == [0, 1, nil])
@@ -498,7 +505,7 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
 
 @Suite struct UsageHourTests {
     @Test func gridsTheWeekFromTheCalendarsFirstDay() throws {
-        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.analytics())
+        let a = try Wire.decode(UsageAnalytics.self, from: UsageFixtures.composedAnalytics())
         var monday = noon
         monday.calendar.firstWeekday = 2
         let grid = UsageHours.grid(a, context: monday)
@@ -537,7 +544,7 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
 
 @MainActor
 @Suite struct UsageModelTests {
-    private let analyticsBody = (try? String(decoding: UsageFixtures.analytics(), as: UTF8.self)) ?? ""
+    private let analyticsBody = (try? String(decoding: UsageFixtures.composedAnalytics(), as: UTF8.self)) ?? ""
 
     /// An unreadable limits answer leaves the analytics standing, and the reverse.
     @Test func sectionsFailApart() async {
