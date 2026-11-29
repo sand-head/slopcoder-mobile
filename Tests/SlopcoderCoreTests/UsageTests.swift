@@ -594,3 +594,21 @@ private func figures(metered: Double = 0, plan: Double = 0, tokens: Int = 0, unp
         #expect(model.alerts?.thresholdPercent == 95)
     }
 }
+
+/// Stub mode opens the Usage page on canned figures, through the real seam.
+@Suite struct UsageStubTests {
+    @Test func answersEveryUsageRoute() async throws {
+        let stub = StubServer()
+        let seam = Seam(baseUrl: StubMode.credential.server, apiKey: "k", transport: stub)
+        let week = try #require(try await seam.usageAnalytics(.days7, timeZoneId: "UTC"))
+        #expect(week.daily.count == 7 && week.known == .everything)
+        #expect(UsageTiles.all(week).allSatisfy { $0.value != nil })
+        #expect(try await seam.usageAnalytics(.all, timeZoneId: "UTC")?.previous == nil)
+
+        let limits = try await seam.planLimits()
+        #expect(limits.first?.meters.map(\.status) == [.comfortable, .willRunOut])
+
+        #expect(try await seam.saveLimitAlerts(PlanLimitAlertSettings(thresholdPercent: 98))?.thresholdPercent == 95)
+        #expect(try await seam.limitAlerts()?.thresholdPercent == 95)
+    }
+}
