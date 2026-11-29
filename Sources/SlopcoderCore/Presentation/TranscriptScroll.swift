@@ -178,6 +178,27 @@ public enum TranscriptScroll {
         return viewport.clamped(middle - viewport.insetTop - viewport.visibleHeight / 2)
     }
 
+    /// The offset that brings `top..<bottom` (content coordinates — a focused
+    /// field in a surface) into what can be seen with `margin` around it, or
+    /// nil when it is already in view. A span taller than the view keeps its
+    /// top in view, where the caret starts.
+    public static func keepingVisible(top: Double, bottom: Double, margin: Double = 16, _ viewport: ScrollViewport) -> Double? {
+        let visibleTop = viewport.visibleTop
+        let visibleBottom = visibleTop + viewport.visibleHeight
+        let wantTop = top - margin
+        let wantBottom = bottom + margin
+        var offset = viewport.offset
+        if wantBottom - wantTop > viewport.visibleHeight || wantTop < visibleTop {
+            offset = wantTop - viewport.insetTop
+        } else if wantBottom > visibleBottom {
+            offset += wantBottom - visibleBottom
+        } else {
+            return nil
+        }
+        let clamped = viewport.clamped(offset)
+        return abs(clamped - viewport.offset) < 0.5 ? nil : clamped
+    }
+
     /// Whether to ask for the page before this one: within a screen of the top,
     /// so it has usually arrived before the reader gets there.
     public static func nearTop(_ viewport: ScrollViewport) -> Bool {
