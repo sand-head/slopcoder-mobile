@@ -113,6 +113,10 @@ public enum A2UIRpcCode {
 public enum A2UILimits {
     /// Per-message JSON nesting, the component graph's depth, and call nesting.
     public static let maxDepth = 50
+    /// How deep a resolved tree goes before a branch is cut as cyclic: the C#
+    /// resolver's `MaxTreeDepth`, deeper than validation allows, so whatever
+    /// validated resolves.
+    public static let maxResolvedDepth = 64
     /// The highest list index a data model write may create.
     public static let maxListIndex = 10_000
     public static let maxPatternLength = 256

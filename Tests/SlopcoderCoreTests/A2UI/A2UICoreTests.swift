@@ -138,8 +138,8 @@ import Testing
         var limits = A2UIProcessingLimits()
         limits.maxComponentsPerSurface = 2
         limits.maxStringLength = 70
-        limits.maxDataModelBytes = 40
-        limits.maxMessageBytes = 400
+        limits.maxDataModelChars = 40
+        limits.maxMessageChars = 400
         let small = try processor(A2UIProcessorOptions(validation: .relaxed, limits: limits))
         var sent: [JSONValue] = []
         small.onOutbound.subscribe { sent.append($0) }
@@ -173,7 +173,7 @@ import Testing
 
     @Test func theDataModelLimitIsARunningTotalPerSurface() throws {
         var limits = A2UIProcessingLimits()
-        limits.maxDataModelBytes = 100
+        limits.maxDataModelChars = 100
         let processor = try processor(A2UIProcessorOptions(limits: limits))
         try processor.processThrowing(["version": "1.0", "createSurface": ["surfaceId": "s"]])
         try processor.processThrowing(["version": "1.0", "createSurface": ["surfaceId": "t"]])
@@ -193,25 +193,31 @@ import Testing
         }
         #expect(accepted > 2 && accepted < 20)
         let model = try #require(processor.model.getSurface("s")?.dataModel)
-        #expect(model.byteCount == model.root.serialized().utf8.count)
-        #expect(model.byteCount <= 100)
+        #expect(model.size <= 100)
+        #expect(abs(model.size - DataModel.approximateSize(model.root)) <= accepted)
         // Another surface has its own total; deleting frees room.
         try write("t", "a")
         try processor.processThrowing(["version": "1.0", "updateDataModel": ["surfaceId": "s", "path": "/k0", "value": .null]])
         try write("s", "again")
-        #expect(model.byteCount == model.root.serialized().utf8.count)
+        #expect(model.size > 0)
     }
 
-    @Test func theRunningTotalStaysExactThroughMixedWrites() throws {
+    /// The C# core's measure, write by write (`DataModel.Set`): the leaf's
+    /// approximate text, its key at length + 4, each created parent at length + 6.
+    @Test func theRunningTotalCountsAsTheCSharpCoreDoes() throws {
         let model = DataModel()
-        let writes: [(String, JSONValue?)] = [
-            ("/a", "x"), ("/b", ["c": [1, 2.5, "é"]]), ("/b/c/1", .null), ("/b/c/0", ["deep": true]), ("/b/c/2", 7),
-            ("/new/branch/0", "made"), ("/a", nil), ("/b/c", nil), ("/list", [1, 2]), ("/list/2", 3), ("/list/0", nil),
-            ("/k\"q", "quoted key"), ("/", [1, 2, 3]), ("/1", "two"), ("/", ["fresh": "start"]),
+        #expect(model.size == 2)
+        let steps: [(String, JSONValue?, Int)] = [
+            ("/a", "x", 10),                // "x" is 3, the key 1 + 4
+            ("/b", ["c": [1]], 24),         // {"c":[1]} is 9, the key 5
+            ("/a", nil, 16),
+            ("/new/x", 1, 31),              // 1, the key 5, the parent "new" 3 + 6
+            ("/é", "😀", 31 + 4 + 5),         // UTF-16 units: the emoji is 2, the key 1
+            ("/", ["fresh": "start"], DataModel.approximateSize(["fresh": "start"])),
         ]
-        for (path, value) in writes {
+        for (path, value, expected) in steps {
             try model.set(path, value)
-            #expect(model.byteCount == model.root.serialized().utf8.count, "after writing \(path)")
+            #expect(model.size == expected, "after writing \(path)")
         }
     }
 

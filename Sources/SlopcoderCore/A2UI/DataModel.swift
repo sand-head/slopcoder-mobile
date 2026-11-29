@@ -121,53 +121,48 @@ public final class DataModel {
     private var pendingWrites: [A2UIPointer] = []
     private var pendingNotifications: [(Int, JSONValue?)] = []
 
-    /// The serialized size of `root` in UTF-8 bytes, kept as a running
-    /// total: each write adds what it writes and takes away what it
-    /// replaces, so no write pays for the size of the whole model. Exact for
-    /// whole values; a key's quotes and separators are counted as 4 bytes.
-    public private(set) var byteCount: Int
+    /// The data model's size as the C# core counts it (`JsonUtil.ApproximateSize`,
+    /// `DataModel.Size`): about the length of its compact JSON in UTF-16 units,
+    /// escapes not counted, kept as a running total — each write adds what it
+    /// writes and takes away what it replaces, its key, and any parents it
+    /// creates — so no write pays for the size of the whole model. Counted the
+    /// same way on both sides, a model the server accepted is never too big here.
+    public private(set) var size: Int
 
     public init(_ initial: JSONValue = .object(JSONObject())) {
         root = initial
-        byteCount = initial.serialized().utf8.count
+        size = Self.approximateSize(initial)
     }
 
-    static func size(_ value: JSONValue?) -> Int { value.map { $0.serialized().utf8.count } ?? 0 }
+    /// `JsonUtil.ApproximateSize`.
+    public static func approximateSize(_ value: JSONValue?, depth: Int = 0) -> Int {
+        guard let value, depth <= 512 else { return value == nil ? 4 : 0 }
+        switch value {
+        case .null: return 4
+        case .bool(let flag): return flag ? 4 : 5
+        case .number(let number): return A2UINumberText.javascript(number).utf16.count
+        case .string(let text): return text.utf16.count + 2
+        case .array(let items):
+            return 2 + max(0, items.count - 1) + items.reduce(0) { $0 + approximateSize($1, depth: depth + 1) }
+        case .object(let object):
+            return 2 + max(0, object.count - 1) + object.entries.reduce(0) { $0 + $1.key.utf16.count + 3 + approximateSize($1.value, depth: depth + 1) }
+        }
+    }
 
-    /// What `byteCount` would be after writing `value` at `pointer` (nil
-    /// deletes), or nil when the write would create containers on its way,
-    /// whose size is only known by writing.
-    public func byteCount(afterWriting value: JSONValue?, at pointer: A2UIPointer) -> Int? {
+    /// What `size` would be after writing `value` at `pointer` (nil deletes),
+    /// by the C# core's running-total rule.
+    public func size(afterWriting value: JSONValue?, at pointer: A2UIPointer) -> Int {
         let deleting = value == nil || value?.isNull == true
-        guard let last = pointer.segments.last else { return deleting ? 2 : Self.size(value) }
-        let parent = Self.rawValue(in: root, at: A2UIPointer(Array(pointer.segments.dropLast())))
-        let members: Int
-        let isObject: Bool
-        switch parent {
-        case .object(let object)?: members = object.count; isObject = true
-        case .array(let array)?: members = array.count; isObject = false
-        default: return nil
-        }
-        // An array write past the end pads with nulls: leave that to writing.
-        if !isObject, let index = A2UIPointer.index(last), index > members { return nil }
-        let old: JSONValue? = isObject ? parent?.object?[last] : A2UIPointer.index(last).flatMap { parent?.array?.indices.contains($0) == true ? parent?.array?[$0] : nil }
-        // A member's own bytes beyond its value: `"key":` and, unless it is
-        // the only one, a comma.
-        let overhead = (isObject ? JSONValue.string(last).serialized().utf8.count + 1 : 0)
-        var total = byteCount
-        if let old {
-            total -= Self.size(old)
-            if !deleting {
-                total += Self.size(value)
-            } else if isObject {
-                total -= overhead + (members > 1 ? 1 : 0)
-            } else {
-                total += 4 // a list keeps its length: the item becomes null
+        guard let last = pointer.segments.last else { return deleting ? 2 : Self.approximateSize(value) }
+        let existing = Self.value(in: root, at: pointer)
+        let keyCost = last.utf16.count + 4
+        var delta = (deleting ? 0 : Self.approximateSize(value) + keyCost) - (existing == nil ? 0 : Self.approximateSize(existing) + keyCost)
+        if !deleting {
+            for index in 0..<(pointer.segments.count - 1) where Self.value(in: root, at: A2UIPointer(Array(pointer.segments[...index]))) == nil {
+                delta += pointer.segments[index].utf16.count + 6
             }
-        } else if !deleting {
-            total += Self.size(value) + overhead + (members > 0 ? 1 : 0)
         }
-        return total
+        return max(0, size + delta)
     }
 
     /// The value at `pointer`, a null included.
@@ -229,15 +224,15 @@ public final class DataModel {
         let label = text ?? pointer.description
         if pointer.segments.isEmpty {
             let next = deleting ? JSONValue.object(JSONObject()) : value!
-            byteCount = Self.size(next)
+            size = Self.approximateSize(next)
             commit(next, at: pointer)
             return
         }
         // A null write where nothing is creates nothing and tells nobody.
         if deleting, Self.value(in: root, at: pointer) == nil, !Self.holdsExplicitNull(root, pointer) { return }
-        let total = byteCount(afterWriting: value, at: pointer)
+        let total = size(afterWriting: value, at: pointer)
         let next = try Self.writing(root, pointer.segments[...], deleting ? nil : value, path: label, depth: 0)
-        byteCount = total ?? Self.size(next)
+        size = total
         commit(next, at: pointer)
     }
 

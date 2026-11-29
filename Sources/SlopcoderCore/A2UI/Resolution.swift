@@ -628,7 +628,7 @@ public final class A2UINodeResolver {
         let model = surface.components.get(componentId)
         let state: A2UINodeState
         let type = model?.type
-        if ancestry.contains(key) || ancestry.count > A2UILimits.maxDepth {
+        if ancestry.contains(key) || ancestry.count > A2UILimits.maxResolvedDepth {
             state = .cyclic
             report(A2UIError(.validation, "Component '\(componentId)' repeats an ancestor at '\(scope.path)'.", code: "CYCLIC_REFERENCE"))
         } else if let model {

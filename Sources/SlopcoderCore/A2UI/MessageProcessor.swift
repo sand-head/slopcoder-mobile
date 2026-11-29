@@ -11,19 +11,24 @@
 import Foundation
 
 /// Bounds on what one agent may send, each a validation error when crossed.
+///
+/// The C# core's `A2uiLimits`, number for number and unit for unit: the
+/// phone folds what the server validated, so a surface the server accepted
+/// must never be too big here.
 public struct A2UIProcessingLimits: Hashable, Sendable {
-    /// Bytes of a message handed over as text (`process(text:)`).
-    public var maxMessageBytes = 2_000_000
+    /// UTF-16 units of a message handed over as text (`process(text:)`).
+    public var maxMessageChars = 4 * 1024 * 1024
     /// Components one surface may hold.
-    public var maxComponentsPerSurface = 5_000
+    public var maxComponentsPerSurface = 10_000
     /// JSON nesting per message, the component graph's depth and call nesting.
     public var maxDepth = A2UILimits.maxDepth
-    /// Code points in any one string in a message.
-    public var maxStringLength = 200_000
-    /// Bytes of a surface's data model, serialized.
-    public var maxDataModelBytes = 2_000_000
+    /// UTF-16 units of any one string in a message.
+    public var maxStringLength = 1024 * 1024
+    /// A surface's data model, as `DataModel.size` counts it (UTF-16 units of
+    /// its compact JSON, about), a running total.
+    public var maxDataModelChars = 8 * 1024 * 1024
     /// Surfaces alive at once.
-    public var maxSurfaces = 1_000
+    public var maxSurfaces = 10_000
 
     public init() {}
 }
@@ -155,8 +160,8 @@ public final class A2UIMessageProcessor {
     /// refusals, as `process(_:)` does.
     @discardableResult
     public func process(text: String, validation: A2UIValidationConfig?? = nil, stopAtFirstError: Bool = false) -> [A2UIError] {
-        guard text.utf8.count <= options.limits.maxMessageBytes else {
-            return [report(A2UIError(.validation, "The payload is larger than \(options.limits.maxMessageBytes) bytes.", surfaceId: ""))]
+        guard text.utf16.count <= options.limits.maxMessageChars else {
+            return [report(A2UIError(.validation, "The payload is longer than \(options.limits.maxMessageChars) characters.", surfaceId: ""))]
         }
         guard let payload = JSONValue.parse(text) else {
             return [report(A2UIError(.parse, "The payload is not valid JSON.", surfaceId: ""))]
@@ -324,10 +329,11 @@ public final class A2UIMessageProcessor {
         var stack: [(JSONValue, String)] = [(message, "")]
         while let (value, path) = stack.popLast() {
             switch value {
-            case .string(let text) where text.utf8.count > limit && text.unicodeScalars.count > limit: return path
+            // UTF-16 units, as the C# core counts; UTF-8 bytes never undercount them.
+            case .string(let text) where text.utf8.count > limit && text.utf16.count > limit: return path
             case .object(let object):
                 for (key, child) in object.entries {
-                    if key.utf8.count > limit { return path }
+                    if key.utf8.count > limit, key.utf16.count > limit { return path }
                     stack.append((child, path + "/" + A2UIPointer.escape(key)))
                 }
             case .array(let items):
@@ -612,11 +618,10 @@ public final class A2UIMessageProcessor {
         do {
             let pointer = try A2UIPointer.parse(path)
             // The surface's running total, not the size of the whole model.
-            let total = surface.dataModel.byteCount(afterWriting: value, at: pointer)
-                ?? surface.dataModel.byteCount + value.serialized().utf8.count + pointer.description.utf8.count
-            if total > options.limits.maxDataModelBytes, total > surface.dataModel.byteCount {
+            let total = surface.dataModel.size(afterWriting: value, at: pointer)
+            if total > options.limits.maxDataModelChars, total > surface.dataModel.size {
                 throw A2UIError(
-                    .validation, "The data model of surface '\(id)' would be larger than \(options.limits.maxDataModelBytes) bytes.",
+                    .validation, "The data model of surface '\(id)' would be about \(total) characters, over the limit of \(options.limits.maxDataModelChars).",
                     surfaceId: id, path: "/value"
                 )
             }
@@ -629,10 +634,10 @@ public final class A2UIMessageProcessor {
     }
 
     private func checkDataModelSize(_ value: JSONValue, surface: String) throws {
-        let size = value.serialized().utf8.count
-        if size > options.limits.maxDataModelBytes {
+        let size = DataModel.approximateSize(value)
+        if size > options.limits.maxDataModelChars {
             throw A2UIError(
-                .validation, "The data model of surface '\(surface)' would be larger than \(options.limits.maxDataModelBytes) bytes.",
+                .validation, "The data model of surface '\(surface)' would be about \(size) characters, over the limit of \(options.limits.maxDataModelChars).",
                 surfaceId: surface, path: "/value"
             )
         }
