@@ -78,6 +78,11 @@ public final class SessionModel {
     public var directoryQuery = ""
 
     @ObservationIgnored private var commandsAsked = false
+    /// Where a surface's `openUrl` goes, once its scheme is allowed: the
+    /// app's own link handling, so a link to one of its screens opens there.
+    @ObservationIgnored public var openLink: (@MainActor (URL) -> Void)? {
+        didSet { store?.surfaces.openURL = openLink }
+    }
     @ObservationIgnored private let seam: @MainActor () -> Seam?
     @ObservationIgnored private let hub: @MainActor () -> SessionHub?
     @ObservationIgnored private let isActive: @MainActor () -> Bool
@@ -158,6 +163,7 @@ public final class SessionModel {
         options = nil
         let opened = storeSleep.map { SessionStore(seam: seam, hub: hub, id: sessionId, sleep: $0, isActive: isActive) }
             ?? SessionStore(seam: seam, hub: hub, id: sessionId, isActive: isActive)
+        opened.surfaces.openURL = openLink
         store = opened
         async let modelList = try? seam.models()
         async let facetList = try? seam.facets()

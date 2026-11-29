@@ -21,13 +21,16 @@ struct SessionScreen: View {
         let app = self.app
         let sessionId = self.sessionId
         SessionView(sessionId: sessionId, screen: kept.model {
-            SessionModel(
+            let made = SessionModel(
                 sessionId: sessionId,
                 seam: { app.seam },
                 hub: { app.hub },
                 isActive: { UIApplication.shared.applicationState == .active },
                 feedback: .haptics
             )
+            // A surface's openUrl, through the app's own link handling.
+            made.openLink = { url in _ = app.follow(url.absoluteString) }
+            return made
         })
     }
 }

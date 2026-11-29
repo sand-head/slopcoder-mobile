@@ -152,9 +152,59 @@ public final class StubServer: HTTPTransport, HubConnecting {
             // As on the server: there is nothing to steer once the turn is over.
             guard current.summary.status == .running else { return Self.missing }
             return answer(id, prompt: body?["prompt"].string, steering: true)
+        case ("POST", "surfaces", 2) where rest[1] == "messages":
+            return surfaceMessage(id, body)
+        case ("GET", "surfaces", 2):
+            // The stub's one surface never changes after it is made.
+            let known = rest[1] == StubWorld.surfaceId && current.events.contains { $0.kind == "SurfaceMessages" }
+            return json(SurfaceSnapshot(
+                surfaceId: rest[1], exists: known, revision: known ? 1 : 0,
+                messagesJson: known ? JSONValue.array([StubWorld.surfaceCreate]).serialized() : "[]"
+            ))
         default:
             return Self.missing
         }
+    }
+
+    /// A press: checked as far as a stub can (the surface, the revision, a
+    /// press at all), recorded as the user's turn, answered, closed. Anything
+    /// else a renderer sends is an error report, kept and forgotten.
+    private func surfaceMessage(_ id: String, _ body: JSONValue?) -> (Int, Data?, Delta?) {
+        guard let message = JSONValue.parse(body?["messageJson"].string ?? "") else {
+            return json(SurfaceMessageResult(accepted: false, code: "PARSE_ERROR", error: "The message is not JSON."))
+        }
+        guard case .object(let action)? = message["action"].object.map(JSONValue.object) else {
+            return json(SurfaceMessageResult(accepted: true, delivery: "recorded"))
+        }
+        guard action["surfaceId"] == .string(StubWorld.surfaceId), action["sourceComponentId"] == "go" else {
+            return json(SurfaceMessageResult(accepted: false, code: "INVALID_ACTION", error: "There is no such button on that surface."))
+        }
+        guard body?["revision"].int == 1 else {
+            return json(SurfaceMessageResult(accepted: false, code: "STALE_SURFACE", error: "The surface changed since it was drawn."))
+        }
+        let model = JSONValue.parse(body?["dataModelJson"].string ?? "") ?? [:]
+        let delta: Delta? = state.withLock { stored -> Delta? in
+            guard var session = stored.sessions[id] else { return nil }
+            let first = session.events.count
+            let at = Date().ISO8601Format()
+            let runs = model["runs"].string ?? A2UINumberText.interpolated(model["runs"])
+            let added = [
+                StubWorld.event(first, "SurfaceActionReceived", [
+                    "surfaceId": .string(StubWorld.surfaceId), "revision": 1, "sourceComponentId": "go", "actionName": "rerun",
+                    "label": .string(StubWorld.surfaceButton),
+                    "entered": [["field": .string(StubWorld.surfaceFieldLabel), "path": "/runs", "value": .string(runs)]],
+                    "leftAsFilled": 0, "contextJson": .string(action["context"]?.serialized() ?? "{}"),
+                    "answeredWait": false, "steered": false, "at": .string(at),
+                ]),
+                StubWorld.event(first + 1, "AssistantText", ["text": .string(StubWorld.reply), "at": .string(at)]),
+                StubWorld.event(first + 2, "TurnCompleted", ["durationMs": 900]),
+            ]
+            session.events += added
+            stored.sessions[id] = session
+            return Delta(sessionId: id, state: session.state, events: added)
+        }
+        guard delta != nil else { return Self.missing }
+        return (200, try? Wire.encode(SurfaceMessageResult(accepted: true, delivery: "started")), delta)
     }
 
     /// The prompt lands, the agent answers, the turn closes.

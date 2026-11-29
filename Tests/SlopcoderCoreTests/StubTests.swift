@@ -83,7 +83,8 @@ private let never: SessionHub.Sleep = { _ in try await Task.sleep(nanoseconds: 6
         #expect(model.running == false)
         #expect(model.store?.error == nil)
         let kinds = model.store?.items.map(\.kind) ?? []
-        #expect(kinds == [.user, .tool, .text, .note])
+        // The surface's own tool rows are hidden; the surface stands where it began.
+        #expect(kinds == [.user, .tool, .surface, .text, .note])
         #expect(model.store?.items.last { $0.kind == .text }?.text?.contains(StubWorld.lastWords) == true)
         #expect(model.store?.items.first { $0.kind == .tool }?.tool?.running == false)
         #expect(model.dials.modelLabel == "Claude Opus 5.5")
@@ -120,6 +121,38 @@ private let never: SessionHub.Sleep = { _ in try await Task.sleep(nanoseconds: 6
         #expect(added == [.user, .text, .note])
         #expect(model.store?.items.last { $0.kind == .user }?.text == "Run it fifty times to be sure.")
         #expect(model.store?.items.last { $0.kind == .text }?.text == StubWorld.reply)
+        everythingWasAnswered()
+        model.close()
+        hub.stop()
+    }
+
+    @Test func aPressOnTheStubsSurfaceIsTheUsersTurn() async throws {
+        let hub = try await hub()
+        let seam = seam()
+        let model = SessionModel(sessionId: StubWorld.idleId, seam: { seam }, hub: { hub }, storeSleep: never)
+        await model.open()
+        let surface = try #require(model.store?.items.compactMap(\.surface).first)
+        #expect(surface.status == .ready)
+        let tree = try #require(surface.tree)
+        #expect(A2UIPlainText.describe(tree) == "\(StubWorld.surfaceFieldLabel): 10\n[\(StubWorld.surfaceButton)]")
+
+        let field = try #require(tree.ordered.first { $0.componentId == "runs" })
+        model.surfaceInput(StubWorld.surfaceId, node: field.id, "50")
+        let go = try #require(tree.ordered.first { $0.componentId == "go" })
+        await model.press(StubWorld.surfaceId, node: go.id)
+
+        let sent = try #require(server.exchanges.last { $0.path.hasSuffix("/surfaces/messages") })
+        #expect(sent.body?["revision"] == 1)
+        #expect(JSONValue.parse(sent.body?["dataModelJson"].stringValue ?? "") == ["runs": "50"])
+        #expect(model.store?.items.compactMap(\.surface).first?.press.notice == "Sent. The agent is on it.")
+        // The press comes back as the user's turn, and the stub answers it.
+        #expect(await settled { model.store?.items.contains { $0.kind == .surfaceAction } == true })
+        guard case .surfaceAction(let press)? = model.store?.items.first(where: { $0.kind == .surfaceAction })?.body else {
+            Issue.record("no press in the transcript")
+            return
+        }
+        #expect(press.line == "pressed “\(StubWorld.surfaceButton)” on \(StubWorld.surfaceId) · \(StubWorld.surfaceFieldLabel) = 50")
+        #expect(await settled { model.store?.items.last { $0.kind == .text }?.text == StubWorld.reply })
         everythingWasAnswered()
         model.close()
         hub.stop()
