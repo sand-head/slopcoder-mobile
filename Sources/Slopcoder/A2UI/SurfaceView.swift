@@ -30,7 +30,16 @@ private struct SurfaceInlineKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct InsideToolCardKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    var insideToolCard: Bool {
+        get { self[InsideToolCardKey.self] }
+        set { self[InsideToolCardKey.self] = newValue }
+    }
+
     var surfaceDriver: SurfaceDriver {
         get { self[SurfaceDriverKey.self] }
         set { self[SurfaceDriverKey.self] = newValue }

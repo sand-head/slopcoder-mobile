@@ -268,3 +268,58 @@ public enum CanonicalJSON {
         out += "\""
     }
 }
+
+/// Tool cards resolved for drawing: the adapter's surface, resolved once per
+/// distinct component list with `A2UIOneShot` and kept, most recently used
+/// last. State is data: a card whose components are unchanged — a call that
+/// was running and has finished — gets the same tree back with its state set,
+/// so its nodes keep their ids and the views drawn from them keep their own
+/// state (opened, "show more", the peek sheet). A changed card is a new
+/// surface, resolved afresh.
+@MainActor
+public final class ToolCardSurfaces {
+    public static let shared = ToolCardSurfaces()
+
+    public static let surfaceId = "tool-card"
+    public let capacity: Int
+    private var trees: [String: (tree: A2UIResolvedSurface, used: Int)] = [:]
+    private var clock = 0
+    /// How many surfaces have been resolved (for tests: a hit resolves nothing).
+    public private(set) var resolutions = 0
+
+    public init(capacity: Int = 512) {
+        self.capacity = max(1, capacity)
+    }
+
+    /// The card as a resolved tree in `state`, or nil if it would not resolve.
+    public func tree(_ card: ToolCard, state: ToolCardState) -> A2UIResolvedSurface? {
+        let surface = ToolCardSurface.from(card, state: state, surfaceId: Self.surfaceId)
+        let key = ToolCardSurface.components(surface) ?? surface
+        clock += 1
+        if let hit = trees[key] {
+            trees[key] = (hit.tree, clock)
+            return Self.setting(state, in: hit.tree)
+        }
+        resolutions += 1
+        let result = A2UIOneShot.resolve(JSONValue.parse(surface) ?? .null, catalogs: A2UITranscriptCatalog.withBasic)
+        guard let tree = result.tree, tree.root != nil else { return nil }
+        trees[key] = (tree, clock)
+        if trees.count > capacity, let oldest = trees.min(by: { $0.value.used < $1.value.used })?.key { trees[oldest] = nil }
+        return Self.setting(state, in: tree)
+    }
+
+    /// The tree with its card's `state` (the one binding to `/state`) read as
+    /// `state`: the state update, applied to the value.
+    static func setting(_ state: ToolCardState, in tree: A2UIResolvedSurface) -> A2UIResolvedSurface {
+        guard let rootId = tree.root, var root = tree.nodes[rootId], root.type == "ToolCard",
+              let index = root.props.firstIndex(where: { $0.name == "state" }),
+              case .binding(var binding) = root.props[index].value
+        else { return tree }
+        if binding.value == .string(state.rawValue) { return tree }
+        binding.value = .string(state.rawValue)
+        root.props[index] = A2UIField("state", .binding(binding))
+        var next = tree
+        next.nodes[rootId] = root
+        return next
+    }
+}

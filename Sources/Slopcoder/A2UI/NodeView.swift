@@ -11,12 +11,15 @@ import SwiftUI
 struct A2UINodeView: View {
     let id: A2UINodeID
     let tree: A2UIResolvedSurface
+    /// Inside a tool card the card spaces its blocks; elsewhere each leaf
+    /// carries the guide's margin.
+    @Environment(\.insideToolCard) private var insideToolCard
 
     var body: some View {
         if let node = tree.nodes[id] {
             // `hidden` hides it from assistive technology only; it still draws.
             component(node)
-                .padding(SurfaceLayout.carriesMargin(node.type) ? SurfaceLayout.leafMargin : 0)
+                .padding(SurfaceLayout.carriesMargin(node.type) && !insideToolCard && node.type != "ToolCard" ? SurfaceLayout.leafMargin : 0)
                 .modifier(SurfaceAccessibilityModifier(attributes: SurfaceAccessibility(node)))
         }
     }
@@ -35,6 +38,14 @@ struct A2UINodeView: View {
     }
 
     @ViewBuilder private func known(_ node: A2UINode) -> some View {
+        if node.isTranscriptComponent {
+            TranscriptComponent(node: node, tree: tree)
+        } else {
+            basic(node)
+        }
+    }
+
+    @ViewBuilder private func basic(_ node: A2UINode) -> some View {
         switch node.type {
         case "Text": SurfaceText(node: node)
         case "Image": SurfaceImage(node: node)
@@ -55,8 +66,7 @@ struct A2UINodeView: View {
         case "ChoicePicker": SurfaceChoicePicker(node: node)
         case "Slider": SurfaceSliderInput(node: node)
         default:
-            // A catalog this build has components for but no drawing (the
-            // transcript catalog, before its components land here): its children.
+            // A catalog this build knows but does not draw: its children.
             SurfaceColumn(node: node, tree: tree)
         }
     }

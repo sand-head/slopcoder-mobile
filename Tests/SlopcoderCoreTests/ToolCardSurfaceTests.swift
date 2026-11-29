@@ -107,3 +107,43 @@ private func card(_ fixture: JSONValue, proposal: Bool) -> ToolCard {
         #expect(CanonicalJSON.serialize(["n": 3, "list": [1, true, .null]]) == #"{"n":3,"list":[1,true,null]}"#)
     }
 }
+
+@MainActor
+@Suite struct ToolCardSurfaceCacheTests {
+    func state(_ tree: A2UIResolvedSurface?) -> JSONValue? {
+        guard case .binding(let binding)? = tree?.rootNode?.prop("state") else { return nil }
+        return binding.value
+    }
+
+    @Test func aFinishedCallKeepsItsNodesAndAChangedCardIsNew() throws {
+        let cache = ToolCardSurfaces()
+        let card = buildToolCard("run_bash", inputJson: #"{"command":"swift test"}"#, result: "ok\nall good", isError: false)
+        let running = try #require(cache.tree(card, state: .running))
+        let ok = try #require(cache.tree(card, state: .ok))
+        #expect(cache.resolutions == 1)
+        #expect(state(running) == "running" && state(ok) == "ok")
+        // The same nodes, so the views drawn from them keep what they hold.
+        #expect(Set(running.nodes.keys) == Set(ok.nodes.keys))
+        #expect(running.rootNode?.children == ok.rootNode?.children)
+        // A body evaluated again: the same tree, nothing resolved.
+        #expect(cache.tree(card, state: .ok) == ok)
+        #expect(cache.resolutions == 1)
+
+        let changed = buildToolCard("run_bash", inputJson: #"{"command":"swift test"}"#, result: "different", isError: false)
+        let other = try #require(cache.tree(changed, state: .ok))
+        #expect(cache.resolutions == 2)
+        #expect(Set(other.nodes.keys).isDisjoint(with: Set(ok.nodes.keys)))
+    }
+
+    @Test func aBareCardIsABasicColumn() throws {
+        let card = buildToolCard(
+            "publish_artifact", inputJson: #"{"slug":"report","title":"Report"}"#,
+            result: #"{"id":"0199aa00-0000-7000-8000-0000000000a1","slug":"report","kind":"markdown","size":1200}"#, isError: false
+        )
+        let tree = try #require(ToolCardSurfaces().tree(card, state: .ok))
+        if card.bare {
+            #expect(tree.rootNode?.type == "Column")
+            #expect(tree.rootNode?.catalogId == A2UISchemas.basicCatalogId)
+        }
+    }
+}

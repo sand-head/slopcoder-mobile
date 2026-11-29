@@ -237,7 +237,7 @@ struct TranscriptRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         case .tool(let tool):
-            ToolCardView(
+            ToolCardSurfaceView(
                 card: buildToolCard(tool.name, inputJson: tool.input, result: tool.result, isError: tool.isError, images: tool.images),
                 state: tool.running ? .running : tool.isError ? .failed : .ok
             )
@@ -544,7 +544,7 @@ private struct ApprovalCard: View {
 
             // Everything open: the question is whether to authorize this, and a
             // body behind a chevron is a body nobody read.
-            ToolCardView(card: buildProposalCard(approval.toolName, inputJson: approval.input), state: .pending, forceOpen: true)
+            ToolCardSurfaceView(card: buildProposalCard(approval.toolName, inputJson: approval.input), state: .pending, forceOpen: true)
 
             // For a tool that posts to a forge: exactly what approving it would
             // post, in full, as text. The evidence the verdict rests on.

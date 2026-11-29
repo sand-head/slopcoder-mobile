@@ -139,7 +139,7 @@ private struct TailRow: View {
         case .text(let text):
             Prose(SubSessionPresentation.clipped(text.text), size: .small)
         case .tool(let tool):
-            ToolCardView(
+            ToolCardSurfaceView(
                 card: buildToolCard(tool.name, inputJson: tool.input, result: tool.result, isError: tool.isError, images: tool.images),
                 state: tool.running ? .running : tool.isError ? .failed : .ok
             )
