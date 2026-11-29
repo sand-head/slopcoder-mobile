@@ -19,6 +19,8 @@ public enum ItemKind: String, Sendable {
     case subsessionReply = "subsession-reply"
     case chatMention = "chat-mention"
     case directMessage = "direct-message"
+    case surface
+    case surfaceAction = "surface-action"
 }
 
 public struct PlanStep: Hashable, Sendable, Decodable {
@@ -271,6 +273,114 @@ public struct DirectMessageItem: Hashable, Sendable {
 }
 
 /// One thing the transcript draws.
+/// An A2UI surface the agent put in the transcript, at the place its first
+/// `SurfaceMessages` event stands. The fold knows only its id and revision;
+/// the session's `SurfaceBook` fills in what it resolves to, so the item stays
+/// a value: two items are equal when they draw the same thing.
+public struct SurfaceItem: Hashable, Sendable {
+    public enum Status: Hashable, Sendable {
+        /// The surface began before the loaded window, and its state is being fetched.
+        case loading
+        case ready
+        /// It cannot be drawn: deleted, or the server could not say what it was.
+        case unavailable
+    }
+
+    public var surfaceId: String
+    /// The server's revision of what is drawn — what a press must name; -1 once deleted.
+    public var revision: Int
+    public var tree: A2UIResolvedSurface?
+    public var status: Status
+    public var press: SurfacePress
+
+    public var deleted: Bool { revision == -1 }
+
+    public init(surfaceId: String, revision: Int, tree: A2UIResolvedSurface? = nil, status: Status = .loading, press: SurfacePress = SurfacePress()) {
+        self.surfaceId = surfaceId
+        self.revision = revision
+        self.tree = tree
+        self.status = status
+        self.press = press
+    }
+}
+
+/// Where the last press on a surface stands.
+public struct SurfacePress: Hashable, Sendable {
+    /// A press is on its way; pressing again waits.
+    public var sending: Bool
+    /// What became of it, in words for the person; nil before any press.
+    public var notice: String?
+    /// The server refused it (or it never arrived), so nothing was recorded.
+    public var failed: Bool
+
+    public init(sending: Bool = false, notice: String? = nil, failed: Bool = false) {
+        self.sending = sending
+        self.notice = notice
+        self.failed = failed
+    }
+}
+
+/// A value typed into a surface's input, as the server labelled it.
+public struct SurfaceEnteredValue: Hashable, Sendable {
+    public var field: String
+    public var path: String
+    public var value: String
+
+    public init(field: String, path: String, value: String) {
+        self.field = field
+        self.path = path
+        self.value = value
+    }
+}
+
+/// A press on a surface, recorded as the user's own turn.
+public struct SurfaceActionItem: Hashable, Sendable {
+    public var surfaceId: String
+    public var revision: Int
+    public var sourceComponentId: String
+    public var actionName: String
+    /// What the pressed component showed, resolved by the server.
+    public var label: String
+    public var userMessage: String?
+    public var entered: [SurfaceEnteredValue]
+    public var leftAsFilled: Int
+    /// It answered a waiting `render_ui`.
+    public var answeredWait: Bool
+    /// It reached a running turn, like steering.
+    public var steered: Bool
+
+    public init(
+        surfaceId: String, revision: Int, sourceComponentId: String, actionName: String, label: String, userMessage: String?,
+        entered: [SurfaceEnteredValue], leftAsFilled: Int, answeredWait: Bool, steered: Bool
+    ) {
+        self.surfaceId = surfaceId
+        self.revision = revision
+        self.sourceComponentId = sourceComponentId
+        self.actionName = actionName
+        self.label = label
+        self.userMessage = userMessage
+        self.entered = entered
+        self.leftAsFilled = leftAsFilled
+        self.answeredWait = answeredWait
+        self.steered = steered
+    }
+
+    /// `pressed “Deploy to staging” on deploy · Release note = after 5pm`, as
+    /// the server's `SurfaceActionMessage.Line` words it.
+    public var line: String {
+        func clip(_ text: String, _ limit: Int) -> String {
+            let flat = text.replacingOccurrences(of: "\r\n", with: " ").replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
+            if flat.jsLength <= limit { return flat }
+            return limit <= 1 ? "…" : "\(flat.utf16Prefix(limit - 1))…"
+        }
+        var line = "pressed “\(clip(label, 80))” on \(surfaceId)"
+        if !entered.isEmpty {
+            line += " · " + entered.map { "\(clip($0.field, 40)) = \(clip($0.value, 40))" }.joined(separator: ", ")
+        }
+        return line
+    }
+}
+
 public struct Item: Hashable, Sendable, Identifiable {
     public enum Body: Hashable, Sendable {
         case user(UserItem)
@@ -288,6 +398,8 @@ public struct Item: Hashable, Sendable, Identifiable {
         case subsessionReply(SubSessionReplyItem)
         case chatMention(ChatMentionItem)
         case directMessage(DirectMessageItem)
+        case surface(SurfaceItem)
+        case surfaceAction(SurfaceActionItem)
     }
 
     public var key: String
@@ -317,7 +429,14 @@ public struct Item: Hashable, Sendable, Identifiable {
         case .subsessionReply: return .subsessionReply
         case .chatMention: return .chatMention
         case .directMessage: return .directMessage
+        case .surface: return .surface
+        case .surfaceAction: return .surfaceAction
         }
+    }
+
+    public var surface: SurfaceItem? {
+        if case .surface(let value) = body { return value }
+        return nil
     }
 
     public var tool: ToolItem? {
@@ -344,6 +463,7 @@ public struct Item: Hashable, Sendable, Identifiable {
     public var text: String? {
         switch body {
         case .user(let value): return value.text
+        case .surfaceAction(let value): return value.line
         case .text(let value), .think(let value): return value.text
         default: return nil
         }
@@ -361,7 +481,11 @@ public struct Item: Hashable, Sendable, Identifiable {
 /// These two tools render as their own thing — the plan checklist, the question
 /// card — so their tool rows are noise. A *failed* call still shows, because
 /// then the row is the only evidence.
-private let foldedTools: Set<String> = ["update_plan", "ask_user_question"]
+private let foldedTools: Set<String> = [
+    "update_plan", "ask_user_question",
+    // A surface draws itself from `SurfaceMessages`; its tool rows are cosmetic.
+    "render_ui", "ui_catalog", "mcp__slopcoder__render_ui", "mcp__slopcoder__ui_catalog",
+]
 
 /// `ThinkingLevel`'s numbers, as the TUI and the export word them.
 private let effortWords = ["off", "low", "medium", "high", "max"]
@@ -406,6 +530,8 @@ public struct TranscriptFolder: Sendable {
     /// value is the slot in `all`, not the item.
     private var openTools: [String: Int] = [:]
     private var directMessages: Set<String> = []
+    /// Each surface's item, by surface id: placed at its first event, updated in place.
+    private var surfaces: [String: Int] = [:]
 
     /// Bumped whenever an item is added or replaced, and never otherwise.
     ///
@@ -422,6 +548,7 @@ public struct TranscriptFolder: Sendable {
         processed = 0
         openTools.removeAll()
         directMessages.removeAll()
+        surfaces.removeAll()
         revision += 1
     }
 
@@ -642,6 +769,45 @@ public struct TranscriptFolder: Sendable {
                 sender: str("sender"),
                 text: str("text"),
                 interjected: payload["interjected"] == .bool(true)
+            ))))
+
+        // A surface is one item, keyed by its id and standing where it first
+        // appeared; later messages for it change that item. Only the root
+        // session's own stream carries them.
+        case "SurfaceMessages":
+            guard sub == nil else { break }
+            let surfaceId = str("surfaceId")
+            if surfaceId.isEmpty { break }
+            let revision = payload["revision"].int ?? 0
+            if let slot = surfaces[surfaceId], case .surface(var surface) = all[slot].body {
+                if surface.revision == revision { break }
+                surface.revision = revision
+                var replaced = all[slot]
+                replaced.body = .surface(surface)
+                replace(slot, replaced)
+            } else {
+                let made = Item(key: "surface:\(surfaceId)", ordinal: envelope.ordinal, at: rawAt, sub: nil, body: .surface(SurfaceItem(
+                    surfaceId: surfaceId, revision: revision
+                )))
+                surfaces[surfaceId] = add(made)
+            }
+
+        case "SurfaceActionReceived":
+            guard sub == nil else { break }
+            let userMessage = payload["userMessage"].string
+            add(item(.surfaceAction(SurfaceActionItem(
+                surfaceId: str("surfaceId"),
+                revision: payload["revision"].intValue,
+                sourceComponentId: str("sourceComponentId"),
+                actionName: str("actionName"),
+                label: str("label"),
+                userMessage: userMessage?.isEmpty == false ? userMessage : nil,
+                entered: payload["entered"].arrayValue.map {
+                    SurfaceEnteredValue(field: $0["field"].stringValue, path: $0["path"].stringValue, value: $0["value"].stringValue)
+                },
+                leftAsFilled: payload["leftAsFilled"].intValue,
+                answeredWait: payload["answeredWait"] == .bool(true),
+                steered: payload["steered"] == .bool(true)
             ))))
 
         // Like a reply: nobody typed it, so it is never drawn as a prompt.

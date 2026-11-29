@@ -372,6 +372,81 @@ public final class SessionModel {
         Task { _ = try? await seam?.answer(sessionId, ResolveQuestionRequest(requestId: requestId, answers: answers)) }
     }
 
+    // MARK: surfaces
+
+    /// Surfaces a `render_ui` call is waiting on.
+    public var pendingSurfaceIds: [String] { state?.pendingSurfaceIds ?? [] }
+
+    /// Whether a press can go anywhere: an archived session's surfaces are
+    /// closed, and a sub-session's are its parent's agent's business.
+    public var canPress: Bool { !archived && !parentDriven }
+
+    /// What the person typed or chose in a surface input, written through its
+    /// binding. Returns what changed, for the dependants to redraw.
+    @discardableResult
+    public func surfaceInput(_ surfaceId: String, node: A2UINodeID, _ value: JSONValue) -> A2UIChangeSet? {
+        guard let store else { return nil }
+        let changes = store.surfaces.write(surfaceId, node: node, value)
+        if changes?.isEmpty == false { store.surfacesChanged() }
+        return changes
+    }
+
+    /// A press on a surface: the dispatcher's envelope, sent and answered. Not
+    /// fire-and-forget — the surface says where it stands, and a second press
+    /// waits for the first.
+    public func press(_ surfaceId: String, node: A2UINodeID) async {
+        guard let store, canPress, !store.surfaces.pressState(surfaceId).sending else { return }
+        let book = store.surfaces
+        guard let press = book.press(surfaceId, node: node) else {
+            store.surfacesChanged()
+            return
+        }
+        guard let seam = seam() else {
+            book.setPress(surfaceId, SurfacePressWords.offline)
+            store.surfacesChanged()
+            return
+        }
+        feedback.confirm()
+        book.setPress(surfaceId, SurfacePress(sending: true, notice: "Sending…"))
+        store.surfacesChanged()
+        let next: SurfacePress
+        do {
+            if let result = try await seam.sendSurfaceMessage(sessionId, press.request) {
+                next = SurfacePressWords.notice(result)
+                if result.accepted, result.delivery == "queued" { queuedPresses[surfaceId] = store.state?.nextOrdinal ?? 0 }
+            } else {
+                next = SurfacePressWords.unsupported
+            }
+        } catch is OfflineError {
+            next = SurfacePressWords.offline
+        } catch {
+            next = SurfacePress(notice: "Not sent: \(describe(error))", failed: true)
+        }
+        if next.failed { feedback.error() }
+        book.setPress(surfaceId, next)
+        store.surfacesChanged()
+    }
+
+    /// Presses the server held for an Antigravity turn, by surface, with the
+    /// ordinal the scrollback had reached: if that turn ends with no record of
+    /// the press after it, the press was dropped.
+    @ObservationIgnored private var queuedPresses: [String: Int] = [:]
+
+    /// Called as the session changes: a held press whose turn ended unrecorded
+    /// is said to be undelivered.
+    public func settleQueuedPresses() {
+        guard let store, !queuedPresses.isEmpty, !running else { return }
+        for (surfaceId, from) in queuedPresses {
+            let recorded = store.items.contains { item in
+                guard case .surfaceAction(let action) = item.body else { return false }
+                return action.surfaceId == surfaceId && item.ordinal >= from
+            }
+            if !recorded { store.surfaces.setPress(surfaceId, SurfacePressWords.notDelivered) }
+            queuedPresses[surfaceId] = nil
+        }
+        store.surfacesChanged()
+    }
+
     /// The list keeps the reader on the row they were reading while the page
     /// arrives above it.
     public func loadEarlier() {

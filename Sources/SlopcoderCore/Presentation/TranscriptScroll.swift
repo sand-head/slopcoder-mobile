@@ -234,19 +234,27 @@ public struct RowCircumstances: Equatable, Sendable {
     public var mentions: [SubSessionMention]
     public var pendingApprovals: [String]
     public var pendingQuestions: [String]
+    /// Surfaces a `render_ui` call is waiting on.
+    public var pendingSurfaces: [String]
+    /// Whether a press can be sent: online, not archived, not a sub-session's tail.
+    public var canPress: Bool
 
     public init(
         parentDriven: Bool = false,
         roster: [SubSessionInfo] = [],
         mentions: [SubSessionMention] = [],
         pendingApprovals: [String] = [],
-        pendingQuestions: [String] = []
+        pendingQuestions: [String] = [],
+        pendingSurfaces: [String] = [],
+        canPress: Bool = true
     ) {
         self.parentDriven = parentDriven
         self.roster = roster
         self.mentions = mentions
         self.pendingApprovals = pendingApprovals
         self.pendingQuestions = pendingQuestions
+        self.pendingSurfaces = pendingSurfaces
+        self.canPress = canPress
     }
 }
 
@@ -259,6 +267,7 @@ public struct RowReads: OptionSet, Hashable, Sendable {
     public static let mentions = RowReads(rawValue: 4)
     public static let approvals = RowReads(rawValue: 8)
     public static let questions = RowReads(rawValue: 16)
+    public static let surfaces = RowReads(rawValue: 32)
 
     /// The parts of the circumstances that differ between two.
     public static func changed(_ a: RowCircumstances, _ b: RowCircumstances) -> RowReads {
@@ -268,6 +277,7 @@ public struct RowReads: OptionSet, Hashable, Sendable {
         if a.mentions != b.mentions { changed.insert(.mentions) }
         if a.pendingApprovals != b.pendingApprovals { changed.insert(.approvals) }
         if a.pendingQuestions != b.pendingQuestions { changed.insert(.questions) }
+        if a.pendingSurfaces != b.pendingSurfaces || a.canPress != b.canPress { changed.insert(.surfaces) }
         return changed
     }
 }
@@ -283,6 +293,7 @@ extension Item {
         case .approval: return .approvals
         case .question: return .questions
         case .subsession: return .roster
+        case .surface: return .surfaces
         default: return []
         }
     }
