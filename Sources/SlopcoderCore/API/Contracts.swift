@@ -1148,16 +1148,23 @@ public struct ResolveApprovalRequest: Codable, Hashable, Sendable {
 public struct UserQuestion: Codable, Hashable, Sendable {
     public var text: String
     public var options: [String]
+    /// Still sent (always true from new servers), and ignored: every question
+    /// has a fill-in-the-blank, whatever old scrollback says.
     public var allowFreeText: Bool
+    /// Any number of the options may be chosen, not at most one. Absent from
+    /// older servers, which means false.
+    public var multiSelect: Bool
 
     public init(
         text: String = "",
         options: [String] = [],
-        allowFreeText: Bool = false
+        allowFreeText: Bool = false,
+        multiSelect: Bool = false
     ) {
         self.text = text
         self.options = options
         self.allowFreeText = allowFreeText
+        self.multiSelect = multiSelect
     }
 
     public init(from decoder: Decoder) throws {
@@ -1165,26 +1172,42 @@ public struct UserQuestion: Codable, Hashable, Sendable {
         text = c.lenient(.text) ?? ""
         options = c.lenient(.options) ?? []
         allowFreeText = c.lenient(.allowFreeText) ?? false
+        multiSelect = c.lenient(.multiSelect) ?? false
     }
 }
 
 public struct UserQuestionAnswer: Codable, Hashable, Sendable {
     public var question: String
+    /// Always present and human-readable: what an older server reads.
     public var answer: String
+    /// The options chosen, verbatim, in the question's option order. Nil from
+    /// older clients and servers.
+    public var selected: [String]?
+    /// What was written in the blank. Nil from older clients and servers.
+    public var freeText: String?
 
     public init(
         question: String = "",
-        answer: String = ""
+        answer: String = "",
+        selected: [String]? = nil,
+        freeText: String? = nil
     ) {
         self.question = question
         self.answer = answer
+        self.selected = selected
+        self.freeText = freeText
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         question = c.lenient(.question) ?? ""
         answer = c.lenient(.answer) ?? ""
+        selected = c.lenient(.selected)
+        freeText = c.lenient(.freeText)
     }
+
+    /// Whether it says which options and what text, rather than only `answer`.
+    public var isStructured: Bool { selected != nil || freeText != nil }
 }
 
 public struct ResolveQuestionRequest: Codable, Hashable, Sendable {

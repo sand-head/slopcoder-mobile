@@ -314,7 +314,12 @@ public final class Seam: Sendable {
         // A dismissal is `answers: null`, said out loud rather than left out.
         var body: [String: JSONValue] = ["requestId": .string(request.requestId), "answers": .null]
         if let answers = request.answers {
-            body["answers"] = .array(answers.map { ["question": .string($0.question), "answer": .string($0.answer)] })
+            body["answers"] = .array(answers.map { given in
+                var answer: JSONObject = ["question": .string(given.question), "answer": .string(given.answer)]
+                if let selected = given.selected { answer["selected"] = .array(selected.map(JSONValue.string)) }
+                if let freeText = given.freeText { answer["freeText"] = .string(freeText) }
+                return .object(answer)
+            })
         }
         return try await post("api/seam/sessions/\(id)/questions", JSONValue.object(JSONObject(body)))
     }

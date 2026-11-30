@@ -481,6 +481,17 @@ private func image(_ key: String) -> PendingImage {
         server.finish(model)
     }
 
+    @Test func anAnswerSendsWhatWasChosenAndWritten() async throws {
+        let server = SessionServer()
+        let model = try await server.model()
+        model.answer("q1", [UserQuestionAnswer(question: "Which?", answer: "a, b; and c", selected: ["a", "b"], freeText: "and c")])
+        #expect(await settled { server.calls("/questions").count == 1 })
+        #expect(server.body("/questions") == ["requestId": "q1", "answers": [
+            ["question": "Which?", "answer": "a, b; and c", "selected": ["a", "b"], "freeText": "and c"],
+        ]])
+        server.finish(model)
+    }
+
     @Test func addsARepositoryOrSaysWhyNot() async throws {
         let server = SessionServer()
         server.answers = [("/workspace/repos", 200, #"{"value":"That is not a git URL."}"#)]
