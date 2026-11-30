@@ -300,6 +300,49 @@ public struct SurfaceErrorReports: Sendable {
     }
 }
 
+/// A press the server held (`queued`) until the running turn ends. The server
+/// says nothing more about it (docs/a2ui.md, "Lifetime"): it was delivered if
+/// and only if a `SurfaceActionReceived` for it — same surface, component and
+/// context, neither steered nor answering a wait — appears after it; if the
+/// session goes idle with no such event, it was not.
+public struct QueuedPress: Hashable, Sendable {
+    public var surfaceId: String
+    public var componentId: String
+    public var context: JSONValue
+    /// The scrollback's next ordinal when the press was answered: the event, if any, comes at or after it.
+    public var from: Int
+
+    public init(surfaceId: String, componentId: String, context: JSONValue, from: Int) {
+        self.surfaceId = surfaceId
+        self.componentId = componentId
+        self.context = context
+        self.from = from
+    }
+
+    /// Each held press, in the order pressed, matched to its own event; two
+    /// held in one turn start two turns, matched by what they carry, not by timing.
+    public static func settle(_ queued: [QueuedPress], items: [Item], running: Bool) -> (delivered: [QueuedPress], undelivered: [QueuedPress], waiting: [QueuedPress]) {
+        var used = Set<Int>()
+        var delivered: [QueuedPress] = [], undelivered: [QueuedPress] = [], waiting: [QueuedPress] = []
+        for press in queued {
+            let match = items.firstIndex { item in
+                guard !used.contains(item.ordinal), item.ordinal >= press.from, case .surfaceAction(let action) = item.body else { return false }
+                return !action.steered && !action.answeredWait && action.surfaceId == press.surfaceId
+                    && action.sourceComponentId == press.componentId && (action.context ?? [:]) == press.context
+            }
+            if let match {
+                used.insert(items[match].ordinal)
+                delivered.append(press)
+            } else if running {
+                waiting.append(press)
+            } else {
+                undelivered.append(press)
+            }
+        }
+        return (delivered, undelivered, waiting)
+    }
+}
+
 /// The links a surface may open: the server's markdown allow-list
 /// (`SafeLinks.IsAllowed`) without relative links, which mean nothing here.
 public enum SurfaceLinks {
@@ -332,6 +375,11 @@ public enum SurfacePressWords {
             return SurfacePress(notice: "This can no longer be used: it was removed, or the session is archived.", failed: true)
         case "BUSY":
             return SurfacePress(notice: "The session is between turns. Press again in a moment.", failed: true)
+        case "NOT_STARTED":
+            return SurfacePress(
+                notice: "Not sent: the session could not start a turn for it (often no usable model or connection). The transcript says why; fix that and press again.",
+                failed: true
+            )
         default:
             let why = result.error.flatMap { $0.isEmpty ? nil : $0 } ?? result.code ?? "no reason given"
             return SurfacePress(notice: "The server did not take this press: \(why)", failed: true)
@@ -340,5 +388,6 @@ public enum SurfacePressWords {
 
     public static let offline = SurfacePress(notice: "Not sent: the server could not be reached. Press again when you are back online.", failed: true)
     public static let unsupported = SurfacePress(notice: "Not sent: this server does not take presses.", failed: true)
-    public static let notDelivered = SurfacePress(notice: "Not delivered: the turn ended before it reached the agent. Press again.", failed: true)
+    public static let notDelivered = SurfacePress(notice: "Not delivered: the session stopped before it reached the agent. Press again.", failed: true)
+    public static let delivered = SurfacePress(notice: "Delivered: it started the next turn.")
 }

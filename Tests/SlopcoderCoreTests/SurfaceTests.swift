@@ -221,10 +221,80 @@ private func value(_ book: SurfaceBook, _ id: String = "form") -> String? {
         #expect(capped.take().count == SurfaceErrorReports.perSurface)
     }
 
+    @Test func aThirdPartysSurfaceAndItsPressesSayWhoseTheyAre() throws {
+        let recipe: JSONValue = ["version": "1.0", "createSurface": [
+            "surfaceId": "mcp:recipes:recipe-card", "catalogId": .string(basic),
+            "components": [["id": "root", "component": "Text", "text": "Soup"]],
+        ]]
+        var folder = TranscriptFolder()
+        let items = folder.fold([
+            envelope(0, "SurfaceMessages", [
+                "surfaceId": "mcp:recipes:recipe-card", "revision": 1, "source": "mcp:recipes/get_recipe",
+                "messagesJson": .string(JSONValue.array([recipe]).serialized()),
+            ]),
+            messages(1, revision: 1, [create]),
+            envelope(2, "SurfaceActionReceived", [
+                "surfaceId": "mcp:recipes:recipe-card", "revision": 1, "sourceComponentId": "cook", "actionName": "cook",
+                "label": "Cook it", "entered": [], "leftAsFilled": 0, "contextJson": #"{"dish":"Soup"}"#,
+                "answeredWait": false, "steered": false, "origin": "mcp:recipes/get_recipe",
+            ]),
+            pressed(3),
+        ])
+        let third = try #require(items[0].surface)
+        #expect(third.origin == SurfaceOrigin(server: "recipes", tool: "get_recipe"))
+        #expect(third.origin?.caption == "from MCP server recipes · tool get_recipe")
+        #expect(items[1].surface?.origin == nil)
+        guard case .surfaceAction(let press) = items[2].body, case .surfaceAction(let own) = items[3].body else {
+            Issue.record("no presses")
+            return
+        }
+        #expect(press.line == "pressed “Cook it” on mcp:recipes:recipe-card (from MCP server recipes)")
+        #expect(press.context == ["dish": "Soup"])
+        #expect(own.origin == nil && !own.line.contains("MCP"))
+
+        // The book keeps what the fold says about it.
+        let book = SurfaceBook()
+        book.ingest([envelope(0, "SurfaceMessages", [
+            "surfaceId": "mcp:recipes:recipe-card", "revision": 1, "source": "mcp:recipes/get_recipe",
+            "messagesJson": .string(JSONValue.array([recipe]).serialized()),
+        ])])
+        #expect(book.item("mcp:recipes:recipe-card", folded: third).origin == third.origin)
+
+        #expect(SurfaceOrigin("render_ui") == nil)
+        #expect(SurfaceOrigin("server") == nil)
+        #expect(SurfaceOrigin("mcp:/tool") == nil)
+        #expect(SurfaceOrigin("mcp:noslash") == nil)
+        #expect(SurfaceOrigin("mcp:a/b/c") == SurfaceOrigin(server: "a", tool: "b/c"))
+    }
+
+    @Test func aHeldPressIsDeliveredOnlyByItsOwnRecord() {
+        func press(_ ordinal: Int, component: String = "go", context: JSONValue = ["note": "a"], steered: Bool = false, answered: Bool = false) -> Item {
+            Item(key: "\(ordinal)", ordinal: ordinal, body: .surfaceAction(SurfaceActionItem(
+                surfaceId: "form", revision: 1, sourceComponentId: component, actionName: "deploy", label: "Go", userMessage: nil,
+                entered: [], leftAsFilled: 0, answeredWait: answered, steered: steered, context: context
+            )))
+        }
+        let first = QueuedPress(surfaceId: "form", componentId: "go", context: ["note": "a"], from: 10)
+        let second = QueuedPress(surfaceId: "form", componentId: "go", context: ["note": "b"], from: 10)
+        // Still running, nothing yet: waiting.
+        #expect(QueuedPress.settle([first], items: [], running: true).waiting == [first])
+        // A steered press, or one before it, is not its record.
+        let unrelated = [press(5), press(12, steered: true), press(13, answered: true), press(14, component: "other")]
+        #expect(QueuedPress.settle([first], items: unrelated, running: false).undelivered == [first])
+        // Two held presses, matched by what they carry, whatever the order of their records.
+        let both = QueuedPress.settle([first, second], items: [press(20, context: ["note": "b"]), press(30)], running: false)
+        #expect(both.delivered == [first, second] && both.undelivered.isEmpty)
+        // One record answers one press only.
+        let once = QueuedPress.settle([first, first], items: [press(20)], running: false)
+        #expect(once.delivered.count == 1 && once.undelivered.count == 1)
+    }
+
     @Test func refusalsAreSaidInWords() {
         #expect(SurfacePressWords.notice(SurfaceMessageResult(accepted: false, code: "STALE_SURFACE")).notice
             == "This changed since you saw it. Look it over and press again.")
         #expect(SurfacePressWords.notice(SurfaceMessageResult(accepted: true, delivery: "steered")).failed == false)
+        let notStarted = SurfacePressWords.notice(SurfaceMessageResult(accepted: false, code: "NOT_STARTED", error: "No usable model."))
+        #expect(notStarted.failed && notStarted.notice?.contains("could not start a turn") == true)
         #expect(SurfacePressWords.notice(SurfaceMessageResult(accepted: false, code: "INVALID_ACTION", error: "No such button.")).notice
             == "The server did not take this press: No such button.")
         #expect(SurfaceLinks.isAllowed(URL(string: "https://example.com/x")!))

@@ -98,7 +98,11 @@ public final class SessionStore {
         }
         rows = groupSubagents(items)
         if surfaces.hasErrors { onSurfaceErrors?(surfaces.takeErrors()) }
+        onPublished?()
     }
+
+    /// After the transcript or the surfaces changed.
+    @ObservationIgnored public var onPublished: (@MainActor () -> Void)?
 
     /// Hands on what the surfaces' renderer hit, as `error` messages to send.
     /// Unset, nothing is reported: a store only watched (a sub-session's card)
@@ -135,8 +139,11 @@ public final class SessionStore {
     public var pendingSurfaceIds: [String] { state?.pendingSurfaceIds ?? [] }
 
     private func publish(_ next: SessionState) {
-        if state != next { state = next }
+        let changed = state != next
+        if changed { state = next }
         publishItems()
+        // A change of state alone (a turn ending) is news too.
+        if changed { onPublished?() }
         let snapshot = accumulator.snapshot
         if live != snapshot { live = snapshot }
         let earlier = stream.firstOrdinal > 0

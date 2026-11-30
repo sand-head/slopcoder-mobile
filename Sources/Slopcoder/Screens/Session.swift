@@ -168,8 +168,6 @@ private struct SessionView: View {
         .safeAreaInset(edge: .top) { ConnectionBanner().padding(.horizontal, 10) }
         .safeAreaInset(edge: .bottom) { footer }
         .onChange(of: state?.pendingApprovalIds.count ?? 0) { _, _ in screen.approvalsChanged() }
-        // A press the server held for a turn is undelivered if that turn ends without it.
-        .onChange(of: screen.running) { _, _ in screen.settleQueuedPresses() }
     }
 
     private var jumpToLatest: some View {

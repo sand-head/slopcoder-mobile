@@ -273,6 +273,33 @@ public struct DirectMessageItem: Hashable, Sendable {
 }
 
 /// One thing the transcript draws.
+/// Who authored a surface that is not the agent's: an MCP server's tool, from
+/// `SurfaceMessages.source` or `SurfaceActionReceived.origin`
+/// (`mcp:<server>/<tool>`). A press on it is still the user's authorization,
+/// so the person must be able to see whose button it is.
+public struct SurfaceOrigin: Hashable, Sendable {
+    public var server: String
+    public var tool: String
+
+    public init(server: String, tool: String) {
+        self.server = server
+        self.tool = tool
+    }
+
+    /// `mcp:<server>/<tool>`, as the server's `McpAuthor` reads it; nil for the
+    /// agent's own (`render_ui`), `server`, or anything else.
+    public init?(_ source: String?) {
+        guard let source, source.hasPrefix("mcp:") else { return nil }
+        let rest = source.dropFirst(4)
+        guard let slash = rest.firstIndex(of: "/"), slash > rest.startIndex else { return nil }
+        server = String(rest[..<slash])
+        tool = String(rest[rest.index(after: slash)...])
+    }
+
+    /// "from MCP server recipes · tool get_recipe": the surface's attribution.
+    public var caption: String { "from MCP server \(server) · tool \(tool)" }
+}
+
 /// An A2UI surface the agent put in the transcript, at the place its first
 /// `SurfaceMessages` event stands. The fold knows only its id and revision;
 /// the session's `SurfaceBook` fills in what it resolves to, so the item stays
@@ -292,15 +319,21 @@ public struct SurfaceItem: Hashable, Sendable {
     public var tree: A2UIResolvedSurface?
     public var status: Status
     public var press: SurfacePress
+    /// An MCP tool's surface; nil for the agent's own.
+    public var origin: SurfaceOrigin?
 
     public var deleted: Bool { revision == -1 }
 
-    public init(surfaceId: String, revision: Int, tree: A2UIResolvedSurface? = nil, status: Status = .loading, press: SurfacePress = SurfacePress()) {
+    public init(
+        surfaceId: String, revision: Int, tree: A2UIResolvedSurface? = nil, status: Status = .loading, press: SurfacePress = SurfacePress(),
+        origin: SurfaceOrigin? = nil
+    ) {
         self.surfaceId = surfaceId
         self.revision = revision
         self.tree = tree
         self.status = status
         self.press = press
+        self.origin = origin
     }
 }
 
@@ -348,10 +381,15 @@ public struct SurfaceActionItem: Hashable, Sendable {
     public var answeredWait: Bool
     /// It reached a running turn, like steering.
     public var steered: Bool
+    /// The context the press carried, as the server resolved it.
+    public var context: JSONValue?
+    /// An MCP tool's surface; nil for the agent's own.
+    public var origin: SurfaceOrigin?
 
     public init(
         surfaceId: String, revision: Int, sourceComponentId: String, actionName: String, label: String, userMessage: String?,
-        entered: [SurfaceEnteredValue], leftAsFilled: Int, answeredWait: Bool, steered: Bool
+        entered: [SurfaceEnteredValue], leftAsFilled: Int, answeredWait: Bool, steered: Bool,
+        context: JSONValue? = nil, origin: SurfaceOrigin? = nil
     ) {
         self.surfaceId = surfaceId
         self.revision = revision
@@ -363,6 +401,8 @@ public struct SurfaceActionItem: Hashable, Sendable {
         self.leftAsFilled = leftAsFilled
         self.answeredWait = answeredWait
         self.steered = steered
+        self.context = context
+        self.origin = origin
     }
 
     /// `pressed “Deploy to staging” on deploy · Release note = after 5pm`, as
@@ -373,7 +413,7 @@ public struct SurfaceActionItem: Hashable, Sendable {
             if flat.jsLength <= limit { return flat }
             return limit <= 1 ? "…" : "\(flat.utf16Prefix(limit - 1))…"
         }
-        var line = "pressed “\(clip(label, 80))” on \(surfaceId)"
+        var line = "pressed “\(clip(label, 80))” on \(surfaceId)" + (origin.map { " (from MCP server \($0.server))" } ?? "")
         if !entered.isEmpty {
             line += " · " + entered.map { "\(clip($0.field, 40)) = \(clip($0.value, 40))" }.joined(separator: ", ")
         }
@@ -779,15 +819,17 @@ public struct TranscriptFolder: Sendable {
             let surfaceId = str("surfaceId")
             if surfaceId.isEmpty { break }
             let revision = payload["revision"].int ?? 0
+            let origin = SurfaceOrigin(payload["source"].string)
             if let slot = surfaces[surfaceId], case .surface(var surface) = all[slot].body {
-                if surface.revision == revision { break }
+                if surface.revision == revision, surface.origin == origin { break }
                 surface.revision = revision
+                surface.origin = origin
                 var replaced = all[slot]
                 replaced.body = .surface(surface)
                 replace(slot, replaced)
             } else {
                 let made = Item(key: "surface:\(surfaceId)", ordinal: envelope.ordinal, at: rawAt, sub: nil, body: .surface(SurfaceItem(
-                    surfaceId: surfaceId, revision: revision
+                    surfaceId: surfaceId, revision: revision, origin: origin
                 )))
                 surfaces[surfaceId] = add(made)
             }
@@ -807,7 +849,9 @@ public struct TranscriptFolder: Sendable {
                 },
                 leftAsFilled: payload["leftAsFilled"].intValue,
                 answeredWait: payload["answeredWait"] == .bool(true),
-                steered: payload["steered"] == .bool(true)
+                steered: payload["steered"] == .bool(true),
+                context: JSONValue.parse(payload["contextJson"].stringValue),
+                origin: SurfaceOrigin(payload["origin"].string)
             ))))
 
         // Like a reply: nobody typed it, so it is never drawn as a prompt.

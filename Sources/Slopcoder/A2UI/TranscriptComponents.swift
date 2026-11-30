@@ -21,6 +21,12 @@ private struct ToolCardOpenKey: EnvironmentKey {
     static let defaultValue: Bool? = nil
 }
 
+/// The enclosing card's chips ("182 lines", "from 40"), which a read's peek
+/// sheet repeats: host context, not part of the surface.
+private struct ToolCardPeekFacetsKey: EnvironmentKey {
+    static let defaultValue: [String] = []
+}
+
 extension EnvironmentValues {
     /// Everything shown: a call held at an approval gate, where a body behind a
     /// chevron is a body nobody read.
@@ -32,6 +38,11 @@ extension EnvironmentValues {
     var toolCardOpen: Bool? {
         get { self[ToolCardOpenKey.self] }
         set { self[ToolCardOpenKey.self] = newValue }
+    }
+
+    var toolCardPeekFacets: [String] {
+        get { self[ToolCardPeekFacetsKey.self] }
+        set { self[ToolCardPeekFacetsKey.self] = newValue }
     }
 }
 
@@ -47,6 +58,7 @@ struct ToolCardSurfaceView: View {
         if let tree = ToolCardSurfaces.shared.tree(card, state: state), let root = tree.root {
             A2UINodeView(id: root, tree: tree)
                 .environment(\.toolCardForceOpen, forceOpen)
+                .environment(\.toolCardPeekFacets, card.peek?.facets ?? [])
         }
     }
 }
@@ -580,6 +592,7 @@ private struct ToolImageNode: View {
 struct FilePeekCard: View {
     let title: String
     let text: String
+    @Environment(\.toolCardPeekFacets) private var facets
     @State private var open = false
 
     var body: some View {
@@ -611,6 +624,7 @@ struct FilePeekCard: View {
         }
         .sheet(isPresented: $open) {
             AppSheet(title: title, detents: [.large]) {
+                if !facets.isEmpty { Mono(facets.joined(separator: " · "), size: 11) }
                 ScrollView(.horizontal) {
                     Text(text)
                         .font(AppFont.mono(11.5))

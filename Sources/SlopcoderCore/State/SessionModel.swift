@@ -165,6 +165,7 @@ public final class SessionModel {
             ?? SessionStore(seam: seam, hub: hub, id: sessionId, isActive: isActive)
         opened.surfaces.openURL = openLink
         opened.onSurfaceErrors = { [weak self] messages in self?.reportSurfaceErrors(messages) }
+        opened.onPublished = { [weak self] in self?.settleQueuedPresses() }
         store = opened
         async let modelList = try? seam.models()
         async let facetList = try? seam.facets()
@@ -420,7 +421,12 @@ public final class SessionModel {
         do {
             if let result = try await seam.sendSurfaceMessage(sessionId, press.request) {
                 next = SurfacePressWords.notice(result)
-                if result.accepted, result.delivery == "queued" { queuedPresses[surfaceId] = store.state?.nextOrdinal ?? 0 }
+                if result.accepted, result.delivery == "queued", let action = JSONValue.parse(press.request.messageJson)?["action"] {
+                    queuedPresses.append(QueuedPress(
+                        surfaceId: surfaceId, componentId: action["sourceComponentId"].stringValue,
+                        context: action["context"].isNull ? [:] : action["context"], from: store.state?.nextOrdinal ?? 0
+                    ))
+                }
             } else {
                 next = SurfacePressWords.unsupported
             }
@@ -447,23 +453,19 @@ public final class SessionModel {
         }
     }
 
-    /// Presses the server held for an Antigravity turn, by surface, with the
-    /// ordinal the scrollback had reached: if that turn ends with no record of
-    /// the press after it, the press was dropped.
-    @ObservationIgnored private var queuedPresses: [String: Int] = [:]
+    /// Presses the server held for an Antigravity turn, in the order pressed.
+    @ObservationIgnored private var queuedPresses: [QueuedPress] = []
 
-    /// Called as the session changes: a held press whose turn ended unrecorded
-    /// is said to be undelivered.
+    /// Called whenever the session or its transcript changes: a held press
+    /// whose record has appeared was delivered; one whose session went idle
+    /// without it was not.
     public func settleQueuedPresses() {
-        guard let store, !queuedPresses.isEmpty, !running else { return }
-        for (surfaceId, from) in queuedPresses {
-            let recorded = store.items.contains { item in
-                guard case .surfaceAction(let action) = item.body else { return false }
-                return action.surfaceId == surfaceId && item.ordinal >= from
-            }
-            if !recorded { store.surfaces.setPress(surfaceId, SurfacePressWords.notDelivered) }
-            queuedPresses[surfaceId] = nil
-        }
+        guard let store, !queuedPresses.isEmpty else { return }
+        let settled = QueuedPress.settle(queuedPresses, items: store.items, running: running)
+        guard settled.waiting.count != queuedPresses.count else { return }
+        queuedPresses = settled.waiting
+        for press in settled.delivered { store.surfaces.setPress(press.surfaceId, SurfacePressWords.delivered) }
+        for press in settled.undelivered { store.surfaces.setPress(press.surfaceId, SurfacePressWords.notDelivered) }
         store.surfacesChanged()
     }
 
