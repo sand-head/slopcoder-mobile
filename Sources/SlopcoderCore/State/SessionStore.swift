@@ -48,6 +48,9 @@ public final class SessionStore {
     @ObservationIgnored private var stream = SessionStream()
     @ObservationIgnored private var accumulator = LiveAccumulator()
     @ObservationIgnored private var folder = TranscriptFolder()
+    /// The session's surfaces: processors that outlive every refold.
+    @ObservationIgnored public let surfaces = SurfaceBook()
+    @ObservationIgnored private var publishedSurfaces = -1
     @ObservationIgnored private var pulling = false
     @ObservationIgnored private var seeded = false
     @ObservationIgnored private var started = false
@@ -81,15 +84,66 @@ public final class SessionStore {
     /// the transcript.
     private func publishItems() {
         folder.fold(stream.all)
-        if folder.revision == published { return }
+        for fetch in surfaces.ingest(stream.all) { fetchSurface(fetch) }
+        if folder.revision == published, surfaces.version == publishedSurfaces { return }
         published = folder.revision
-        items = folder.all
-        rows = groupSubagents(folder.all)
+        publishedSurfaces = surfaces.version
+        // A surface item carries what its surface resolves to now.
+        let book = surfaces
+        items = folder.all.map { item in
+            guard case .surface(let folded) = item.body else { return item }
+            var filled = item
+            filled.body = .surface(book.item(folded.surfaceId, folded: folded))
+            return filled
+        }
+        rows = groupSubagents(items)
+        if surfaces.hasErrors { onSurfaceErrors?(surfaces.takeErrors()) }
+        onPublished?()
     }
 
+    /// After the transcript or the surfaces changed.
+    @ObservationIgnored public var onPublished: (@MainActor () -> Void)?
+
+    /// Hands on what the surfaces' renderer hit, as `error` messages to send.
+    /// Unset, nothing is reported: a store only watched (a sub-session's card)
+    /// keeps its problems to itself.
+    @ObservationIgnored public var onSurfaceErrors: (@MainActor ([String]) -> Void)?
+
+    /// Something a surface shows changed here (a keystroke, a press's answer).
+    public func surfacesChanged() {
+        if !stopped { publishItems() }
+    }
+
+    /// A surface the window starts after: its state as the window begins, from
+    /// the server. A server without the route answers 404, and the surface is
+    /// not drawn.
+    private func fetchSurface(_ fetch: SurfaceBook.Fetch) {
+        let seam = self.seam
+        let sessionId = id
+        Task { @MainActor in
+            do {
+                let snapshot = try await seam.surface(sessionId, surfaceId: fetch.surfaceId, before: fetch.before)
+                surfaces.applyBase(fetch, snapshot: snapshot)
+            } catch is OfflineError {
+                surfaces.applyBase(fetch, snapshot: nil, offline: true)
+            } catch is CancellationError {
+                surfaces.applyBase(fetch, snapshot: nil, offline: true)
+            } catch {
+                surfaces.applyBase(fetch, snapshot: nil)
+            }
+            surfacesChanged()
+        }
+    }
+
+    /// Surfaces a `render_ui` call is waiting on; empty from servers older than surfaces.
+    public var pendingSurfaceIds: [String] { state?.pendingSurfaceIds ?? [] }
+
     private func publish(_ next: SessionState) {
-        if state != next { state = next }
+        let changed = state != next
+        if changed { state = next }
         publishItems()
+        // A change of state alone (a turn ending) is news too.
+        if changed { onPublished?() }
         let snapshot = accumulator.snapshot
         if live != snapshot { live = snapshot }
         let earlier = stream.firstOrdinal > 0

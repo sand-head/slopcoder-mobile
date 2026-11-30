@@ -156,6 +156,8 @@ final class TranscriptCollectionView: UIView, UICollectionViewDelegate {
     private var gliding = false
     private var revealing = false
     private var pendingReveal: String?
+    /// A surface field with the keyboard: its row, and its span within the row.
+    private var focus: (entry: TranscriptEntry, span: ClosedRange<Double>)?
 
     init() {
         collection = UICollectionView(frame: .zero, collectionViewLayout: layout)
@@ -206,9 +208,12 @@ final class TranscriptCollectionView: UIView, UICollectionViewDelegate {
     func insetsWouldChange(_ next: UIEdgeInsets) -> Bool { next != insets }
 
     fileprivate func update(
-        rows next: [DisplayRow], context nextContext: RowContext, live nextLive: LiveSnapshot?,
+        rows next: [DisplayRow], context given: RowContext, live nextLive: LiveSnapshot?,
         showsEarlier nextEarlier: Bool, insets nextInsets: UIEdgeInsets, surroundings nextSurroundings: Surroundings
     ) {
+        var nextContext = given
+        // A surface field reports its place here, so the list keeps it in view.
+        nextContext.onSurfaceFocus = { [weak self] row, span in self?.surfaceFocused(row, span) }
         let unique = TranscriptChanges.unique(next)
         let before = context.circumstances
         let after = nextContext.circumstances
@@ -393,9 +398,37 @@ final class TranscriptCollectionView: UIView, UICollectionViewDelegate {
         settle()
     }
 
+    private func surfaceFocused(_ row: String, _ span: ClosedRange<Double>?) {
+        if let span {
+            focus = (.row(row), span)
+            setNeedsLayout()
+            // The layout may not move anything (the keyboard was already up).
+            keepFocusInView()
+        } else if focus?.entry == .row(row) {
+            focus = nil
+        }
+    }
+
+    /// The focused field stays above the keyboard and under the bars, as its
+    /// row grows with what is typed into it. Following the end wins: a reader
+    /// at the end is already looking at the last row.
+    private func keepFocusInView() {
+        guard let focus, !gliding, !revealing, !collection.isTracking,
+              let index = entries.firstIndex(of: focus.entry), index < layout.stack.count
+        else { return }
+        let top = layout.stack.tops[index]
+        if let target = TranscriptScroll.keepingVisible(top: top + focus.span.lowerBound, bottom: top + focus.span.upperBound, viewport()) {
+            moving = true
+            collection.contentOffset = CGPoint(x: collection.contentOffset.x, y: target)
+            moving = false
+            pinned = viewport().isAtEnd()
+        }
+    }
+
     /// After a layout: a row waiting to be shown, history to ask for, and the
     /// screen told whether the reader is at the end.
     private func settle() {
+        keepFocusInView()
         if let id = pendingReveal, let index = entries.firstIndex(of: .row(id)), index < layout.stack.count {
             pendingReveal = nil
             pinned = false
@@ -536,6 +569,9 @@ final class TranscriptCollectionView: UIView, UICollectionViewDelegate {
         guard let cell = cell as? HostCell else { return }
         DispatchQueue.main.async { [weak self, weak cell] in
             guard let self, let cell, self.collection.indexPath(for: cell) == nil else { return }
+            // A field scrolled out of sight gives up the keyboard: what was typed
+            // is already in the surface's data model, and its row is parked.
+            cell.endEditing(true)
             cell.release(to: self.parking)
         }
     }
@@ -586,7 +622,9 @@ extension RowContext {
     var circumstances: RowCircumstances {
         RowCircumstances(
             parentDriven: parentDriven, roster: roster, mentions: mentions,
-            pendingApprovals: pendingApprovals, pendingQuestions: pendingQuestions
+            pendingApprovals: pendingApprovals, pendingQuestions: pendingQuestions,
+            questionProblems: questionProblems, answeringQuestions: answeringQuestions,
+            pendingSurfaces: pendingSurfaces, canPress: canPress
         )
     }
 }

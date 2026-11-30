@@ -1,0 +1,369 @@
+[
+  {
+    "name": "mixed_catalogs_and_escaped_literals",
+    "description": "A basic-catalog surface holding components from a second catalog (@catalogId kept), a call naming its catalog, and an @@-escaped literal key, which must stay escaped.",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "tool_1",
+          "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+          "components": [
+            {
+              "id": "root",
+              "component": "ToolCard",
+              "@catalogId": "https://slopcoder.dev/a2ui/fixtures/tool-catalog/v1",
+              "title": {
+                "@call": "formatString",
+                "args": {
+                  "value": "Read ${/path}"
+                }
+              },
+              "status": "done",
+              "body": "body",
+              "details": {
+                "@@path": "/not/a/binding",
+                "note": "literal"
+              }
+            },
+            {
+              "id": "body",
+              "component": "Column",
+              "children": [
+                "summary",
+                "lines"
+              ]
+            },
+            {
+              "id": "summary",
+              "component": "Text",
+              "text": {
+                "@call": "formatString",
+                "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+                "args": {
+                  "value": "${/lineCount} lines"
+                }
+              }
+            },
+            {
+              "id": "lines",
+              "component": "KeyValue",
+              "@catalogId": "https://slopcoder.dev/a2ui/fixtures/tool-catalog/v1",
+              "key": "First line",
+              "value": {
+                "@path": "/first"
+              }
+            }
+          ],
+          "dataModel": {
+            "path": "src/app.ts",
+            "lineCount": 120,
+            "first": "import x from 'y';"
+          }
+        }
+      }
+    ],
+    "surfaceId": "tool_1",
+    "expected": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "tool_1",
+          "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+          "components": [
+            {
+              "id": "root",
+              "component": "ToolCard",
+              "@catalogId": "https://slopcoder.dev/a2ui/fixtures/tool-catalog/v1",
+              "title": {
+                "@call": "formatString",
+                "args": {
+                  "value": "Read ${/path}"
+                }
+              },
+              "status": "done",
+              "body": "body",
+              "details": {
+                "@@path": "/not/a/binding",
+                "note": "literal"
+              }
+            },
+            {
+              "id": "body",
+              "component": "Column",
+              "children": [
+                "summary",
+                "lines"
+              ]
+            },
+            {
+              "id": "summary",
+              "component": "Text",
+              "text": {
+                "@call": "formatString",
+                "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+                "args": {
+                  "value": "${/lineCount} lines"
+                }
+              }
+            },
+            {
+              "id": "lines",
+              "component": "KeyValue",
+              "@catalogId": "https://slopcoder.dev/a2ui/fixtures/tool-catalog/v1",
+              "key": "First line",
+              "value": {
+                "@path": "/first"
+              }
+            }
+          ],
+          "dataModel": {
+            "path": "src/app.ts",
+            "lineCount": 120,
+            "first": "import x from 'y';"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "name": "non_object_data_model",
+    "description": "The data model root was replaced by an array; createSurface.dataModel must be an object, so the snapshot adds an updateDataModel at '/'.",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "s",
+          "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+          "components": [
+            {
+              "id": "root",
+              "component": "Text",
+              "text": {
+                "@path": "/0"
+              }
+            }
+          ],
+          "dataModel": {
+            "a": 1
+          }
+        }
+      },
+      {
+        "version": "1.0",
+        "updateDataModel": {
+          "surfaceId": "s",
+          "path": "/",
+          "value": [
+            "first",
+            "second"
+          ]
+        }
+      }
+    ],
+    "surfaceId": "s",
+    "expected": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "s",
+          "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+          "components": [
+            {
+              "id": "root",
+              "component": "Text",
+              "text": {
+                "@path": "/0"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "version": "1.0",
+        "updateDataModel": {
+          "surfaceId": "s",
+          "path": "/",
+          "value": [
+            "first",
+            "second"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "many_small_updates",
+    "description": "A surface built from many small messages: components added out of order, one replaced by another type, data written key by key and one key deleted.",
+    "messages": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "s",
+          "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+          "metadata": {
+            "extensions": {
+              "com_slopcoder_trace": "t1"
+            }
+          }
+        }
+      },
+      {
+        "version": "1.0",
+        "updateComponents": {
+          "surfaceId": "s",
+          "components": [
+            {
+              "id": "b",
+              "component": "Text",
+              "text": "B"
+            }
+          ]
+        }
+      },
+      {
+        "version": "1.0",
+        "updateComponents": {
+          "surfaceId": "s",
+          "components": [
+            {
+              "id": "root",
+              "component": "Column",
+              "children": [
+                "a",
+                "b"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "version": "1.0",
+        "updateComponents": {
+          "surfaceId": "s",
+          "components": [
+            {
+              "id": "a",
+              "component": "Text",
+              "text": {
+                "@path": "/x"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "version": "1.0",
+        "updateDataModel": {
+          "surfaceId": "s",
+          "path": "/x",
+          "value": "one"
+        }
+      },
+      {
+        "version": "1.0",
+        "updateDataModel": {
+          "surfaceId": "s",
+          "path": "/y",
+          "value": 2
+        }
+      },
+      {
+        "version": "1.0",
+        "updateDataModel": {
+          "surfaceId": "s",
+          "path": "/z",
+          "value": {
+            "deep": [
+              1,
+              2.5
+            ]
+          }
+        }
+      },
+      {
+        "version": "1.0",
+        "updateDataModel": {
+          "surfaceId": "s",
+          "path": "/y",
+          "value": null
+        }
+      },
+      {
+        "version": "1.0",
+        "updateComponents": {
+          "surfaceId": "s",
+          "components": [
+            {
+              "id": "b",
+              "component": "Divider",
+              "@metadata": {
+                "extensions": {
+                  "com_slopcoder_note": "replaced"
+                }
+              }
+            }
+          ]
+        }
+      },
+      {
+        "version": "1.0",
+        "updateDataModel": {
+          "surfaceId": "s",
+          "path": "/x",
+          "value": "two"
+        }
+      }
+    ],
+    "surfaceId": "s",
+    "expected": [
+      {
+        "version": "1.0",
+        "createSurface": {
+          "surfaceId": "s",
+          "catalogId": "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
+          "components": [
+            {
+              "id": "b",
+              "component": "Divider",
+              "@metadata": {
+                "extensions": {
+                  "com_slopcoder_note": "replaced"
+                }
+              }
+            },
+            {
+              "id": "root",
+              "component": "Column",
+              "children": [
+                "a",
+                "b"
+              ]
+            },
+            {
+              "id": "a",
+              "component": "Text",
+              "text": {
+                "@path": "/x"
+              }
+            }
+          ],
+          "dataModel": {
+            "x": "two",
+            "z": {
+              "deep": [
+                1,
+                2.5
+              ]
+            }
+          },
+          "metadata": {
+            "extensions": {
+              "com_slopcoder_trace": "t1"
+            }
+          }
+        }
+      }
+    ]
+  }
+]

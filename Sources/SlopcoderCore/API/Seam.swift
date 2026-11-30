@@ -37,10 +37,14 @@ public struct OfflineError: Error, LocalizedError, Equatable {
 public struct SeamError: Error, LocalizedError, Equatable {
     public let status: Int
     public let message: String
+    /// The message is the server's own sentence (`{"error": …}`), meant for a
+    /// person, rather than this client's account of a status code.
+    public let fromServer: Bool
 
-    public init(status: Int, message: String) {
+    public init(status: Int, message: String, fromServer: Bool = false) {
         self.status = status
         self.message = message
+        self.fromServer = fromServer
     }
 
     public var errorDescription: String? { message }
@@ -118,7 +122,7 @@ public final class Seam: Sendable {
         if !response.ok {
             // An upload or attachment refusal says why, in words meant for the person.
             if let refusal = try? Wire.decode(AttachmentError.self, from: response.body), !refusal.error.isEmpty {
-                throw SeamError(status: response.status, message: refusal.error)
+                throw SeamError(status: response.status, message: refusal.error, fromServer: true)
             }
             throw SeamError(status: response.status, message: "\(method) \(path) failed: \(response.status)")
         }
@@ -289,11 +293,37 @@ public final class Seam: Sendable {
         try await post("api/seam/sessions/\(id)/approvals", request)
     }
 
+    // MARK: - surfaces (A2UI, docs/a2ui.md)
+
+    /// Sends one renderer-to-agent message: a press, an error report. Nil when
+    /// the session is not the caller's, or the server predates surfaces (both
+    /// 404); otherwise the server's answer, a refusal included.
+    public func sendSurfaceMessage(_ id: String, _ message: SurfaceMessageRequest) async throws -> SurfaceMessageResult? {
+        let (status, value) = try await request(
+            SurfaceMessageResult.self, "POST", "api/seam/sessions/\(encodeURIComponent(id))/surfaces/messages", body: encode(message)
+        )
+        return status == 404 ? nil : value
+    }
+
+    /// A surface as it stood just before scrollback ordinal `before` (now,
+    /// when nil). Nil from a server without the route, or for a session that is
+    /// not the caller's.
+    public func surface(_ id: String, surfaceId: String, before: Int?) async throws -> SurfaceSnapshot? {
+        var path = "api/seam/sessions/\(encodeURIComponent(id))/surfaces/\(encodeURIComponent(surfaceId))"
+        if let before { path += "?before=\(before)" }
+        return try await get(SurfaceSnapshot.self, path)
+    }
+
     public func answer(_ id: String, _ request: ResolveQuestionRequest) async throws -> Bool {
         // A dismissal is `answers: null`, said out loud rather than left out.
         var body: [String: JSONValue] = ["requestId": .string(request.requestId), "answers": .null]
         if let answers = request.answers {
-            body["answers"] = .array(answers.map { ["question": .string($0.question), "answer": .string($0.answer)] })
+            body["answers"] = .array(answers.map { given in
+                var answer: JSONObject = ["question": .string(given.question), "answer": .string(given.answer)]
+                if let selected = given.selected { answer["selected"] = .array(selected.map(JSONValue.string)) }
+                if let freeText = given.freeText { answer["freeText"] = .string(freeText) }
+                return .object(answer)
+            })
         }
         return try await post("api/seam/sessions/\(id)/questions", JSONValue.object(JSONObject(body)))
     }

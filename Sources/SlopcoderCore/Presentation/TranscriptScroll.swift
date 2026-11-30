@@ -178,6 +178,27 @@ public enum TranscriptScroll {
         return viewport.clamped(middle - viewport.insetTop - viewport.visibleHeight / 2)
     }
 
+    /// The offset that brings `top..<bottom` (content coordinates — a focused
+    /// field in a surface) into what can be seen with `margin` around it, or
+    /// nil when it is already in view. A span taller than the view keeps its
+    /// top in view, where the caret starts.
+    public static func keepingVisible(top: Double, bottom: Double, margin: Double = 16, _ viewport: ScrollViewport) -> Double? {
+        let visibleTop = viewport.visibleTop
+        let visibleBottom = visibleTop + viewport.visibleHeight
+        let wantTop = top - margin
+        let wantBottom = bottom + margin
+        var offset = viewport.offset
+        if wantBottom - wantTop > viewport.visibleHeight || wantTop < visibleTop {
+            offset = wantTop - viewport.insetTop
+        } else if wantBottom > visibleBottom {
+            offset += wantBottom - visibleBottom
+        } else {
+            return nil
+        }
+        let clamped = viewport.clamped(offset)
+        return abs(clamped - viewport.offset) < 0.5 ? nil : clamped
+    }
+
     /// Whether to ask for the page before this one: within a screen of the top,
     /// so it has usually arrived before the reader gets there.
     public static func nearTop(_ viewport: ScrollViewport) -> Bool {
@@ -234,19 +255,34 @@ public struct RowCircumstances: Equatable, Sendable {
     public var mentions: [SubSessionMention]
     public var pendingApprovals: [String]
     public var pendingQuestions: [String]
+    /// Why an answer did not take, by request id, and the answers on their way.
+    public var questionProblems: [String: String]
+    public var answeringQuestions: Set<String>
+    /// Surfaces a `render_ui` call is waiting on.
+    public var pendingSurfaces: [String]
+    /// Whether a press can be sent: online, not archived, not a sub-session's tail.
+    public var canPress: Bool
 
     public init(
         parentDriven: Bool = false,
         roster: [SubSessionInfo] = [],
         mentions: [SubSessionMention] = [],
         pendingApprovals: [String] = [],
-        pendingQuestions: [String] = []
+        pendingQuestions: [String] = [],
+        questionProblems: [String: String] = [:],
+        answeringQuestions: Set<String> = [],
+        pendingSurfaces: [String] = [],
+        canPress: Bool = true
     ) {
         self.parentDriven = parentDriven
         self.roster = roster
         self.mentions = mentions
         self.pendingApprovals = pendingApprovals
         self.pendingQuestions = pendingQuestions
+        self.questionProblems = questionProblems
+        self.answeringQuestions = answeringQuestions
+        self.pendingSurfaces = pendingSurfaces
+        self.canPress = canPress
     }
 }
 
@@ -259,6 +295,7 @@ public struct RowReads: OptionSet, Hashable, Sendable {
     public static let mentions = RowReads(rawValue: 4)
     public static let approvals = RowReads(rawValue: 8)
     public static let questions = RowReads(rawValue: 16)
+    public static let surfaces = RowReads(rawValue: 32)
 
     /// The parts of the circumstances that differ between two.
     public static func changed(_ a: RowCircumstances, _ b: RowCircumstances) -> RowReads {
@@ -267,7 +304,11 @@ public struct RowReads: OptionSet, Hashable, Sendable {
         if a.roster != b.roster { changed.insert(.roster) }
         if a.mentions != b.mentions { changed.insert(.mentions) }
         if a.pendingApprovals != b.pendingApprovals { changed.insert(.approvals) }
-        if a.pendingQuestions != b.pendingQuestions { changed.insert(.questions) }
+        if a.pendingQuestions != b.pendingQuestions || a.questionProblems != b.questionProblems
+            || a.answeringQuestions != b.answeringQuestions {
+            changed.insert(.questions)
+        }
+        if a.pendingSurfaces != b.pendingSurfaces || a.canPress != b.canPress { changed.insert(.surfaces) }
         return changed
     }
 }
@@ -283,6 +324,7 @@ extension Item {
         case .approval: return .approvals
         case .question: return .questions
         case .subsession: return .roster
+        case .surface: return .surfaces
         default: return []
         }
     }

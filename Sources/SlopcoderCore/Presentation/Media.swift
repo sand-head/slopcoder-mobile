@@ -110,7 +110,8 @@ public enum SubSessionPresentation {
             if shown.count >= length { break }
             let shows: Bool
             switch item.body {
-            case .user, .text, .tool, .error, .plan: shows = true
+            case .user, .text, .tool, .error, .plan, .surfaceAction: shows = true
+            case .surface(let surface): shows = !surface.deleted
             case .approval(let approval): shows = approval.approved == nil
             case .question(let question): shows = !question.resolved
             default: shows = false

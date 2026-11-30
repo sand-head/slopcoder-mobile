@@ -76,14 +76,42 @@ public enum StubWorld {
         AgentEventEnvelope(ordinal: ordinal, kind: kind, payloadJson: payload.serialized())
     }
 
-    /// The idle session's transcript: a prompt, a tool call, a markdown answer
-    /// and the turn closing.
+    /// The surface the idle session's agent showed: a field and a button.
+    public static let surfaceId = "reruns"
+    public static let surfaceButton = "Run them again"
+    public static let surfaceFieldLabel = "How many runs"
+
+    static var surfaceCreate: JSONValue {
+        ["version": "1.0", "createSurface": [
+            "surfaceId": .string(surfaceId), "catalogId": .string(A2UISchemas.basicCatalogId),
+            "components": [
+                ["id": "root", "component": "Card", "child": "column"],
+                ["id": "column", "component": "Column", "children": ["runs", "go"]],
+                ["id": "runs", "component": "TextField", "label": .string(surfaceFieldLabel), "value": ["@path": "/runs"], "variant": "number"],
+                ["id": "go", "component": "Button", "variant": "primary", "child": "goLabel", "action": ["event": [
+                    "name": "rerun", "context": ["runs": ["@path": "/runs"]],
+                ]]],
+                ["id": "goLabel", "component": "Text", "text": .string(surfaceButton)],
+            ],
+            "dataModel": ["runs": "10"],
+        ]]
+    }
+
+    /// The idle session's transcript: a prompt, a tool call, a surface the
+    /// agent showed, a markdown answer and the turn closing. The surface comes
+    /// before the answer, so the session still opens on its last words.
     static var idleEvents: [AgentEventEnvelope] {
         [
             event(0, "UserPrompt", ["text": "The upload test fails about one run in five. Find out why and fix it.", "at": .string(morning)]),
             event(1, "ToolCallStarted", ["toolName": "Bash", "inputJson": #"{"command":"swift test --filter UploadTests"}"#, "at": .string(morning)]),
             event(2, "ToolCallFinished", ["toolName": "Bash", "result": "Test Suite 'UploadTests' passed.", "isError": false]),
-            event(3, "AssistantText", [
+            event(3, "ToolCallStarted", ["toolName": "render_ui", "inputJson": "{}", "at": .string(later)]),
+            event(4, "SurfaceMessages", [
+                "surfaceId": .string(surfaceId), "revision": 1, "source": "render_ui",
+                "messagesJson": .string(JSONValue.array([surfaceCreate]).serialized()), "at": .string(later),
+            ]),
+            event(5, "ToolCallFinished", ["toolName": "render_ui", "result": "Rendered surface reruns at revision 1.", "isError": false]),
+            event(6, "AssistantText", [
                 "text": .string("""
                 The test raced the upload's **completion handler** against its timeout:
 
@@ -94,7 +122,7 @@ public enum StubWorld {
                 """),
                 "at": .string(later),
             ]),
-            event(4, "TurnCompleted", ["durationMs": 241_000]),
+            event(7, "TurnCompleted", ["durationMs": 241_000]),
         ]
     }
 

@@ -78,6 +78,11 @@ public final class SessionModel {
     public var directoryQuery = ""
 
     @ObservationIgnored private var commandsAsked = false
+    /// Where a surface's `openUrl` goes, once its scheme is allowed: the
+    /// app's own link handling, so a link to one of its screens opens there.
+    @ObservationIgnored public var openLink: (@MainActor (URL) -> Void)? {
+        didSet { store?.surfaces.openURL = openLink }
+    }
     @ObservationIgnored private let seam: @MainActor () -> Seam?
     @ObservationIgnored private let hub: @MainActor () -> SessionHub?
     @ObservationIgnored private let isActive: @MainActor () -> Bool
@@ -158,6 +163,9 @@ public final class SessionModel {
         options = nil
         let opened = storeSleep.map { SessionStore(seam: seam, hub: hub, id: sessionId, sleep: $0, isActive: isActive) }
             ?? SessionStore(seam: seam, hub: hub, id: sessionId, isActive: isActive)
+        opened.surfaces.openURL = openLink
+        opened.onSurfaceErrors = { [weak self] messages in self?.reportSurfaceErrors(messages) }
+        opened.onPublished = { [weak self] in self?.settleQueuedPresses() }
         store = opened
         async let modelList = try? seam.models()
         async let facetList = try? seam.facets()
@@ -365,11 +373,134 @@ public final class SessionModel {
         Task { _ = try? await seam?.approve(sessionId, ResolveApprovalRequest(requestId: requestId, approved: approved)) }
     }
 
+    /// Why the last answer to a question did not take, by request id, in words
+    /// for the card; the card keeps its draft, and the question stays pending.
+    public private(set) var questionProblems: [String: String] = [:]
+    /// Questions whose answer is on its way.
+    public private(set) var answeringQuestions: Set<String> = []
+
     public func answer(_ requestId: String, _ answers: [UserQuestionAnswer]?) {
         feedback.confirm()
-        let seam = seam()
+        Task { await submitAnswer(requestId, answers) }
+    }
+
+    /// Sends an answer (nil dismisses) and says what became of it. A 400 is
+    /// the server refusing it (an option it did not offer, two on a
+    /// single-choice question): its sentence is shown and nothing was
+    /// recorded. A 404 means the question is no longer waiting. Anything else
+    /// is said as not sent.
+    public func submitAnswer(_ requestId: String, _ answers: [UserQuestionAnswer]?) async {
+        guard let seam = seam(), !answeringQuestions.contains(requestId) else { return }
+        answeringQuestions.insert(requestId)
+        questionProblems[requestId] = nil
+        defer { answeringQuestions.remove(requestId) }
+        do {
+            // False is the 404: answered elsewhere, or no longer waiting. The
+            // card follows `pendingQuestionIds`, as it always has.
+            _ = try await seam.answer(sessionId, ResolveQuestionRequest(requestId: requestId, answers: answers))
+        } catch let error as SeamError where error.status == 400 {
+            questionProblems[requestId] = error.fromServer && !error.message.isEmpty
+                ? error.message
+                : "The server did not accept this answer. Check it and answer again."
+            feedback.error()
+        } catch is CancellationError {
+            return
+        } catch is OfflineError {
+            questionProblems[requestId] = "Not sent: the server could not be reached. Answer again when you are back online."
+            feedback.error()
+        } catch {
+            questionProblems[requestId] = "Not sent: \(describe(error))"
+            feedback.error()
+        }
+    }
+
+    // MARK: surfaces
+
+    /// Surfaces a `render_ui` call is waiting on.
+    public var pendingSurfaceIds: [String] { state?.pendingSurfaceIds ?? [] }
+
+    /// Whether a press can go anywhere: an archived session's surfaces are
+    /// closed, and a sub-session's are its parent's agent's business.
+    public var canPress: Bool { !archived && !parentDriven }
+
+    /// What the person typed or chose in a surface input, written through its
+    /// binding. Returns what changed, for the dependants to redraw.
+    @discardableResult
+    public func surfaceInput(_ surfaceId: String, node: A2UINodeID, _ value: JSONValue) -> A2UIChangeSet? {
+        guard let store else { return nil }
+        let changes = store.surfaces.write(surfaceId, node: node, value)
+        if changes?.isEmpty == false { store.surfacesChanged() }
+        return changes
+    }
+
+    /// A press on a surface: the dispatcher's envelope, sent and answered. Not
+    /// fire-and-forget — the surface says where it stands, and a second press
+    /// waits for the first.
+    public func press(_ surfaceId: String, node: A2UINodeID) async {
+        guard let store, canPress, !store.surfaces.pressState(surfaceId).sending else { return }
+        let book = store.surfaces
+        guard let press = book.press(surfaceId, node: node) else {
+            store.surfacesChanged()
+            return
+        }
+        guard let seam = seam() else {
+            book.setPress(surfaceId, SurfacePressWords.offline)
+            store.surfacesChanged()
+            return
+        }
+        feedback.confirm()
+        book.setPress(surfaceId, SurfacePress(sending: true, notice: "Sending…"))
+        store.surfacesChanged()
+        let next: SurfacePress
+        do {
+            if let result = try await seam.sendSurfaceMessage(sessionId, press.request) {
+                next = SurfacePressWords.notice(result)
+                if result.accepted, result.delivery == "queued", let action = JSONValue.parse(press.request.messageJson)?["action"] {
+                    queuedPresses.append(QueuedPress(
+                        surfaceId: surfaceId, componentId: action["sourceComponentId"].stringValue,
+                        context: action["context"].isNull ? [:] : action["context"], from: store.state?.nextOrdinal ?? 0
+                    ))
+                }
+            } else {
+                next = SurfacePressWords.unsupported
+            }
+        } catch is OfflineError {
+            next = SurfacePressWords.offline
+        } catch {
+            next = SurfacePress(notice: "Not sent: \(describe(error))", failed: true)
+        }
+        if next.failed { feedback.error() }
+        book.setPress(surfaceId, next)
+        store.surfacesChanged()
+    }
+
+    /// Sends what a surface's renderer hit to the agent, quietly: nothing is
+    /// shown, and a failure to send is dropped. Never for a surface that
+    /// cannot be pressed here (an archived session, a sub-session's).
+    func reportSurfaceErrors(_ messages: [String]) {
+        guard canPress, let seam = seam() else { return }
         let sessionId = self.sessionId
-        Task { _ = try? await seam?.answer(sessionId, ResolveQuestionRequest(requestId: requestId, answers: answers)) }
+        Task {
+            for message in messages {
+                _ = try? await seam.sendSurfaceMessage(sessionId, SurfaceMessageRequest(messageJson: message))
+            }
+        }
+    }
+
+    /// Presses the server held for an Antigravity turn, in the order pressed.
+    @ObservationIgnored private var queuedPresses: [QueuedPress] = []
+
+    /// Called whenever the session or its transcript changes: a held press
+    /// whose record has appeared was delivered; one whose session went idle
+    /// without it was not.
+    public func settleQueuedPresses() {
+        guard let store, !queuedPresses.isEmpty else { return }
+        let settled = QueuedPress.settle(queuedPresses, items: store.items, running: running)
+        guard settled.waiting.count != queuedPresses.count else { return }
+        queuedPresses = settled.waiting
+        for press in settled.delivered { store.surfaces.setPress(press.surfaceId, SurfacePressWords.delivered) }
+        for press in settled.undelivered { store.surfaces.setPress(press.surfaceId, SurfacePressWords.notDelivered) }
+        store.surfacesChanged()
     }
 
     /// The list keeps the reader on the row they were reading while the page

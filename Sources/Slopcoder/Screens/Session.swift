@@ -21,13 +21,16 @@ struct SessionScreen: View {
         let app = self.app
         let sessionId = self.sessionId
         SessionView(sessionId: sessionId, screen: kept.model {
-            SessionModel(
+            let made = SessionModel(
                 sessionId: sessionId,
                 seam: { app.seam },
                 hub: { app.hub },
                 isActive: { UIApplication.shared.applicationState == .active },
                 feedback: .haptics
             )
+            // A surface's openUrl, through the app's own link handling.
+            made.openLink = { url in _ = app.follow(url.absoluteString) }
+            return made
         })
     }
 }
@@ -193,9 +196,15 @@ private struct SessionView: View {
             mentions: screen.mentions,
             pendingApprovals: state?.pendingApprovalIds ?? [],
             pendingQuestions: state?.pendingQuestionIds ?? [],
+            questionProblems: screen.questionProblems,
+            answeringQuestions: screen.answeringQuestions,
+            pendingSurfaces: screen.pendingSurfaceIds,
+            canPress: screen.canPress,
             onApprove: { [screen] requestId, approved in screen.approve(requestId, approved) },
             onAnswer: { [screen] requestId, answers in screen.answer(requestId, answers) },
-            onOpenSession: { [router] id in router.push(.session(id: id)) }
+            onOpenSession: { [router] id in router.push(.session(id: id)) },
+            onSurfaceInput: { [screen] surfaceId, node, value in screen.surfaceInput(surfaceId, node: node, value) },
+            onSurfacePress: { [screen] surfaceId, node in Task { await screen.press(surfaceId, node: node) } }
         )
     }
 

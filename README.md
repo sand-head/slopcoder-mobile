@@ -32,7 +32,12 @@ access to the device credential.
   attach any other file or a video too (from Files or the photo library), uploaded into the
   session's workspace
 - Watch a turn stream in, steer it mid-flight, stop it; open the session's terminal
-- Answer permission approvals and agent questions
+- Answer permission approvals and agent questions: pick one option or several (the card
+  shows which kind it is), and write your own answer in the blank every question has,
+  instead of a choice or beside it
+- Use what the agent puts in the transcript as an A2UI surface — a form, a choice, a
+  panel — drawn natively from the 18 basic-catalog components; type into its fields and
+  press its buttons, and the press reaches the agent as your own turn
 - Read a session's code reviews: findings with the lines they anchor to, dismiss or reopen
   one, start a session to fix one, and publish to the forge behind a preview of exactly what
   will be posted
@@ -76,15 +81,21 @@ Sources/
       Hub.swift                 SignalR, with its own WebSocket and long-polling transports
       Stream.swift              reassembling a transcript from deltas
       Transcript.swift          folding events into renderable items
-    Presentation/             what each screen says: tool cards, routines, reviews, usage, settings, markdown
+    A2UI/                     the A2UI 1.0 core: catalogs, validation, data model, processor,
+                              expressions and functions, resolved trees, actions, RPC
+    Presentation/             what each screen says: tool cards, routines, reviews, usage, settings, markdown,
+                              and the surface renderer's decisions (icons, media URLs, dates)
     Terminal/                 a VT emulator for the session terminal
     State/                    auth, the hub connection, one session's live view, navigation,
-                              and the models behind the session, sessions and routine-editor screens
+                              the models behind the session, sessions and routine-editor screens,
+                              and a session's surfaces (SurfaceBook)
   SlopcoderPush/              Web Push decryption (RFC 8291), shared by the app and the extension
   Slopcoder/                  the app: SwiftUI. Compiles only against Apple's SDK.
     Kit/ Theme/               the design system
     Screens/                  one file per screen; Settings/ has the eleven pages
-    Transcript/               transcript rows and tool cards
+    Transcript/               transcript rows
+    A2UI/                     the SwiftUI renderer for A2UI surfaces: the basic catalog, and the
+                              transcript catalog tool cards are drawn with
     Platform/                 Keychain, push registration, camera, haptics
     Intents/                  Siri and Shortcuts
   NotificationService/        the extension that decrypts a push before iOS shows it
@@ -131,7 +142,7 @@ made again, the script also installs the iOS SDK from the owner's shared copy of
 
 ```bash
 swift build          # the core, and a parse of everything else
-swift test           # 378 tests; needs no SDK and no network
+swift test           # 470 tests; needs no SDK and no network
 ```
 
 ### Building the app
@@ -389,6 +400,25 @@ Verified, on Linux, by `swift test`:
   wording tests use JSON composed from the contract (`Fixtures/*.composed.json`).
 - The stub server answers every request the UI tests' path makes, through the real screen
   models and seam, and a message sent to it comes back over the hub.
+- The A2UI core against upstream's 1.0 conformance suites (every case run or skipped with
+  a reason; `swift test --filter A2UI` prints the counts) and slopcoder's shared fixtures,
+  copied byte for byte from the slopcoder repo and replayed by the C# core too.
+- Tool cards as surfaces: the adapter (`ToolCardSurface`) reproduces the web's output byte
+  for byte for all 162 surfaces of `Fixtures/tool-card-surfaces.json` (a copy of the
+  slopcoder repo's), each valid under strict validation with both catalogs.
+- Surfaces in the transcript: folding `SurfaceMessages` in order, refolding without losing
+  what was typed, fetching a surface made before the loaded window, an old server without
+  the routes, and a press built, sent, refused and recorded — through the real
+  `SessionModel`, against the stub as well.
+- Held presses: a press the server held (`queued`) is delivered only by its own
+  `SurfaceActionReceived` (same surface, component and context, neither steered nor
+  answering a wait), and is said to be undelivered when the session
+  goes idle without one. Each refusal code, `NOT_STARTED` included, has its own wording.
+- Renderer errors are reported to the server once per surface, code and path, capped.
+- Questions: what a tap does on a single- or multiple-choice question, when the card may
+  answer, and the answers it sends (the options chosen verbatim and in order, the text
+  written, and the combined `answer` older servers read), through `SessionModel` and `Seam`;
+  how an answer reads back, structured or plain.
 
 Verified, on Linux, with xtool 1.24 and the iOS 27.2 SDK:
 
@@ -409,6 +439,17 @@ Not verified:
 - The dev container image, and the workflows on an actual runner (see [CI](#ci)).
 - The UI tests (`App/UITests`): written and type-checked, never run. Their first run on a
   Mac runner will be the first time anything has driven the app's screens automatically.
+- The surface renderer at run time: every component, the SF Symbol each icon name maps to,
+  how a surface sizes in its row, the keyboard and focus handling around a field, the date
+  pickers, video playback, VoiceOver's reading of `@accessibility`, and whether the stub's
+  seeded surface leaves the session opening on its last words as the UI test expects. It
+  type-checks against the SDK; nothing more is known.
+- Tool cards drawn as surfaces, at run time: in the transcript, on approvals and in a
+  sub-session's tail, and whether what a card holds (opened, "show more", the peek sheet)
+  survives a call finishing on screen.
+- The peek sheet's chips.
+- The question card on screen: radio buttons and checkboxes, the blank under them, the
+  answered card, and how VoiceOver reads a choice and its kind.
 
 Two deliberate differences from the TypeScript, both of which were bugs there: a schedule
 confirmation never says "Invalid Date" or "null", and U+0085 is trimmed as whitespace, as

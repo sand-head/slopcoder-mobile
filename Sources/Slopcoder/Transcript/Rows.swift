@@ -15,9 +15,23 @@ struct RowContext: Sendable {
     /// a laptop is still sitting in the scrollback here.
     var pendingApprovals: [String] = []
     var pendingQuestions: [String] = []
+    /// Why an answer did not take, by request id, and the answers on their way.
+    var questionProblems: [String: String] = [:]
+    var answeringQuestions: Set<String> = []
+    /// Surfaces a `render_ui` call is waiting on.
+    var pendingSurfaces: [String] = []
+    /// Whether a surface here can be pressed at all: not archived, not a
+    /// sub-session's (whose surfaces are its parent agent's business).
+    var canPress = true
     var onApprove: @MainActor (String, Bool) -> Void = { _, _ in }
     var onAnswer: @MainActor (String, [UserQuestionAnswer]?) -> Void = { _, _ in }
     var onOpenSession: @MainActor (String) -> Void = { _ in }
+    /// A surface input's new value: (surface, node, value).
+    var onSurfaceInput: @MainActor (String, A2UINodeID, JSONValue) -> Void = { _, _, _ in }
+    /// A press: (surface, node). The screen sends it and shows where it stands.
+    var onSurfacePress: @MainActor (String, A2UINodeID) -> Void = { _, _ in }
+    /// A surface field took or gave up the keyboard: (row, its span in the row).
+    var onSurfaceFocus: @MainActor (String, ClosedRange<Double>?) -> Void = { _, _ in }
 }
 
 /// ⑂ — a sub-session or subagent.
@@ -226,7 +240,7 @@ struct TranscriptRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         case .tool(let tool):
-            ToolCardView(
+            ToolCardSurfaceView(
                 card: buildToolCard(tool.name, inputJson: tool.input, result: tool.result, isError: tool.isError, images: tool.images),
                 state: tool.running ? .running : tool.isError ? .failed : .ok
             )
@@ -246,6 +260,8 @@ struct TranscriptRow: View {
             QuestionCard(
                 question: question,
                 pending: context.pendingQuestions.contains(question.requestId),
+                problem: context.questionProblems[question.requestId],
+                sending: context.answeringQuestions.contains(question.requestId),
                 onAnswer: { context.onAnswer(question.requestId, $0) }
             )
         case .error(let error):
@@ -259,6 +275,16 @@ struct TranscriptRow: View {
                 item: sub, queued: known?.queued ?? 0, spent: known?.newTokens ?? 0, cost: known?.cost,
                 onOpen: context.onOpenSession
             )
+        case .surface(let surface):
+            SurfaceRow(
+                rowId: item.key, item: surface,
+                waiting: context.pendingSurfaces.contains(surface.surfaceId),
+                canPress: context.canPress && !context.parentDriven,
+                onInput: context.onSurfaceInput, onPress: context.onSurfacePress, onFocus: context.onSurfaceFocus
+            )
+        case .surfaceAction(let action):
+            SurfaceActionRow(action: action)
+                .padding(.vertical, 6)
         case .divider(let label):
             HStack(spacing: 10) {
                 Palette.border.frame(height: 1)
@@ -523,7 +549,7 @@ private struct ApprovalCard: View {
 
             // Everything open: the question is whether to authorize this, and a
             // body behind a chevron is a body nobody read.
-            ToolCardView(card: buildProposalCard(approval.toolName, inputJson: approval.input), state: .pending, forceOpen: true)
+            ToolCardSurfaceView(card: buildProposalCard(approval.toolName, inputJson: approval.input), state: .pending, forceOpen: true)
 
             // For a tool that posts to a forge: exactly what approving it would
             // post, in full, as text. The evidence the verdict rests on.
@@ -560,24 +586,18 @@ private struct ApprovalCard: View {
     }
 }
 
-/// The agent asking something: options, a free-text box, or both.
+/// The agent asking something: options to choose one of, or any of, and
+/// always a blank to write in, alone or beside a choice.
 private struct QuestionCard: View {
     let question: QuestionItem
     let pending: Bool
+    /// Why the last answer did not take; the draft is still here to fix.
+    var problem: String?
+    var sending = false
     let onAnswer: ([UserQuestionAnswer]?) -> Void
 
-    @State private var picked: [Int: String] = [:]
-    @State private var typed: [Int: String] = [:]
-
-    private func answer(_ index: Int) -> String? {
-        if let choice = picked[index] { return choice }
-        let text = (typed[index] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? nil : text
-    }
-
-    private var complete: Bool {
-        question.questions.indices.allSatisfy { answer($0) != nil }
-    }
+    /// What has been chosen and written so far, kept while the row is redrawn.
+    @State private var draft = QuestionDraft()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -586,53 +606,31 @@ private struct QuestionCard: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(asked.text).font(AppFont.sans(13.5)).foregroundStyle(Palette.foreground).fixedSize(horizontal: false, vertical: true)
                     if pending {
+                        if !asked.options.isEmpty {
+                            Text(asked.multiSelect ? "Choose any that apply" : "Choose one")
+                                .font(AppFont.sans(11.5, relativeTo: .caption))
+                                .foregroundStyle(Palette.mutedForeground)
+                        }
                         ForEach(asked.options, id: \.self) { option in
-                            let chosen = picked[index] == option
-                            Button {
-                                picked[index] = option
-                                typed[index] = ""
-                            } label: {
-                                Text(option)
-                                    .font(AppFont.sans(13))
-                                    .foregroundStyle(Palette.foreground)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(10)
-                                    .frame(minHeight: 44)
-                                    .background(chosen ? Palette.primary.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: Radius.md))
-                                    .overlay(RoundedRectangle(cornerRadius: Radius.md).strokeBorder(chosen ? Palette.primary : Palette.border, lineWidth: 1))
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(chosen ? .isSelected : [])
+                            optionButton(option, index: index, asked: asked)
                         }
-                        if asked.allowFreeText {
-                            AppField(
-                                placeholder: asked.options.isEmpty ? "Type an answer…" : "Or type an answer…",
-                                text: Binding(
-                                    get: { typed[index] ?? "" },
-                                    set: { text in
-                                        typed[index] = text
-                                        // Typing takes the answer back from a picked option.
-                                        if !text.trimmingCharacters(in: .whitespaces).isEmpty { picked[index] = nil }
-                                    }
-                                )
-                            )
-                            .accessibilityLabel("Answer to: \(asked.text)")
-                        }
+                        AppField(
+                            placeholder: asked.options.isEmpty ? "Type an answer…" : "Add your own answer…",
+                            text: Binding(get: { draft.typed[index] ?? "" }, set: { draft.typed[index] = $0 })
+                        )
+                        .accessibilityLabel("Your own answer to: \(asked.text)")
                     } else {
-                        let given = question.answers.flatMap { $0.indices.contains(index) ? $0[index].answer : nil }
-                        Mono(given ?? "dismissed")
+                        answered(AnsweredQuestion(question, index: index))
                     }
                 }
             }
             if pending {
+                if let problem { ErrorText(problem) }
                 HStack(spacing: 8) {
                     Spacer()
-                    AppButton("Dismiss", variant: .outline) { onAnswer(nil) }
-                    AppButton("Answer", disabled: !complete) {
-                        onAnswer(question.questions.enumerated().map { index, asked in
-                            UserQuestionAnswer(question: asked.text, answer: answer(index) ?? "")
-                        })
+                    AppButton("Dismiss", variant: .outline, disabled: sending) { onAnswer(nil) }
+                    AppButton("Answer", busy: sending, disabled: !draft.canSubmit(question.questions)) {
+                        onAnswer(draft.answers(question.questions))
                     }
                 }
             }
@@ -640,6 +638,64 @@ private struct QuestionCard: View {
         .padding(12)
         .overlay(RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(pending ? Palette.primary.opacity(0.4) : Palette.border, lineWidth: 1))
         .padding(.vertical, 8)
+    }
+
+    /// Single choice is a radio button, multiple choice a checkbox: the
+    /// difference shows before anything is tapped.
+    private func optionButton(_ option: String, index: Int, asked: UserQuestion) -> some View {
+        let chosen = draft.isSelected(option, question: index)
+        let symbol = asked.multiSelect ? (chosen ? "checkmark.square.fill" : "square") : (chosen ? "largecircle.fill.circle" : "circle")
+        return Button {
+            draft.toggle(option, question: index, of: asked)
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: symbol)
+                    .font(.system(size: 17))
+                    .foregroundStyle(chosen ? Palette.primary : Palette.mutedForeground)
+                Text(option)
+                    .font(AppFont.sans(13))
+                    .foregroundStyle(Palette.foreground)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(10)
+            .frame(minHeight: 44)
+            .background(chosen ? Palette.primary.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: Radius.md))
+            .overlay(RoundedRectangle(cornerRadius: Radius.md).strokeBorder(chosen ? Palette.primary : Palette.border, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(option)
+        .accessibilityValue(asked.multiSelect ? (chosen ? "Checked" : "Not checked") : (chosen ? "Selected" : "Not selected"))
+        .accessibilityHint(asked.multiSelect ? "One of several that can be chosen" : "Choosing it replaces any other choice; tap again to clear")
+        .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+    }
+
+    /// The options chosen and the words written, told apart; an older answer as it was sent.
+    @ViewBuilder private func answered(_ answer: AnsweredQuestion) -> some View {
+        switch answer {
+        case .structured(let chosen, let written):
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(chosen, id: \.self) { option in
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(Palette.primary)
+                        Mono(option, color: Palette.foreground)
+                    }
+                }
+                if let written {
+                    Text("“\(written)”")
+                        .font(AppFont.sans(13).italic())
+                        .foregroundStyle(Palette.foreground)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Answered: \(answer.line)")
+        case .plain(let text):
+            Mono(text)
+        case .dismissed:
+            Mono("dismissed")
+        }
     }
 }
 #endif

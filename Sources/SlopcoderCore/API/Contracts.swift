@@ -738,6 +738,9 @@ public struct SessionState: Codable, Hashable, Sendable {
     /// When it was archived for going untouched too long, or null. An archived
     /// session is read-only for good: its transcript stays, nothing runs again.
     public var archivedAt: String?
+    /// Surfaces a `render_ui` call is waiting on: only this says a press would
+    /// answer a wait. Nil from servers older than surfaces.
+    public var pendingSurfaceIds: [String]?
 
     public init(
         id: String = "",
@@ -774,7 +777,8 @@ public struct SessionState: Codable, Hashable, Sendable {
         subSessionProfile: String? = nil,
         closed: Bool? = nil,
         chatHandle: String? = nil,
-        archivedAt: String? = nil
+        archivedAt: String? = nil,
+        pendingSurfaceIds: [String]? = nil
     ) {
         self.id = id
         self.title = title
@@ -811,6 +815,7 @@ public struct SessionState: Codable, Hashable, Sendable {
         self.closed = closed
         self.chatHandle = chatHandle
         self.archivedAt = archivedAt
+        self.pendingSurfaceIds = pendingSurfaceIds
     }
 
     public init(from decoder: Decoder) throws {
@@ -850,6 +855,7 @@ public struct SessionState: Codable, Hashable, Sendable {
         closed = c.lenient(.closed)
         chatHandle = c.lenient(.chatHandle)
         archivedAt = c.lenient(.archivedAt)
+        pendingSurfaceIds = c.lenient(.pendingSurfaceIds)
     }
 }
 
@@ -1106,6 +1112,83 @@ public struct SteerRequest: Codable, Hashable, Sendable {
     }
 }
 
+/// `POST sessions/{id}/surfaces/messages`: one renderer-to-agent A2UI message.
+/// For an `action`, `dataModelJson` (the surface's whole data model) and
+/// `revision` (the `SurfaceMessages.revision` drawn when the person pressed)
+/// are required, whatever `sendDataModel` says.
+public struct SurfaceMessageRequest: Codable, Hashable, Sendable {
+    public var messageJson: String
+    public var dataModelJson: String?
+    public var revision: Int?
+
+    public init(messageJson: String = "", dataModelJson: String? = nil, revision: Int? = nil) {
+        self.messageJson = messageJson
+        self.dataModelJson = dataModelJson
+        self.revision = revision
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        messageJson = c.lenient(.messageJson) ?? ""
+        dataModelJson = c.lenient(.dataModelJson)
+        revision = c.lenient(.revision)
+    }
+}
+
+/// What the server did with a surface message: always a 200. A refusal is
+/// `accepted: false` with a `code` and a sentence, and nothing was recorded.
+public struct SurfaceMessageResult: Codable, Hashable, Sendable {
+    public var accepted: Bool
+    /// `answered-wait`, `steered`, `queued`, `started`, `answered`, `recorded`, `ignored`.
+    public var delivery: String?
+    public var replyJson: String?
+    /// `STALE_SURFACE`, `SURFACE_CLOSED`, `BUSY`, or an A2UI error code.
+    public var code: String?
+    public var error: String?
+
+    public init(accepted: Bool = false, delivery: String? = nil, replyJson: String? = nil, code: String? = nil, error: String? = nil) {
+        self.accepted = accepted
+        self.delivery = delivery
+        self.replyJson = replyJson
+        self.code = code
+        self.error = error
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        accepted = c.lenient(.accepted) ?? false
+        delivery = c.lenient(.delivery)
+        replyJson = c.lenient(.replyJson)
+        code = c.lenient(.code)
+        error = c.lenient(.error)
+    }
+}
+
+/// `GET sessions/{id}/surfaces/{surfaceId}?before=`: a surface as it stood
+/// before a scrollback ordinal, for a window that starts after it was made.
+public struct SurfaceSnapshot: Codable, Hashable, Sendable {
+    public var surfaceId: String
+    public var exists: Bool
+    public var revision: Int
+    /// A `createSurface`, then an `updateDataModel` at `/` when the data model's root is not an object; `[]` when it did not exist.
+    public var messagesJson: String
+
+    public init(surfaceId: String = "", exists: Bool = false, revision: Int = 0, messagesJson: String = "[]") {
+        self.surfaceId = surfaceId
+        self.exists = exists
+        self.revision = revision
+        self.messagesJson = messagesJson
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        surfaceId = c.lenient(.surfaceId) ?? ""
+        exists = c.lenient(.exists) ?? false
+        revision = c.lenient(.revision) ?? 0
+        messagesJson = c.lenient(.messagesJson) ?? "[]"
+    }
+}
+
 public struct ResolveApprovalRequest: Codable, Hashable, Sendable {
     public var requestId: String
     public var approved: Bool
@@ -1128,16 +1211,23 @@ public struct ResolveApprovalRequest: Codable, Hashable, Sendable {
 public struct UserQuestion: Codable, Hashable, Sendable {
     public var text: String
     public var options: [String]
+    /// Still sent (always true from new servers), and ignored: every question
+    /// has a fill-in-the-blank, whatever old scrollback says.
     public var allowFreeText: Bool
+    /// Any number of the options may be chosen, not at most one. Absent from
+    /// older servers, which means false.
+    public var multiSelect: Bool
 
     public init(
         text: String = "",
         options: [String] = [],
-        allowFreeText: Bool = false
+        allowFreeText: Bool = false,
+        multiSelect: Bool = false
     ) {
         self.text = text
         self.options = options
         self.allowFreeText = allowFreeText
+        self.multiSelect = multiSelect
     }
 
     public init(from decoder: Decoder) throws {
@@ -1145,26 +1235,42 @@ public struct UserQuestion: Codable, Hashable, Sendable {
         text = c.lenient(.text) ?? ""
         options = c.lenient(.options) ?? []
         allowFreeText = c.lenient(.allowFreeText) ?? false
+        multiSelect = c.lenient(.multiSelect) ?? false
     }
 }
 
 public struct UserQuestionAnswer: Codable, Hashable, Sendable {
     public var question: String
+    /// Always present and human-readable: what an older server reads.
     public var answer: String
+    /// The options chosen, verbatim, in the question's option order. Nil from
+    /// older clients and servers.
+    public var selected: [String]?
+    /// What was written in the blank. Nil from older clients and servers.
+    public var freeText: String?
 
     public init(
         question: String = "",
-        answer: String = ""
+        answer: String = "",
+        selected: [String]? = nil,
+        freeText: String? = nil
     ) {
         self.question = question
         self.answer = answer
+        self.selected = selected
+        self.freeText = freeText
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         question = c.lenient(.question) ?? ""
         answer = c.lenient(.answer) ?? ""
+        selected = c.lenient(.selected)
+        freeText = c.lenient(.freeText)
     }
+
+    /// Whether it says which options and what text, rather than only `answer`.
+    public var isStructured: Bool { selected != nil || freeText != nil }
 }
 
 public struct ResolveQuestionRequest: Codable, Hashable, Sendable {
