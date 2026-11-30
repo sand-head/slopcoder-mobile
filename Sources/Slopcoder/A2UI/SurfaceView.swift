@@ -99,18 +99,6 @@ struct SurfaceRow: View {
             focus: { span in onFocus(rowId, span) }
         )
         return VStack(alignment: .leading, spacing: 6) {
-            // Not the agent's: a press is the person's authorization, so whose
-            // button it is must be seen before it is pressed.
-            if let origin = item.origin {
-                HStack(spacing: 6) {
-                    Image(systemName: "puzzlepiece.extension")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(Palette.mutedForeground)
-                    Meta(origin.caption)
-                }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Shown by MCP server \(origin.server), tool \(origin.tool), not by the agent")
-            }
             if waiting {
                 HStack(spacing: 6) {
                     Diamond(color: Status.running)
@@ -151,21 +139,18 @@ struct SurfaceActionRow: View {
             Image(systemName: "hand.tap")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(Palette.mutedForeground)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(action.line)
-                    .font(AppFont.sans(Reading.userSize - 2))
-                    .foregroundStyle(Palette.foreground)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                if let origin = action.origin { Meta(origin.caption) }
-            }
+            Text(action.line)
+                .font(AppFont.sans(Reading.userSize - 2))
+                .foregroundStyle(Palette.foreground)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .trailing)
         .background(Palette.userBubble, in: RoundedRectangle(cornerRadius: Radius.lg))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("You \(action.line)" + (action.origin.map { ", on a surface shown by MCP server \($0.server), tool \($0.tool)" } ?? ""))
+        .accessibilityLabel("You \(action.line)")
     }
 }
 #endif

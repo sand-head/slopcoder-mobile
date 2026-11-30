@@ -393,11 +393,9 @@ Verified, on Linux, by `swift test`:
   what was typed, fetching a surface made before the loaded window, an old server without
   the routes, and a press built, sent, refused and recorded — through the real
   `SessionModel`, against the stub as well.
-- Third-party surfaces: a surface an MCP tool showed (`source: mcp:<server>/<tool>`) and a
-  press on one (`origin`) carry their server and tool into the transcript items, and the
-  press line names the server as the web's does. A press the server held (`queued`) is
-  delivered only by its own `SurfaceActionReceived` (same surface, component and context,
-  neither steered nor answering a wait), and is said to be undelivered when the session
+- Held presses: a press the server held (`queued`) is delivered only by its own
+  `SurfaceActionReceived` (same surface, component and context, neither steered nor
+  answering a wait), and is said to be undelivered when the session
   goes idle without one. Each refusal code, `NOT_STARTED` included, has its own wording.
 - Renderer errors are reported to the server once per surface, code and path, capped.
 
@@ -428,8 +426,7 @@ Not verified:
 - Tool cards drawn as surfaces, at run time: in the transcript, on approvals and in a
   sub-session's tail, and whether what a card holds (opened, "show more", the peek sheet)
   survives a call finishing on screen.
-- How a third party's attribution reads above its surface and under a press, with
-  VoiceOver too, and the peek sheet's chips.
+- The peek sheet's chips.
 
 Two deliberate differences from the TypeScript, both of which were bugs there: a schedule
 confirmation never says "Invalid Date" or "null", and U+0085 is trimmed as whitespace, as

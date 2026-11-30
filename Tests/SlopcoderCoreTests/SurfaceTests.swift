@@ -221,50 +221,40 @@ private func value(_ book: SurfaceBook, _ id: String = "form") -> String? {
         #expect(capped.take().count == SurfaceErrorReports.perSurface)
     }
 
-    @Test func aThirdPartysSurfaceAndItsPressesSayWhoseTheyAre() throws {
-        let recipe: JSONValue = ["version": "1.0", "createSurface": [
+    /// Test servers wrote `mcp:` sources and an `origin` while those existed;
+    /// such events fold as ordinary surfaces and presses.
+    @Test func leftoverMcpSourcesAndOriginsFoldAsOrdinarySurfaces() throws {
+        let card: JSONValue = ["version": "1.0", "createSurface": [
             "surfaceId": "mcp:recipes:recipe-card", "catalogId": .string(basic),
             "components": [["id": "root", "component": "Text", "text": "Soup"]],
         ]]
+        let surfaceEvent = envelope(0, "SurfaceMessages", [
+            "surfaceId": "mcp:recipes:recipe-card", "revision": 1, "source": "mcp:recipes/get_recipe",
+            "messagesJson": .string(JSONValue.array([card]).serialized()),
+        ])
         var folder = TranscriptFolder()
         let items = folder.fold([
-            envelope(0, "SurfaceMessages", [
-                "surfaceId": "mcp:recipes:recipe-card", "revision": 1, "source": "mcp:recipes/get_recipe",
-                "messagesJson": .string(JSONValue.array([recipe]).serialized()),
-            ]),
-            messages(1, revision: 1, [create]),
-            envelope(2, "SurfaceActionReceived", [
+            surfaceEvent,
+            envelope(1, "SurfaceActionReceived", [
                 "surfaceId": "mcp:recipes:recipe-card", "revision": 1, "sourceComponentId": "cook", "actionName": "cook",
                 "label": "Cook it", "entered": [], "leftAsFilled": 0, "contextJson": #"{"dish":"Soup"}"#,
                 "answeredWait": false, "steered": false, "origin": "mcp:recipes/get_recipe",
             ]),
-            pressed(3),
         ])
-        let third = try #require(items[0].surface)
-        #expect(third.origin == SurfaceOrigin(server: "recipes", tool: "get_recipe"))
-        #expect(third.origin?.caption == "from MCP server recipes · tool get_recipe")
-        #expect(items[1].surface?.origin == nil)
-        guard case .surfaceAction(let press) = items[2].body, case .surfaceAction(let own) = items[3].body else {
-            Issue.record("no presses")
+        #expect(items.map(\.kind) == [.surface, .surfaceAction])
+        #expect(items[0].surface == SurfaceItem(surfaceId: "mcp:recipes:recipe-card", revision: 1))
+        guard case .surfaceAction(let press) = items[1].body else {
+            Issue.record("no press")
             return
         }
-        #expect(press.line == "pressed “Cook it” on mcp:recipes:recipe-card (from MCP server recipes)")
+        #expect(press.line == "pressed “Cook it” on mcp:recipes:recipe-card")
         #expect(press.context == ["dish": "Soup"])
-        #expect(own.origin == nil && !own.line.contains("MCP"))
 
-        // The book keeps what the fold says about it.
         let book = SurfaceBook()
-        book.ingest([envelope(0, "SurfaceMessages", [
-            "surfaceId": "mcp:recipes:recipe-card", "revision": 1, "source": "mcp:recipes/get_recipe",
-            "messagesJson": .string(JSONValue.array([recipe]).serialized()),
-        ])])
-        #expect(book.item("mcp:recipes:recipe-card", folded: third).origin == third.origin)
-
-        #expect(SurfaceOrigin("render_ui") == nil)
-        #expect(SurfaceOrigin("server") == nil)
-        #expect(SurfaceOrigin("mcp:/tool") == nil)
-        #expect(SurfaceOrigin("mcp:noslash") == nil)
-        #expect(SurfaceOrigin("mcp:a/b/c") == SurfaceOrigin(server: "a", tool: "b/c"))
+        #expect(book.ingest([surfaceEvent]).isEmpty)
+        let drawn = book.item("mcp:recipes:recipe-card", folded: try #require(items[0].surface))
+        #expect(drawn.status == .ready)
+        #expect(drawn.tree.map(A2UIPlainText.describe) == "Soup")
     }
 
     @Test func aHeldPressIsDeliveredOnlyByItsOwnRecord() {
