@@ -196,6 +196,8 @@ private struct SessionView: View {
             mentions: screen.mentions,
             pendingApprovals: state?.pendingApprovalIds ?? [],
             pendingQuestions: state?.pendingQuestionIds ?? [],
+            questionProblems: screen.questionProblems,
+            answeringQuestions: screen.answeringQuestions,
             pendingSurfaces: screen.pendingSurfaceIds,
             canPress: screen.canPress,
             onApprove: { [screen] requestId, approved in screen.approve(requestId, approved) },

@@ -37,10 +37,14 @@ public struct OfflineError: Error, LocalizedError, Equatable {
 public struct SeamError: Error, LocalizedError, Equatable {
     public let status: Int
     public let message: String
+    /// The message is the server's own sentence (`{"error": …}`), meant for a
+    /// person, rather than this client's account of a status code.
+    public let fromServer: Bool
 
-    public init(status: Int, message: String) {
+    public init(status: Int, message: String, fromServer: Bool = false) {
         self.status = status
         self.message = message
+        self.fromServer = fromServer
     }
 
     public var errorDescription: String? { message }
@@ -118,7 +122,7 @@ public final class Seam: Sendable {
         if !response.ok {
             // An upload or attachment refusal says why, in words meant for the person.
             if let refusal = try? Wire.decode(AttachmentError.self, from: response.body), !refusal.error.isEmpty {
-                throw SeamError(status: response.status, message: refusal.error)
+                throw SeamError(status: response.status, message: refusal.error, fromServer: true)
             }
             throw SeamError(status: response.status, message: "\(method) \(path) failed: \(response.status)")
         }

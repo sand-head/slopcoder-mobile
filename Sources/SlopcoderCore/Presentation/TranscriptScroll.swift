@@ -255,6 +255,9 @@ public struct RowCircumstances: Equatable, Sendable {
     public var mentions: [SubSessionMention]
     public var pendingApprovals: [String]
     public var pendingQuestions: [String]
+    /// Why an answer did not take, by request id, and the answers on their way.
+    public var questionProblems: [String: String]
+    public var answeringQuestions: Set<String>
     /// Surfaces a `render_ui` call is waiting on.
     public var pendingSurfaces: [String]
     /// Whether a press can be sent: online, not archived, not a sub-session's tail.
@@ -266,6 +269,8 @@ public struct RowCircumstances: Equatable, Sendable {
         mentions: [SubSessionMention] = [],
         pendingApprovals: [String] = [],
         pendingQuestions: [String] = [],
+        questionProblems: [String: String] = [:],
+        answeringQuestions: Set<String> = [],
         pendingSurfaces: [String] = [],
         canPress: Bool = true
     ) {
@@ -274,6 +279,8 @@ public struct RowCircumstances: Equatable, Sendable {
         self.mentions = mentions
         self.pendingApprovals = pendingApprovals
         self.pendingQuestions = pendingQuestions
+        self.questionProblems = questionProblems
+        self.answeringQuestions = answeringQuestions
         self.pendingSurfaces = pendingSurfaces
         self.canPress = canPress
     }
@@ -297,7 +304,10 @@ public struct RowReads: OptionSet, Hashable, Sendable {
         if a.roster != b.roster { changed.insert(.roster) }
         if a.mentions != b.mentions { changed.insert(.mentions) }
         if a.pendingApprovals != b.pendingApprovals { changed.insert(.approvals) }
-        if a.pendingQuestions != b.pendingQuestions { changed.insert(.questions) }
+        if a.pendingQuestions != b.pendingQuestions || a.questionProblems != b.questionProblems
+            || a.answeringQuestions != b.answeringQuestions {
+            changed.insert(.questions)
+        }
         if a.pendingSurfaces != b.pendingSurfaces || a.canPress != b.canPress { changed.insert(.surfaces) }
         return changed
     }

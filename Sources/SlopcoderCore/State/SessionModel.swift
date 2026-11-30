@@ -373,11 +373,45 @@ public final class SessionModel {
         Task { _ = try? await seam?.approve(sessionId, ResolveApprovalRequest(requestId: requestId, approved: approved)) }
     }
 
+    /// Why the last answer to a question did not take, by request id, in words
+    /// for the card; the card keeps its draft, and the question stays pending.
+    public private(set) var questionProblems: [String: String] = [:]
+    /// Questions whose answer is on its way.
+    public private(set) var answeringQuestions: Set<String> = []
+
     public func answer(_ requestId: String, _ answers: [UserQuestionAnswer]?) {
         feedback.confirm()
-        let seam = seam()
-        let sessionId = self.sessionId
-        Task { _ = try? await seam?.answer(sessionId, ResolveQuestionRequest(requestId: requestId, answers: answers)) }
+        Task { await submitAnswer(requestId, answers) }
+    }
+
+    /// Sends an answer (nil dismisses) and says what became of it. A 400 is
+    /// the server refusing it (an option it did not offer, two on a
+    /// single-choice question): its sentence is shown and nothing was
+    /// recorded. A 404 means the question is no longer waiting. Anything else
+    /// is said as not sent.
+    public func submitAnswer(_ requestId: String, _ answers: [UserQuestionAnswer]?) async {
+        guard let seam = seam(), !answeringQuestions.contains(requestId) else { return }
+        answeringQuestions.insert(requestId)
+        questionProblems[requestId] = nil
+        defer { answeringQuestions.remove(requestId) }
+        do {
+            // False is the 404: answered elsewhere, or no longer waiting. The
+            // card follows `pendingQuestionIds`, as it always has.
+            _ = try await seam.answer(sessionId, ResolveQuestionRequest(requestId: requestId, answers: answers))
+        } catch let error as SeamError where error.status == 400 {
+            questionProblems[requestId] = error.fromServer && !error.message.isEmpty
+                ? error.message
+                : "The server did not accept this answer. Check it and answer again."
+            feedback.error()
+        } catch is CancellationError {
+            return
+        } catch is OfflineError {
+            questionProblems[requestId] = "Not sent: the server could not be reached. Answer again when you are back online."
+            feedback.error()
+        } catch {
+            questionProblems[requestId] = "Not sent: \(describe(error))"
+            feedback.error()
+        }
     }
 
     // MARK: surfaces

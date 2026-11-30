@@ -15,6 +15,9 @@ struct RowContext: Sendable {
     /// a laptop is still sitting in the scrollback here.
     var pendingApprovals: [String] = []
     var pendingQuestions: [String] = []
+    /// Why an answer did not take, by request id, and the answers on their way.
+    var questionProblems: [String: String] = [:]
+    var answeringQuestions: Set<String> = []
     /// Surfaces a `render_ui` call is waiting on.
     var pendingSurfaces: [String] = []
     /// Whether a surface here can be pressed at all: not archived, not a
@@ -257,6 +260,8 @@ struct TranscriptRow: View {
             QuestionCard(
                 question: question,
                 pending: context.pendingQuestions.contains(question.requestId),
+                problem: context.questionProblems[question.requestId],
+                sending: context.answeringQuestions.contains(question.requestId),
                 onAnswer: { context.onAnswer(question.requestId, $0) }
             )
         case .error(let error):
@@ -586,6 +591,9 @@ private struct ApprovalCard: View {
 private struct QuestionCard: View {
     let question: QuestionItem
     let pending: Bool
+    /// Why the last answer did not take; the draft is still here to fix.
+    var problem: String?
+    var sending = false
     let onAnswer: ([UserQuestionAnswer]?) -> Void
 
     /// What has been chosen and written so far, kept while the row is redrawn.
@@ -617,10 +625,11 @@ private struct QuestionCard: View {
                 }
             }
             if pending {
+                if let problem { ErrorText(problem) }
                 HStack(spacing: 8) {
                     Spacer()
-                    AppButton("Dismiss", variant: .outline) { onAnswer(nil) }
-                    AppButton("Answer", disabled: !draft.canSubmit(question.questions)) {
+                    AppButton("Dismiss", variant: .outline, disabled: sending) { onAnswer(nil) }
+                    AppButton("Answer", busy: sending, disabled: !draft.canSubmit(question.questions)) {
                         onAnswer(draft.answers(question.questions))
                     }
                 }

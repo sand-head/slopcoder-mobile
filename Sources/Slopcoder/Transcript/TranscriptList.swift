@@ -623,6 +623,7 @@ extension RowContext {
         RowCircumstances(
             parentDriven: parentDriven, roster: roster, mentions: mentions,
             pendingApprovals: pendingApprovals, pendingQuestions: pendingQuestions,
+            questionProblems: questionProblems, answeringQuestions: answeringQuestions,
             pendingSurfaces: pendingSurfaces, canPress: canPress
         )
     }
