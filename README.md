@@ -32,7 +32,9 @@ access to the device credential.
   attach any other file or a video too (from Files or the photo library), uploaded into the
   session's workspace
 - Watch a turn stream in, steer it mid-flight, stop it; open the session's terminal
-- Answer permission approvals and agent questions
+- Answer permission approvals and agent questions: pick one option or several (the card
+  shows which kind it is), and write your own answer in the blank every question has,
+  instead of a choice or beside it
 - Use what the agent puts in the transcript as an A2UI surface — a form, a choice, a
   panel — drawn natively from the 18 basic-catalog components; type into its fields and
   press its buttons, and the press reaches the agent as your own turn
@@ -398,6 +400,10 @@ Verified, on Linux, by `swift test`:
   answering a wait), and is said to be undelivered when the session
   goes idle without one. Each refusal code, `NOT_STARTED` included, has its own wording.
 - Renderer errors are reported to the server once per surface, code and path, capped.
+- Questions: what a tap does on a single- or multiple-choice question, when the card may
+  answer, and the answers it sends (the options chosen verbatim and in order, the text
+  written, and the combined `answer` older servers read), through `SessionModel` and `Seam`;
+  how an answer reads back, structured or plain.
 
 Verified, on Linux, with xtool 1.24 and the iOS 27.2 SDK:
 
@@ -427,6 +433,8 @@ Not verified:
   sub-session's tail, and whether what a card holds (opened, "show more", the peek sheet)
   survives a call finishing on screen.
 - The peek sheet's chips.
+- The question card on screen: radio buttons and checkboxes, the blank under them, the
+  answered card, and how VoiceOver reads a choice and its kind.
 
 Two deliberate differences from the TypeScript, both of which were bugs there: a schedule
 confirmation never says "Invalid Date" or "null", and U+0085 is trimmed as whitespace, as
