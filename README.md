@@ -42,7 +42,16 @@ access to the device credential.
   yourself; edit an existing one; set the heartbeat's cadence, hours and model
 - Read and interact with what the agent published: reports, logs, self-contained HTML mini
   apps, and full-screen photos with pinch/double-tap zoom; share an unlisted link
-- See what's left of a ChatGPT (Codex) or Claude (Claude Code) plan's windows on Usage
+- Usage: whether a ChatGPT (Codex), Claude (Claude Code) or Kimi Code plan is about to run
+  out — a pace-aware meter per window, with a mark where an even pace would be, the reset
+  ("resets Thu 03:00 · in 2d 4h") and a forecast ("At this rate it runs out Wed 21:00, 6h
+  before reset") — and alerts on a threshold or a forecast. Under one range picker (7d, 30d,
+  90d, All): API spend and plan usage as two figures, never summed (plan usage is what the
+  subscription absorbed, priced at API rates, not money owed), new tokens, cache hit rate,
+  each against the period before; a daily stacked chart by billing or by model, in cost or
+  tokens; a ranked breakdown by model, connection, source or session; and the hours of the
+  week it is used. Against an older server it falls back to the old routes and shows what
+  they can say
 - Settings, the same eleven pages the web has: provider connections, MCP servers, remote
   nodes, terminal defaults, git identity, facets, hooks and permission rules, memory, skills,
   channels and API keys
@@ -62,11 +71,12 @@ Sources/
   SlopcoderCore/              Foundation only. Builds and is tested on Linux.
     API/                      the seam client — read this first
       Contracts.swift           wire types, ported from SlopCoder.Contracts
+      UsageContracts.swift      the Usage page's: costed analytics, plan limits, limit alerts
       Seam.swift                HTTP; every command the app can issue
       Hub.swift                 SignalR, with its own WebSocket and long-polling transports
       Stream.swift              reassembling a transcript from deltas
       Transcript.swift          folding events into renderable items
-    Presentation/             what each screen says: tool cards, routines, reviews, settings, markdown
+    Presentation/             what each screen says: tool cards, routines, reviews, usage, settings, markdown
     Terminal/                 a VT emulator for the session terminal
     State/                    auth, the hub connection, one session's live view, navigation,
                               and the models behind the session, sessions and routine-editor screens
@@ -121,7 +131,7 @@ made again, the script also installs the iOS SDK from the owner's shared copy of
 
 ```bash
 swift build          # the core, and a parse of everything else
-swift test           # 209 tests; needs no SDK and no network
+swift test           # 378 tests; needs no SDK and no network
 ```
 
 ### Building the app
@@ -372,6 +382,11 @@ Verified, on Linux, by `swift test`:
   TypeScript, which is gone from this tree; the fixtures are now the specification.
 - The bundle's plists, entitlements and `xtool.yml` agree with each other and the sources;
   `project.yml` keeps the UI tests out of the release's scheme.
+- The Usage page's figures and sentences (money, deltas, resets, forecasts, tiles, chart
+  series and ticks, the hour grid) against a pinned clock and zone, and its fallbacks to an
+  older server's dashboard and plan-quotas routes. Its decoding tests read the server's own
+  output, recorded by its serializer (`Fixtures/*.recorded.json`), and pin its values; the
+  wording tests use JSON composed from the contract (`Fixtures/*.composed.json`).
 - The stub server answers every request the UI tests' path makes, through the real screen
   models and seam, and a message sent to it comes back over the hub.
 

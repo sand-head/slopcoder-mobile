@@ -400,7 +400,7 @@ private struct SessionView: View {
                 Button { sheet = .usage } label: {
                     PanelRow(
                         systemImage: "chart.bar", title: "Usage",
-                        value: state?.usage.estimatedCost.map { "$\(jsToFixed($0, 2))" }
+                        value: state.flatMap { SessionSpend.panel($0.usage) }
                     )
                 }
                 PanelDivider()
@@ -528,7 +528,7 @@ private struct SessionView: View {
                 }
 
                 Meta("this session")
-                if state.usage.models.isEmpty, state.usage.estimatedCost == nil {
+                if state.usage.models.isEmpty, state.usage.apiValue == nil {
                     Mono("Nothing spent yet.")
                 } else {
                     ForEach(state.usage.models, id: \.model) { usage in
@@ -538,17 +538,29 @@ private struct SessionView: View {
                                 Mono("\(usage.completions) calls")
                             }
                             Spacer()
-                            // New tokens, not the full footprint: the prefix is
-                            // re-read on every step and would read as consumption
-                            // it is not.
-                            Mono(usage.newTokens.formatted(), size: 12.5, color: Palette.foreground)
+                            VStack(alignment: .trailing, spacing: 2) {
+                                // New tokens, not the full footprint: the prefix is
+                                // re-read on every step and would read as consumption
+                                // it is not.
+                                Mono("\(usage.newTokens.formatted()) tokens", size: 12.5, color: Palette.foreground)
+                                if let figure = SessionSpend.model(usage, basisKnown: state.usage.basisKnown) { Mono(figure) }
+                            }
                         }
                         .padding(.vertical, 8)
                         .frame(minHeight: 44)
                         .topBorder()
+                        .accessibilityElement(children: .combine)
                     }
                 }
-                if let cost = state.usage.estimatedCost { Mono("estimated cost $\(jsToFixed(cost, 2))") }
+                // API spend is owed; plan usage is what the plan absorbed, at API
+                // prices. Side by side, never summed.
+                ForEach(Array(SessionSpend.lines(state.usage).enumerated()), id: \.offset) { _, line in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Mono(line.figure, size: 12.5, color: Palette.foreground, semibold: true)
+                        Hint(line.meaning)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
 
                 if let handle = state.chatHandle, !handle.isEmpty {
                     Meta("agent handle")

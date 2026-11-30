@@ -1,0 +1,150 @@
+[
+  {
+    "connectionId": "0193a000-0000-7000-8000-0000000000c0",
+    "connectionName": "ChatGPT Pro",
+    "kind": 2,
+    "planType": "pro",
+    "meters": [
+      {
+        "key": "primary",
+        "label": "5-hour",
+        "usedPercent": 64,
+        "resetsAt": "2026-12-01T14:00:00+00:00",
+        "windowSeconds": 18000,
+        "elapsedPercent": 60,
+        "projectedPercent": 107.1,
+        "runsOutAt": "2026-12-01T13:40:07+00:00",
+        "status": 3,
+        "hasReset": false,
+        "history": [
+          {
+            "at": "2026-12-01T11:58:00+00:00",
+            "usedPercent": 64
+          }
+        ]
+      },
+      {
+        "key": "codex_bengalfox.primary",
+        "label": "5-hour \u00B7 GPT-5.3-Codex-Spark",
+        "usedPercent": 8,
+        "resetsAt": "2026-12-01T16:00:00+00:00",
+        "windowSeconds": 18000,
+        "elapsedPercent": 20,
+        "projectedPercent": null,
+        "runsOutAt": null,
+        "status": 1,
+        "hasReset": false,
+        "history": [
+          {
+            "at": "2026-12-01T11:58:00+00:00",
+            "usedPercent": 8
+          }
+        ]
+      },
+      {
+        "key": "secondary",
+        "label": "Weekly",
+        "usedPercent": 30,
+        "resetsAt": "2026-12-04T12:00:00+00:00",
+        "windowSeconds": 604800,
+        "elapsedPercent": 57.1,
+        "projectedPercent": 52.5,
+        "runsOutAt": null,
+        "status": 1,
+        "hasReset": false,
+        "history": [
+          {
+            "at": "2026-12-01T11:58:00+00:00",
+            "usedPercent": 30
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "42.50 credits left. Codex spends them once a limit is reached."
+    ],
+    "observedAt": "2026-12-01T11:58:00+00:00",
+    "isStale": false,
+    "error": null,
+    "canRefresh": true,
+    "manageUrl": "https://chatgpt.com/codex/settings/usage"
+  },
+  {
+    "connectionId": "0193a000-0000-7000-8000-0000000000c1",
+    "connectionName": "Claude Max",
+    "kind": 3,
+    "planType": null,
+    "meters": [
+      {
+        "key": "five_hour",
+        "label": "5-hour",
+        "usedPercent": 105,
+        "resetsAt": "2026-12-01T13:00:00+00:00",
+        "windowSeconds": 18000,
+        "elapsedPercent": 80,
+        "projectedPercent": null,
+        "runsOutAt": null,
+        "status": 4,
+        "hasReset": false,
+        "history": [
+          {
+            "at": "2026-12-01T09:00:00+00:00",
+            "usedPercent": 60
+          },
+          {
+            "at": "2026-12-01T10:30:00+00:00",
+            "usedPercent": 88
+          },
+          {
+            "at": "2026-12-01T11:40:00+00:00",
+            "usedPercent": 105
+          }
+        ]
+      },
+      {
+        "key": "seven_day",
+        "label": "Weekly",
+        "usedPercent": 47,
+        "resetsAt": "2026-12-03T12:00:00+00:00",
+        "windowSeconds": 604800,
+        "elapsedPercent": 71.4,
+        "projectedPercent": 65.9,
+        "runsOutAt": null,
+        "status": 1,
+        "hasReset": false,
+        "history": [
+          {
+            "at": "2026-12-01T11:40:00+00:00",
+            "usedPercent": 47
+          }
+        ]
+      },
+      {
+        "key": "seven_day_overage_included",
+        "label": "Weekly \u00B7 Fable",
+        "usedPercent": 12,
+        "resetsAt": "2026-12-03T12:00:00+00:00",
+        "windowSeconds": 604800,
+        "elapsedPercent": 71.4,
+        "projectedPercent": 16.8,
+        "runsOutAt": null,
+        "status": 1,
+        "hasReset": false,
+        "history": [
+          {
+            "at": "2026-12-01T11:40:00+00:00",
+            "usedPercent": 12
+          }
+        ]
+      }
+    ],
+    "notes": [
+      "A plan limit is spent, so extra usage is paying for requests. Its period resets in 12 days."
+    ],
+    "observedAt": "2026-12-01T11:40:00+00:00",
+    "isStale": false,
+    "error": null,
+    "canRefresh": false,
+    "manageUrl": "https://claude.ai/settings/usage"
+  }
+]

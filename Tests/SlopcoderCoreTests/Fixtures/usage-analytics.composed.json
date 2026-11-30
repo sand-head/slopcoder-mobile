@@ -1,0 +1,99 @@
+{
+  "range": 1,
+  "timeZoneId": "Europe/London",
+  "from": "2026-10-31",
+  "to": "2026-11-29",
+  "totals": {
+    "inputTokens": 1200000, "outputTokens": 300000, "cacheReadTokens": 9000000, "cacheWriteTokens": 500000,
+    "completions": 412, "meteredCost": 12.4, "planEquivalentCost": 184.2, "unpricedTokens": 25000,
+    "newTokens": 2000000, "totalTokens": 11000000, "apiValue": 196.6
+  },
+  "previous": {
+    "inputTokens": 1000000, "outputTokens": 250000, "cacheReadTokens": 7000000, "cacheWriteTokens": 400000,
+    "completions": 300, "meteredCost": 11.0, "planEquivalentCost": 150.0, "unpricedTokens": 0,
+    "newTokens": 1650000, "totalTokens": 8650000, "apiValue": 161.0
+  },
+  "series": [
+    { "key": "claude-opus-5-5", "label": "Opus 5.5" },
+    { "key": "gpt-6-codex", "label": "GPT-6 Codex" },
+    { "key": "other", "label": "Other" }
+  ],
+  "daily": [
+    {
+      "day": "2026-11-28",
+      "figures": {
+        "inputTokens": 40000, "outputTokens": 10000, "cacheReadTokens": 300000, "cacheWriteTokens": 20000,
+        "completions": 14, "meteredCost": 0.5, "planEquivalentCost": 6.25, "unpricedTokens": 0,
+        "newTokens": 70000, "totalTokens": 370000, "apiValue": 6.75
+      },
+      "parts": [
+        { "series": "claude-opus-5-5", "meteredCost": 0.5, "planEquivalentCost": 4.0, "newTokens": 50000 },
+        { "series": "other", "meteredCost": 0, "planEquivalentCost": 2.25, "newTokens": 20000 }
+      ]
+    },
+    {
+      "day": "2026-11-29",
+      "figures": {
+        "inputTokens": 0, "outputTokens": 0, "cacheReadTokens": 0, "cacheWriteTokens": 0,
+        "completions": 0, "meteredCost": 0, "planEquivalentCost": 0, "unpricedTokens": 0,
+        "newTokens": 0, "totalTokens": 0, "apiValue": 0
+      },
+      "parts": []
+    }
+  ],
+  "byModel": [
+    {
+      "key": "claude-opus-5-5", "label": "Opus 5.5", "detail": null, "providerKind": null,
+      "figures": {
+        "inputTokens": 800000, "outputTokens": 200000, "cacheReadTokens": 6000000, "cacheWriteTokens": 300000,
+        "completions": 210, "meteredCost": 12.4, "planEquivalentCost": 120.0, "unpricedTokens": 0,
+        "newTokens": 1300000, "totalTokens": 7300000, "apiValue": 132.4
+      }
+    }
+  ],
+  "byConnection": [
+    {
+      "key": "6f1c2b3a-0000-4000-8000-000000000001", "label": "Claude Max", "detail": "Claude Code", "providerKind": 3,
+      "figures": {
+        "inputTokens": 800000, "outputTokens": 200000, "cacheReadTokens": 6000000, "cacheWriteTokens": 300000,
+        "completions": 210, "meteredCost": 0, "planEquivalentCost": 120.0, "unpricedTokens": 0,
+        "newTokens": 1300000, "totalTokens": 7300000, "apiValue": 120.0
+      }
+    }
+  ],
+  "bySource": [
+    {
+      "key": "routine", "label": "Routines", "detail": null, "providerKind": null,
+      "figures": {
+        "inputTokens": 1000, "outputTokens": 200, "cacheReadTokens": 0, "cacheWriteTokens": 0,
+        "completions": 3, "meteredCost": 0.02, "planEquivalentCost": 0, "unpricedTokens": 0,
+        "newTokens": 1200, "totalTokens": 1200, "apiValue": 0.02
+      }
+    }
+  ],
+  "topSessions": [
+    {
+      "sessionId": "0b8d6f4e-0000-4000-8000-000000000002", "title": "Rebuild the usage screen", "source": 0,
+      "exists": true, "lastUsedAt": "2026-11-28T16:20:31.1234567+00:00", "subSessions": 2,
+      "figures": {
+        "inputTokens": 1000, "outputTokens": 200, "cacheReadTokens": 0, "cacheWriteTokens": 0,
+        "completions": 3, "meteredCost": 0, "planEquivalentCost": 1.84, "unpricedTokens": 0,
+        "newTokens": 1200, "totalTokens": 1200, "apiValue": 1.84
+      }
+    },
+    {
+      "sessionId": "0b8d6f4e-0000-4000-8000-000000000003", "title": "Review #41", "source": 3,
+      "exists": false, "lastUsedAt": "2026-11-20T09:00:00+00:00", "subSessions": 0,
+      "figures": {
+        "inputTokens": 100, "outputTokens": 20, "cacheReadTokens": 0, "cacheWriteTokens": 0,
+        "completions": 1, "meteredCost": 0.01, "planEquivalentCost": 0, "unpricedTokens": 0,
+        "newTokens": 120, "totalTokens": 120, "apiValue": 0.01
+      }
+    }
+  ],
+  "hours": [
+    { "dayOfWeek": 2, "hour": 14, "apiValue": 4.2, "newTokens": 90000, "completions": 20 },
+    { "dayOfWeek": 5, "hour": 9, "apiValue": 1.1, "newTokens": 20000, "completions": 6 }
+  ],
+  "cache": { "hitRate": 0.8571, "saved": 41.3 }
+}

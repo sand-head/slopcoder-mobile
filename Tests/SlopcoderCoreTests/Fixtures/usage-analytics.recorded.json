@@ -1,0 +1,820 @@
+{
+  "range": 0,
+  "timeZoneId": "America/New_York",
+  "from": "2026-11-23",
+  "to": "2026-11-29",
+  "totals": {
+    "inputTokens": 36300,
+    "outputTokens": 8300,
+    "cacheReadTokens": 130000,
+    "cacheWriteTokens": 8000,
+    "completions": 10,
+    "meteredCost": 0.1513,
+    "planEquivalentCost": 0.0407,
+    "unpricedTokens": 3500,
+    "newTokens": 52600,
+    "totalTokens": 182600,
+    "apiValue": 0.1920
+  },
+  "previous": {
+    "inputTokens": 500,
+    "outputTokens": 500,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0,
+    "completions": 1,
+    "meteredCost": 0.012,
+    "planEquivalentCost": 0,
+    "unpricedTokens": 0,
+    "newTokens": 1000,
+    "totalTokens": 1000,
+    "apiValue": 0.012
+  },
+  "series": [
+    {
+      "key": "claude-haiku-4-5",
+      "label": "Claude Haiku 4.5"
+    },
+    {
+      "key": "claude-opus-5-5",
+      "label": "Claude Opus 5.5"
+    },
+    {
+      "key": "claude-sonnet-5-5",
+      "label": "Claude Sonnet 5.5"
+    },
+    {
+      "key": "model-e",
+      "label": "model-e"
+    },
+    {
+      "key": "model-f",
+      "label": "model-f"
+    },
+    {
+      "key": "model-g",
+      "label": "model-g"
+    },
+    {
+      "key": "other",
+      "label": "Other models"
+    }
+  ],
+  "daily": [
+    {
+      "day": "2026-11-23",
+      "figures": {
+        "inputTokens": 1500,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 5,
+        "meteredCost": 0.0015,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 1500,
+        "totalTokens": 1500,
+        "apiValue": 0.0015
+      },
+      "parts": [
+        {
+          "series": "model-e",
+          "meteredCost": 0.0003,
+          "planEquivalentCost": 0,
+          "newTokens": 300
+        },
+        {
+          "series": "model-f",
+          "meteredCost": 0.0004,
+          "planEquivalentCost": 0,
+          "newTokens": 400
+        },
+        {
+          "series": "model-g",
+          "meteredCost": 0.0005,
+          "planEquivalentCost": 0,
+          "newTokens": 500
+        },
+        {
+          "series": "other",
+          "meteredCost": 0.0003,
+          "planEquivalentCost": 0,
+          "newTokens": 300
+        }
+      ]
+    },
+    {
+      "day": "2026-11-24",
+      "figures": {
+        "inputTokens": 3000,
+        "outputTokens": 500,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 3500,
+        "newTokens": 3500,
+        "totalTokens": 3500,
+        "apiValue": 0
+      },
+      "parts": [
+        {
+          "series": "other",
+          "meteredCost": 0,
+          "planEquivalentCost": 0,
+          "newTokens": 3500
+        }
+      ]
+    },
+    {
+      "day": "2026-11-25",
+      "figures": {
+        "inputTokens": 20000,
+        "outputTokens": 4000,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.08,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 24000,
+        "totalTokens": 24000,
+        "apiValue": 0.08
+      },
+      "parts": [
+        {
+          "series": "claude-sonnet-5-5",
+          "meteredCost": 0.08,
+          "planEquivalentCost": 0,
+          "newTokens": 24000
+        }
+      ]
+    },
+    {
+      "day": "2026-11-26",
+      "figures": {
+        "inputTokens": 10000,
+        "outputTokens": 1000,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.015,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 11000,
+        "totalTokens": 11000,
+        "apiValue": 0.015
+      },
+      "parts": [
+        {
+          "series": "claude-haiku-4-5",
+          "meteredCost": 0.015,
+          "planEquivalentCost": 0,
+          "newTokens": 11000
+        }
+      ]
+    },
+    {
+      "day": "2026-11-27",
+      "figures": {
+        "inputTokens": 600,
+        "outputTokens": 2000,
+        "cacheReadTokens": 90000,
+        "cacheWriteTokens": 5000,
+        "completions": 1,
+        "meteredCost": 0,
+        "planEquivalentCost": 0.0407,
+        "unpricedTokens": 0,
+        "newTokens": 7600,
+        "totalTokens": 97600,
+        "apiValue": 0.0407
+      },
+      "parts": [
+        {
+          "series": "claude-sonnet-5-5",
+          "meteredCost": 0,
+          "planEquivalentCost": 0.0407,
+          "newTokens": 7600
+        }
+      ]
+    },
+    {
+      "day": "2026-11-28",
+      "figures": {
+        "inputTokens": 0,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 0,
+        "meteredCost": 0,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 0,
+        "totalTokens": 0,
+        "apiValue": 0
+      },
+      "parts": []
+    },
+    {
+      "day": "2026-11-29",
+      "figures": {
+        "inputTokens": 1200,
+        "outputTokens": 800,
+        "cacheReadTokens": 40000,
+        "cacheWriteTokens": 3000,
+        "completions": 1,
+        "meteredCost": 0.0548,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 5000,
+        "totalTokens": 45000,
+        "apiValue": 0.0548
+      },
+      "parts": [
+        {
+          "series": "claude-opus-5-5",
+          "meteredCost": 0.0548,
+          "planEquivalentCost": 0,
+          "newTokens": 5000
+        }
+      ]
+    }
+  ],
+  "byModel": [
+    {
+      "key": "claude-sonnet-5-5",
+      "label": "Claude Sonnet 5.5",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 20600,
+        "outputTokens": 6000,
+        "cacheReadTokens": 90000,
+        "cacheWriteTokens": 5000,
+        "completions": 2,
+        "meteredCost": 0.08,
+        "planEquivalentCost": 0.0407,
+        "unpricedTokens": 0,
+        "newTokens": 31600,
+        "totalTokens": 121600,
+        "apiValue": 0.1207
+      }
+    },
+    {
+      "key": "claude-opus-5-5",
+      "label": "Claude Opus 5.5",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 1200,
+        "outputTokens": 800,
+        "cacheReadTokens": 40000,
+        "cacheWriteTokens": 3000,
+        "completions": 1,
+        "meteredCost": 0.0548,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 5000,
+        "totalTokens": 45000,
+        "apiValue": 0.0548
+      }
+    },
+    {
+      "key": "claude-haiku-4-5",
+      "label": "Claude Haiku 4.5",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 10000,
+        "outputTokens": 1000,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.015,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 11000,
+        "totalTokens": 11000,
+        "apiValue": 0.015
+      }
+    },
+    {
+      "key": "model-g",
+      "label": "model-g",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 500,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.0005,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 500,
+        "totalTokens": 500,
+        "apiValue": 0.0005
+      }
+    },
+    {
+      "key": "model-f",
+      "label": "model-f",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 400,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.0004,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 400,
+        "totalTokens": 400,
+        "apiValue": 0.0004
+      }
+    },
+    {
+      "key": "model-e",
+      "label": "model-e",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 300,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.0003,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 300,
+        "totalTokens": 300,
+        "apiValue": 0.0003
+      }
+    },
+    {
+      "key": "model-d",
+      "label": "model-d",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 200,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.0002,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 200,
+        "totalTokens": 200,
+        "apiValue": 0.0002
+      }
+    },
+    {
+      "key": "model-c",
+      "label": "model-c",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 100,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.0001,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 100,
+        "totalTokens": 100,
+        "apiValue": 0.0001
+      }
+    },
+    {
+      "key": "qwen3-coder",
+      "label": "qwen3-coder",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 3000,
+        "outputTokens": 500,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 3500,
+        "newTokens": 3500,
+        "totalTokens": 3500,
+        "apiValue": 0
+      }
+    }
+  ],
+  "byConnection": [
+    {
+      "key": "019a0000-0000-7000-8000-000000000006",
+      "label": "Work API key",
+      "detail": "Anthropic",
+      "providerKind": 0,
+      "figures": {
+        "inputTokens": 32700,
+        "outputTokens": 5800,
+        "cacheReadTokens": 40000,
+        "cacheWriteTokens": 3000,
+        "completions": 8,
+        "meteredCost": 0.1513,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 41500,
+        "totalTokens": 81500,
+        "apiValue": 0.1513
+      }
+    },
+    {
+      "key": "019a0000-0000-7000-8000-000000000007",
+      "label": "Claude Max",
+      "detail": "Claude Code",
+      "providerKind": 3,
+      "figures": {
+        "inputTokens": 600,
+        "outputTokens": 2000,
+        "cacheReadTokens": 90000,
+        "cacheWriteTokens": 5000,
+        "completions": 1,
+        "meteredCost": 0,
+        "planEquivalentCost": 0.0407,
+        "unpricedTokens": 0,
+        "newTokens": 7600,
+        "totalTokens": 97600,
+        "apiValue": 0.0407
+      }
+    },
+    {
+      "key": "019a0000-0000-7000-8000-000000000009",
+      "label": "Home GPU",
+      "detail": "OpenAI-compatible",
+      "providerKind": 1,
+      "figures": {
+        "inputTokens": 3000,
+        "outputTokens": 500,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 3500,
+        "newTokens": 3500,
+        "totalTokens": 3500,
+        "apiValue": 0
+      }
+    }
+  ],
+  "bySource": [
+    {
+      "key": "codereview",
+      "label": "Code reviews",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 20000,
+        "outputTokens": 4000,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.08,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 24000,
+        "totalTokens": 24000,
+        "apiValue": 0.08
+      }
+    },
+    {
+      "key": "session",
+      "label": "Sessions",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 14200,
+        "outputTokens": 2300,
+        "cacheReadTokens": 40000,
+        "cacheWriteTokens": 3000,
+        "completions": 3,
+        "meteredCost": 0.0698,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 3500,
+        "newTokens": 19500,
+        "totalTokens": 59500,
+        "apiValue": 0.0698
+      }
+    },
+    {
+      "key": "subsession",
+      "label": "Sub-sessions",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 600,
+        "outputTokens": 2000,
+        "cacheReadTokens": 90000,
+        "cacheWriteTokens": 5000,
+        "completions": 1,
+        "meteredCost": 0,
+        "planEquivalentCost": 0.0407,
+        "unpricedTokens": 0,
+        "newTokens": 7600,
+        "totalTokens": 97600,
+        "apiValue": 0.0407
+      }
+    },
+    {
+      "key": "routine",
+      "label": "Routines",
+      "detail": null,
+      "providerKind": null,
+      "figures": {
+        "inputTokens": 1500,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 5,
+        "meteredCost": 0.0015,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 1500,
+        "totalTokens": 1500,
+        "apiValue": 0.0015
+      }
+    }
+  ],
+  "topSessions": [
+    {
+      "sessionId": "019a0000-0000-7000-8000-000000000001",
+      "title": "Usage analytics",
+      "source": 0,
+      "exists": true,
+      "lastUsedAt": "2026-11-29T14:00:00+00:00",
+      "subSessions": 1,
+      "figures": {
+        "inputTokens": 1800,
+        "outputTokens": 2800,
+        "cacheReadTokens": 130000,
+        "cacheWriteTokens": 8000,
+        "completions": 2,
+        "meteredCost": 0.0548,
+        "planEquivalentCost": 0.0407,
+        "unpricedTokens": 0,
+        "newTokens": 12600,
+        "totalTokens": 142600,
+        "apiValue": 0.0955
+      }
+    },
+    {
+      "sessionId": "019a0000-0000-7000-8000-000000000004",
+      "title": "Code review: acme/app#7",
+      "source": 3,
+      "exists": true,
+      "lastUsedAt": "2026-11-25T09:00:00+00:00",
+      "subSessions": 0,
+      "figures": {
+        "inputTokens": 20000,
+        "outputTokens": 4000,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.08,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 24000,
+        "totalTokens": 24000,
+        "apiValue": 0.08
+      }
+    },
+    {
+      "sessionId": "019a0000-0000-7000-8000-000000000003",
+      "title": "Deleted session",
+      "source": 0,
+      "exists": false,
+      "lastUsedAt": "2026-11-26T20:00:00+00:00",
+      "subSessions": 0,
+      "figures": {
+        "inputTokens": 10000,
+        "outputTokens": 1000,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.015,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 11000,
+        "totalTokens": 11000,
+        "apiValue": 0.015
+      }
+    },
+    {
+      "sessionId": "019a0000-0000-7000-8000-00000000000e",
+      "title": "Deleted session",
+      "source": 2,
+      "exists": false,
+      "lastUsedAt": "2026-11-23T16:00:00+00:00",
+      "subSessions": 0,
+      "figures": {
+        "inputTokens": 500,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.0005,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 500,
+        "totalTokens": 500,
+        "apiValue": 0.0005
+      }
+    },
+    {
+      "sessionId": "019a0000-0000-7000-8000-00000000000d",
+      "title": "Deleted session",
+      "source": 2,
+      "exists": false,
+      "lastUsedAt": "2026-11-23T15:00:00+00:00",
+      "subSessions": 0,
+      "figures": {
+        "inputTokens": 400,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.0004,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 400,
+        "totalTokens": 400,
+        "apiValue": 0.0004
+      }
+    },
+    {
+      "sessionId": "019a0000-0000-7000-8000-00000000000c",
+      "title": "Deleted session",
+      "source": 2,
+      "exists": false,
+      "lastUsedAt": "2026-11-23T14:00:00+00:00",
+      "subSessions": 0,
+      "figures": {
+        "inputTokens": 300,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.0003,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 300,
+        "totalTokens": 300,
+        "apiValue": 0.0003
+      }
+    },
+    {
+      "sessionId": "019a0000-0000-7000-8000-00000000000b",
+      "title": "Deleted session",
+      "source": 2,
+      "exists": false,
+      "lastUsedAt": "2026-11-23T13:00:00+00:00",
+      "subSessions": 0,
+      "figures": {
+        "inputTokens": 200,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.0002,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 200,
+        "totalTokens": 200,
+        "apiValue": 0.0002
+      }
+    },
+    {
+      "sessionId": "019a0000-0000-7000-8000-00000000000a",
+      "title": "Deleted session",
+      "source": 2,
+      "exists": false,
+      "lastUsedAt": "2026-11-23T12:00:00+00:00",
+      "subSessions": 0,
+      "figures": {
+        "inputTokens": 100,
+        "outputTokens": 0,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0.0001,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 0,
+        "newTokens": 100,
+        "totalTokens": 100,
+        "apiValue": 0.0001
+      }
+    },
+    {
+      "sessionId": "019a0000-0000-7000-8000-000000000008",
+      "title": "Deleted session",
+      "source": 0,
+      "exists": false,
+      "lastUsedAt": "2026-11-24T17:00:00+00:00",
+      "subSessions": 0,
+      "figures": {
+        "inputTokens": 3000,
+        "outputTokens": 500,
+        "cacheReadTokens": 0,
+        "cacheWriteTokens": 0,
+        "completions": 1,
+        "meteredCost": 0,
+        "planEquivalentCost": 0,
+        "unpricedTokens": 3500,
+        "newTokens": 3500,
+        "totalTokens": 3500,
+        "apiValue": 0
+      }
+    }
+  ],
+  "hours": [
+    {
+      "dayOfWeek": 0,
+      "hour": 9,
+      "apiValue": 0.0548,
+      "newTokens": 5000,
+      "completions": 1
+    },
+    {
+      "dayOfWeek": 1,
+      "hour": 7,
+      "apiValue": 0.0001,
+      "newTokens": 100,
+      "completions": 1
+    },
+    {
+      "dayOfWeek": 1,
+      "hour": 8,
+      "apiValue": 0.0002,
+      "newTokens": 200,
+      "completions": 1
+    },
+    {
+      "dayOfWeek": 1,
+      "hour": 9,
+      "apiValue": 0.0003,
+      "newTokens": 300,
+      "completions": 1
+    },
+    {
+      "dayOfWeek": 1,
+      "hour": 10,
+      "apiValue": 0.0004,
+      "newTokens": 400,
+      "completions": 1
+    },
+    {
+      "dayOfWeek": 1,
+      "hour": 11,
+      "apiValue": 0.0005,
+      "newTokens": 500,
+      "completions": 1
+    },
+    {
+      "dayOfWeek": 2,
+      "hour": 12,
+      "apiValue": 0,
+      "newTokens": 3500,
+      "completions": 1
+    },
+    {
+      "dayOfWeek": 3,
+      "hour": 4,
+      "apiValue": 0.08,
+      "newTokens": 24000,
+      "completions": 1
+    },
+    {
+      "dayOfWeek": 4,
+      "hour": 15,
+      "apiValue": 0.015,
+      "newTokens": 11000,
+      "completions": 1
+    },
+    {
+      "dayOfWeek": 5,
+      "hour": 21,
+      "apiValue": 0.0407,
+      "newTokens": 7600,
+      "completions": 1
+    }
+  ],
+  "cache": {
+    "hitRate": 0.7458405048766494,
+    "saved": 0.16575
+  }
+}
