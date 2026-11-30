@@ -114,6 +114,55 @@ enum Status {
     static let plan = Color.dynamic("#0084d1", "#00bcff")
 }
 
+/// Chart colours. Six categorical slots, validated for colour-blind separation
+/// and contrast on this app's surfaces, used in this fixed order and never
+/// cycled: colour follows the entity's position in the server's series list,
+/// so a model keeps its colour when the range changes. "Other" is always the
+/// neutral grey. None of these is ever a status.
+enum SeriesPalette {
+    static let slots: [Color] = [
+        .dynamic("#257de0", "#338ced"),
+        .dynamic("#f47230", "#e76624"),
+        .dynamic("#00b894", "#00a888"),
+        .dynamic("#f2a600", "#d28e05"),
+        .dynamic("#ee7fac", "#e24d8b"),
+        .dynamic("#008a17", "#0aac23"),
+    ]
+    static let other = Color.dynamic("#a9a5b3", "#69656f")
+
+    /// A slot's colour, or the grey for nil (`other`) and anything past six.
+    static func color(_ slot: Int?) -> Color {
+        guard let slot, slots.indices.contains(slot) else { return other }
+        return slots[slot]
+    }
+
+    /// One hue, near-surface to full: slot 1's blue for magnitude (the hour grid).
+    /// Index 0 is "nothing", a faint tint so the grid still reads as a grid.
+    static let ramp: [Color] = [
+        .dynamic("#f0f6fd", "#232937", oled: "#131a23"),
+        .dynamic("#dceafa", "#253348", oled: "#162537"),
+        .dynamic("#b5d3f4", "#28466c", oled: "#1d3b5e"),
+        .dynamic("#89b9ee", "#2b5b93", oled: "#235389"),
+        .dynamic("#599ce7", "#2f73be", oled: "#2b6eb9"),
+        .dynamic("#257de0", "#338ced"),
+    ]
+
+    /// Gridlines and the baseline: hairlines one step off the card.
+    static let grid = Color.dynamic("#ececef", "#33323a", oled: "#24232a")
+    static let baseline = Color.dynamic("#c9c7cf", "#4a4852")
+}
+
+/// How a plan's limit window stands. Reserved for that: never a series colour.
+/// Each comes with an icon and a sentence, so state is never colour alone.
+enum LimitTone {
+    static let comfortable = Palette.primary
+    static let tight = Palette.warning
+    /// Will run out before it resets: more urgent than tight, short of spent.
+    static let serious = Color.dynamic("#c2410c", "#ff8a4c")
+    static let exhausted = Palette.destructive
+    static let unknown = Palette.mutedForeground
+}
+
 /// Sub-session tints: one shade per partner, so Ada is the same colour on her
 /// card, on her replies, and everywhere the agent names her in prose. The server
 /// allocates these round-robin per parent (`SubSessionPalette`), never hashed

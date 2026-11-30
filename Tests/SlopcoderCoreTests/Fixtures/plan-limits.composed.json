@@ -1,0 +1,33 @@
+[
+  {
+    "connectionId": "6f1c2b3a-0000-4000-8000-000000000001",
+    "connectionName": "Claude Max",
+    "kind": 3,
+    "planType": "max",
+    "meters": [
+      {
+        "key": "five_hour", "label": "5-hour", "usedPercent": 62.0,
+        "resetsAt": "2026-11-29T14:10:00+00:00", "windowSeconds": 18000,
+        "elapsedPercent": 56.7, "projectedPercent": 85.2, "runsOutAt": null,
+        "status": 1, "hasReset": false,
+        "history": [
+          { "at": "2026-11-29T09:30:00+00:00", "usedPercent": 10.0 },
+          { "at": "2026-11-29T10:45:00+00:00", "usedPercent": 31.0 },
+          { "at": "2026-11-29T11:50:00+00:00", "usedPercent": 62.0 }
+        ]
+      },
+      {
+        "key": "weekly", "label": "Weekly · Fable", "usedPercent": 112.0,
+        "resetsAt": "2026-12-03T03:00:00+00:00", "windowSeconds": 604800,
+        "elapsedPercent": 40.0, "projectedPercent": 280.0, "runsOutAt": null,
+        "status": 4, "hasReset": false, "history": []
+      }
+    ],
+    "notes": ["Extra usage is on."],
+    "observedAt": "2026-11-29T09:12:00+00:00",
+    "isStale": true,
+    "error": null,
+    "canRefresh": false,
+    "manageUrl": "https://claude.ai/settings/usage"
+  }
+]

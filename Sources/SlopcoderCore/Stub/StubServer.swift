@@ -30,6 +30,7 @@ public final class StubServer: HTTPTransport, HubConnecting {
         var sessions: [String: Session]
         var exchanges: [StubExchange] = []
         var sockets: [StubHubSocket] = []
+        var alerts = PlanLimitAlertSettings.default
     }
 
     private let state: Locked<State>
@@ -119,6 +120,21 @@ public final class StubServer: HTTPTransport, HubConnecting {
             return json([StubWorld.routine])
         case ("GET", "automations", 3) where rest[1] == StubWorld.routineId && rest[2] == "detail":
             return json(RoutineDetail(routine: StubWorld.routine, scheduleSentence: "every weekday at 7am", notifiesLabel: "this phone"))
+
+        case ("GET", "usage", 2) where rest[1] == "analytics":
+            return json(StubWorld.usage(UsageRange.allKnown.first { $0.name == query["range"] } ?? .days30))
+        case ("GET", "usage", 2) where rest[1] == "limits":
+            return json(StubWorld.limits)
+        case ("GET", "usage", 2) where rest[1] == "limit-alerts":
+            return json(state.withLock { $0.alerts })
+        case ("PUT", "usage", 2) where rest[1] == "limit-alerts":
+            let saved = PlanLimitAlertSettings(
+                enabled: body?["enabled"].bool ?? true,
+                thresholdPercent: PlanLimitWords.clampThreshold(body?["thresholdPercent"].int ?? 80),
+                onForecast: body?["onForecast"].bool ?? true
+            )
+            state.withLock { $0.alerts = saved }
+            return json(saved)
 
         case ("GET", "artifacts", 1):
             return json([StubWorld.artifact])

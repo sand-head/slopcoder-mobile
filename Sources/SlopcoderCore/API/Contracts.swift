@@ -367,6 +367,10 @@ public struct UsageReport: Codable, Hashable, Sendable {
     public var connectionId: String?
     public var providerKind: Int?
     public var connectionDisplayName: String?
+    /// This completion's list-price dollars; nil when unpriced or from an older server.
+    public var cost: Double?
+    /// What `cost` means: owed (metered) or absorbed by a plan.
+    public var basis: CostBasis?
 
     public init(
         inputTokens: Int = 0,
@@ -377,7 +381,9 @@ public struct UsageReport: Codable, Hashable, Sendable {
         contextWindowTokens: Int = 0,
         connectionId: String? = nil,
         providerKind: Int? = nil,
-        connectionDisplayName: String? = nil
+        connectionDisplayName: String? = nil,
+        cost: Double? = nil,
+        basis: CostBasis? = nil
     ) {
         self.inputTokens = inputTokens
         self.outputTokens = outputTokens
@@ -388,6 +394,8 @@ public struct UsageReport: Codable, Hashable, Sendable {
         self.connectionId = connectionId
         self.providerKind = providerKind
         self.connectionDisplayName = connectionDisplayName
+        self.cost = cost
+        self.basis = basis
     }
 
     public init(from decoder: Decoder) throws {
@@ -401,6 +409,8 @@ public struct UsageReport: Codable, Hashable, Sendable {
         connectionId = c.lenient(.connectionId)
         providerKind = c.lenient(.providerKind)
         connectionDisplayName = c.lenient(.connectionDisplayName)
+        cost = c.lenient(.cost)
+        basis = c.lenient(.basis)
     }
 }
 
@@ -411,6 +421,12 @@ public struct ModelUsage: Codable, Hashable, Sendable {
     public var cacheReadTokens: Int
     public var cacheWriteTokens: Int
     public var completions: Int
+    /// List-price cost of this model's usage on metered connections: money owed.
+    public var meteredCost: Double
+    /// List-price cost of this model's usage a subscription absorbed: not money owed.
+    public var planEquivalentCost: Double
+    /// New tokens with no known price, in neither figure.
+    public var unpricedTokens: Int
 
     public init(
         model: String = "",
@@ -418,7 +434,10 @@ public struct ModelUsage: Codable, Hashable, Sendable {
         outputTokens: Int = 0,
         cacheReadTokens: Int = 0,
         cacheWriteTokens: Int = 0,
-        completions: Int = 0
+        completions: Int = 0,
+        meteredCost: Double = 0,
+        planEquivalentCost: Double = 0,
+        unpricedTokens: Int = 0
     ) {
         self.model = model
         self.inputTokens = inputTokens
@@ -426,6 +445,9 @@ public struct ModelUsage: Codable, Hashable, Sendable {
         self.cacheReadTokens = cacheReadTokens
         self.cacheWriteTokens = cacheWriteTokens
         self.completions = completions
+        self.meteredCost = meteredCost
+        self.planEquivalentCost = planEquivalentCost
+        self.unpricedTokens = unpricedTokens
     }
 
     public init(from decoder: Decoder) throws {
@@ -436,41 +458,80 @@ public struct ModelUsage: Codable, Hashable, Sendable {
         cacheReadTokens = c.lenient(.cacheReadTokens) ?? 0
         cacheWriteTokens = c.lenient(.cacheWriteTokens) ?? 0
         completions = c.lenient(.completions) ?? 0
+        meteredCost = c.lenient(.meteredCost) ?? 0
+        planEquivalentCost = c.lenient(.planEquivalentCost) ?? 0
+        unpricedTokens = c.lenient(.unpricedTokens) ?? 0
     }
 }
 
 public struct UsageSummary: Codable, Hashable, Sendable {
     public var models: [ModelUsage]
+    /// List-price cost of the usage on metered API connections; nil when none of
+    /// it was priced. From a server older than plan-equivalent pricing, it is
+    /// every priced model at list price whoever paid — see `basisKnown`.
     public var estimatedCost: Double?
+    /// List-price cost of the usage a subscription absorbed; nil when there was
+    /// none. Not money owed, and never added into `estimatedCost`.
+    public var planEquivalentCost: Double?
+    /// Not on the wire: whether the server split the dollars by who pays. An
+    /// older one sends no `planEquivalentCost` key at all, and its
+    /// `estimatedCost` cannot then be called money owed.
+    public var basisKnown: Bool
 
     public init(
         models: [ModelUsage] = [],
-        estimatedCost: Double? = nil
+        estimatedCost: Double? = nil,
+        planEquivalentCost: Double? = nil,
+        basisKnown: Bool = true
     ) {
         self.models = models
         self.estimatedCost = estimatedCost
+        self.planEquivalentCost = planEquivalentCost
+        self.basisKnown = basisKnown
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case models, estimatedCost, planEquivalentCost
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         models = c.lenient(.models) ?? []
         estimatedCost = c.lenient(.estimatedCost)
+        planEquivalentCost = c.lenient(.planEquivalentCost)
+        // The server writes nulls, so a new one always sends the key.
+        basisKnown = c.contains(.planEquivalentCost)
     }
+
+    /// Everything at API list price, whoever paid; nil when nothing was priced.
+    public var apiValue: Double? {
+        estimatedCost == nil && planEquivalentCost == nil ? nil : (estimatedCost ?? 0) + (planEquivalentCost ?? 0)
+    }
+
+    public var unpricedTokens: Int { models.reduce(0) { $0 + $1.unpricedTokens } }
 }
 
 public struct LimitWindow: Codable, Hashable, Sendable {
     public var label: String
     public var usedPercent: Double?
     public var resetsAt: String?
+    /// Stable identity of the window kind (`five_hour`, `weekly`, …); nil from older sources.
+    public var key: String?
+    /// How long the window is, when the provider says or the kind implies it.
+    public var windowSeconds: Int?
 
     public init(
         label: String = "",
         usedPercent: Double? = nil,
-        resetsAt: String? = nil
+        resetsAt: String? = nil,
+        key: String? = nil,
+        windowSeconds: Int? = nil
     ) {
         self.label = label
         self.usedPercent = usedPercent
         self.resetsAt = resetsAt
+        self.key = key
+        self.windowSeconds = windowSeconds
     }
 
     public init(from decoder: Decoder) throws {
@@ -478,6 +539,8 @@ public struct LimitWindow: Codable, Hashable, Sendable {
         label = c.lenient(.label) ?? ""
         usedPercent = c.lenient(.usedPercent)
         resetsAt = c.lenient(.resetsAt)
+        key = c.lenient(.key)
+        windowSeconds = c.lenient(.windowSeconds)
     }
 }
 
