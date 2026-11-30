@@ -10,12 +10,20 @@ import Foundation
 import Observation
 
 /// The pages the tab bar switches between.
+///
+/// Usage was a tab of its own; it is a page of Settings now, so that the bar
+/// holds the places work happens and Settings holds the places you look in on.
 public enum AppTab: Hashable, Sendable {
-    case sessions, routines, artifacts, usage, settings
+    case sessions, routines, artifacts, settings
 }
 
 /// The settings pages, by the web's own path segment so a link lands on its screen.
+///
+/// `usage` is the web's own top-level `/usage`, filed here; `storage` is for
+/// admins only, and the hub shows its row only to them.
 public enum SettingsPage: String, Hashable, CaseIterable, Sendable {
+    case usage
+    case storage
     case connections
     case mcp
     case nodes
@@ -34,6 +42,8 @@ public enum Route: Hashable, Sendable {
     case session(id: String)
     case reviews(sessionId: String)
     case review(id: String)
+    /// A session's 3D scenes. `sceneId` or `path` names the one to open on.
+    case studio(sessionId: String, sceneId: String?, path: String?)
     case routine(id: String, run: String?)
     case artifact(id: String, version: Int?)
     case settings(SettingsPage)
@@ -55,7 +65,6 @@ public final class Router {
     public var sessions: [Route] = []
     public var routines: [Route] = []
     public var artifacts: [Route] = []
-    public var usage: [Route] = []
     public var settings: [Route] = []
 
     /// Push onto whichever tab is showing.
@@ -64,7 +73,6 @@ public final class Router {
         case .sessions: sessions.append(route)
         case .routines: routines.append(route)
         case .artifacts: artifacts.append(route)
-        case .usage: usage.append(route)
         case .settings: settings.append(route)
         }
     }
@@ -100,6 +108,17 @@ public final class Router {
         sessions = []
     }
 
+    /// The session the current tab is inside, if it is inside one: the nearest
+    /// session screen under whatever is on top. A transcript card uses it to
+    /// link into its own session (a scene's studio) without being told whose
+    /// transcript it is in.
+    public var currentSessionId: String? {
+        for route in stack(tab).reversed() {
+            if case .session(let id) = route { return id }
+        }
+        return nil
+    }
+
     /// What is open on a tab, if anything: the screen its list led to.
     public func selection(on tab: AppTab) -> Route? { stack(tab).first }
 
@@ -109,7 +128,6 @@ public final class Router {
         case .sessions: _ = sessions.popLast()
         case .routines: _ = routines.popLast()
         case .artifacts: _ = artifacts.popLast()
-        case .usage: _ = usage.popLast()
         case .settings: _ = settings.popLast()
         }
     }
@@ -119,7 +137,6 @@ public final class Router {
         sessions = []
         routines = []
         artifacts = []
-        usage = []
         settings = []
     }
 
@@ -128,7 +145,6 @@ public final class Router {
         case .sessions: return sessions
         case .routines: return routines
         case .artifacts: return artifacts
-        case .usage: return usage
         case .settings: return settings
         }
     }
@@ -138,7 +154,6 @@ public final class Router {
         case .sessions: sessions = routes
         case .routines: routines = routes
         case .artifacts: artifacts = routes
-        case .usage: usage = routes
         case .settings: settings = routes
         }
     }
@@ -165,6 +180,10 @@ public final class Router {
         case .session(let id):
             tab = .sessions
             sessions = [.session(id: id)]
+        case .studio(let sessionId, let sceneId, let path):
+            // Over its session, so back from the studio is the conversation.
+            tab = .sessions
+            sessions = [.session(id: sessionId), .studio(sessionId: sessionId, sceneId: sceneId, path: path)]
         case .routine(let id):
             tab = .routines
             routines = [.routine(id: id, run: nil)]
@@ -205,6 +224,14 @@ public final class Router {
         case ("session", let id?):
             tab = .sessions
             sessions = [.session(id: id)]
+            // `session/<id>/studio?scene=<id>` or `?path=models/table`: the web's own route.
+            if segments.count > 2, segments[2] == "studio" {
+                sessions.append(.studio(
+                    sessionId: id,
+                    sceneId: query["scene"].flatMap { $0.isEmpty ? nil : $0.lowercased() },
+                    path: query["path"].flatMap { $0.isEmpty ? nil : $0 }
+                ))
+            }
         case ("routines", nil):
             tab = .routines
             routines = []
@@ -219,8 +246,10 @@ public final class Router {
             let version = query["v"].flatMap { Int($0) }.flatMap { $0 >= 1 ? $0 : nil }
             return open(.artifact(id: id, version: version))
         case ("usage", _):
-            tab = .usage
-            usage = []
+            // The web's `/usage`, and what a plan-limit alert's push carries:
+            // the page, with the Settings hub underneath so back goes somewhere.
+            tab = .settings
+            settings = [.settings(.usage)]
         case ("settings", let page):
             tab = .settings
             settings = page.flatMap(SettingsPage.init(rawValue:)).map { [.settings($0)] } ?? []

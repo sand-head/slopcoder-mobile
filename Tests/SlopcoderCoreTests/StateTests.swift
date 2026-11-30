@@ -454,7 +454,7 @@ private let never: SessionHub.Sleep = { _ in try await Task.sleep(nanoseconds: 6
 
     @Test func routesToTheCockpitWithTheTabBarUnderIt() {
         let router = Router()
-        router.tab = .usage
+        router.tab = .artifacts
         #expect(router.open(url: URL(string: "slopcoder://session/\(id)")!))
         #expect(router.tab == .sessions)
         // Back has somewhere to go: the list is underneath.
@@ -499,7 +499,29 @@ private let never: SessionHub.Sleep = { _ in try await Task.sleep(nanoseconds: 6
         #expect(router.settings == [.settings(.gitIdentity)])
         #expect(router.open(url: URL(string: "slopcoder://settings")!))
         #expect(router.settings == [])
-        #expect(Set(SettingsPage.allCases.map(\.rawValue)) == ["connections", "mcp", "nodes", "terminal", "git-identity", "facets", "hooks", "memory", "skills", "channels", "api-keys"])
+        #expect(router.open(url: URL(string: "slopcoder://settings/storage")!))
+        #expect(router.settings == [.settings(.storage)])
+        #expect(Set(SettingsPage.allCases.map(\.rawValue)) == ["usage", "storage", "connections", "mcp", "nodes", "terminal", "git-identity", "facets", "hooks", "memory", "skills", "channels", "api-keys"])
+    }
+
+    /// Usage is a page of Settings now. What a plan-limit alert's push carries
+    /// (`/usage`, from `PlanLimitRecorder`, which the app delegate turns into
+    /// `slopcoder://usage`) lands on it with the hub underneath.
+    @Test func landsUsageLinksInSettings() {
+        let router = Router()
+        router.tab = .sessions
+        router.sessions = [.session(id: id)]
+        #expect(router.open(url: URL(string: "slopcoder://usage")!))
+        #expect(router.tab == .settings)
+        #expect(router.settings == [.settings(.usage)])
+        // Back goes to the hub, and the session left open is still there.
+        router.pop()
+        #expect(router.settings.isEmpty)
+        #expect(router.sessions == [.session(id: id)])
+        #expect(router.open(url: URL(string: "slopcoder://settings/usage")!))
+        #expect(router.settings == [.settings(.usage)])
+        #expect(router.open(url: URL(string: "slopcoder://usage?range=7d")!))
+        #expect(router.settings == [.settings(.usage)])
     }
 
     @Test func opensARoutineAndTheRunUnderIt() {

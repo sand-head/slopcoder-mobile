@@ -69,8 +69,10 @@ struct SubSessionCard: View {
             if expanded, let prompt, let text = prompt.text {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("→ Parent session → \(who)").font(AppFont.sans(Reading.summarySize)).foregroundStyle(Palette.mutedForeground)
-                    Text(text).font(AppFont.sans(13)).foregroundStyle(Palette.foreground).textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // A long brief cannot take the card over: four lines, and the rest on asking.
+                    Capped(.prompt, lineHeight: Reading.promptLineHeight) {
+                        Text(text).font(AppFont.sans(13)).foregroundStyle(Palette.foreground).textSelection(.enabled)
+                    }
                 }
                 .padding(.horizontal, 10)
                 .padding(.top, 8)
@@ -80,8 +82,13 @@ struct SubSessionCard: View {
 
             if expanded {
                 if !tail.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(tail) { entry in TailRow(item: entry, recipient: who) }
+                    // Bounded, and cut from the oldest end: the newest is what the
+                    // card is for, and it stays in view as the partner works.
+                    // "Open activity" below is the way to everything.
+                    Capped(.tail, lineHeight: Reading.replyLineHeight, fromEnd: true) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(tail) { entry in TailRow(item: entry, recipient: who) }
+                        }
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
@@ -96,6 +103,20 @@ struct SubSessionCard: View {
 
             HStack {
                 Spacer()
+                if item.profile == "modeler" {
+                    // A modeller's work is something to look at; its renders are
+                    // in the tail above, and this is the scene itself.
+                    Button {
+                        model.router.show(.studio(sessionId: item.subSessionId, sceneId: nil, path: nil))
+                    } label: {
+                        Text("Open studio ↗").font(AppFont.sans(Reading.summarySize)).foregroundStyle(Palette.mutedForeground)
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open \(who) studio")
+                }
                 Button { onOpen(item.subSessionId) } label: {
                     Text("Open activity ↗").font(AppFont.sans(Reading.summarySize)).foregroundStyle(Palette.mutedForeground)
                         .padding(.horizontal, 10)

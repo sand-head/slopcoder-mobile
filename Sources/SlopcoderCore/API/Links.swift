@@ -15,6 +15,9 @@ import Foundation
 public enum LinkTarget: Equatable, Sendable {
     case artifact(id: String, version: Int?)
     case session(id: String)
+    /// A session's 3D scenes, optionally at one of them: by id, or by the
+    /// workspace path a transcript card knows it by.
+    case studio(sessionId: String, sceneId: String?, path: String?)
     case routine(id: String)
     case external(url: String)
     case unsupported(url: String)
@@ -54,6 +57,11 @@ private func route(_ path: String, _ query: String) -> LinkTarget? {
     }
     if let artifact = id("artifacts") { return .artifact(id: artifact, version: versionOf(query)) }
     if let session = id("session") { return .session(id: session) }
+    if let session = firstMatch("^/?session/(\(guidPattern))/studio/?$", in: path, caseInsensitive: true)?[1]?.lowercased() {
+        let asked = parseQuery(query)
+        let scene = asked["scene"].flatMap { firstMatch("^\(guidPattern)$", in: $0, caseInsensitive: true) != nil ? $0.lowercased() : nil }
+        return .studio(sessionId: session, sceneId: scene, path: asked["path"].flatMap { $0.isEmpty ? nil : $0 })
+    }
     if let routine = id("routines") { return .routine(id: routine) }
     return nil
 }

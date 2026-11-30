@@ -589,6 +589,46 @@ private let partner = "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
         #expect(SubSessionPresentation.tail(folder.all, length: 1).map(\.key) == ["5:main"])
     }
 
+    /// Caps are lines, so they hold at every text size; and the closed row is
+    /// the same height before it is measured as after, cut or not.
+    @Test func capsRepliesAndCardsInLines() {
+        #expect(TranscriptCap.reply.limitLines == 14)
+        #expect(TranscriptCap.prompt.limitLines == 6)
+        #expect(TranscriptCap.tail.limitLines == 16)
+        // About 20 points a line at the default size, three times that at the
+        // largest accessibility size; the control is 32 points scaled likewise.
+        for (line, control) in [(20.0, 32.0), (60.0, 96.0)] {
+            for cap in [TranscriptCap.reply, .prompt, .tail] {
+                let limit = cap.limit(lineHeight: line)
+                #expect(limit == Double(cap.limitLines) * line)
+                // `cuts` agrees with the limit: at it is whole, past it is cut.
+                #expect(!cap.cuts(natural: limit, lineHeight: line))
+                #expect(cap.cuts(natural: limit + 1, lineHeight: line))
+                // Content plus control is exactly the limit, so learning that it
+                // is cut moves nothing.
+                #expect(cap.cutContentHeight(lineHeight: line, controlHeight: control) + control == limit)
+                for natural in [limit + 1, limit * 3, 50_000] {
+                    #expect(cap.closedHeight(natural: nil, lineHeight: line, controlHeight: control) == limit)
+                    #expect(cap.closedHeight(natural: natural, lineHeight: line, controlHeight: control) == limit)
+                }
+                // Short content is its own height, measured or not (the frame
+                // clamps nothing that fits).
+                #expect(cap.closedHeight(natural: limit - 5, lineHeight: line, controlHeight: control) == limit - 5)
+            }
+        }
+        // A cut reply shows a little over twelve lines at the default size.
+        #expect(TranscriptCap.reply.cutContentHeight(lineHeight: 20, controlHeight: 32) / 20 > 12)
+        #expect(!TranscriptCap.reply.cuts(natural: 10_000, lineHeight: 0))
+
+        #expect(TranscriptCap.reply.control(open: false) == "Show more")
+        #expect(TranscriptCap.prompt.control(open: false) == "Show more")
+        #expect(TranscriptCap.tail.control(open: false) == "Show earlier")
+        #expect(TranscriptCap.tail.control(open: true) == "Show less")
+        #expect(TranscriptCap.reply.accessibilityHint(open: false) == "Cut off. Show more to read all of it.")
+        #expect(TranscriptCap.tail.accessibilityHint(open: false) == "Earlier activity is cut off. Show earlier to see it, or open the activity.")
+        #expect(TranscriptCap.reply.accessibilityHint(open: true) == "Shown in full. Show less to cut it again.")
+    }
+
     @Test func wordsAPartnersSpendAndState() {
         #expect(SubSessionPresentation.spend(tokens: 812, cost: nil) == "812 tok")
         #expect(SubSessionPresentation.spend(tokens: 8_250, cost: 0.105) == "8.3k tok ≈ $0.10")

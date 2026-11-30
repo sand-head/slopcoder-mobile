@@ -63,6 +63,11 @@ struct RootView: View {
     /// under it, so the ones already drawn resolve again. Where you were is the
     /// router's, so it survives.
     @AppStorage(Night.oledKey) private var oledBlack = false
+    /// Light, dark or the system's: set on the window itself (`WindowAppearance`),
+    /// not as a SwiftUI preference, so that everything drawn in it follows —
+    /// sheets, alerts, the keyboard, and the transcript's UIKit cells, which
+    /// the SwiftUI environment does not reach.
+    @AppStorage(AppearanceMode.storageKey) private var appearance = AppearanceMode.fallback.rawValue
 
     var body: some View {
         Group {
@@ -78,8 +83,56 @@ struct RootView: View {
                 LoginScreen().id(oledBlack)
             }
         }
+        .background { WindowAppearance(mode: AppearanceMode(stored: appearance)) }
         .task { model.launch() }
         .onChange(of: auth.credential) { _, _ in model.sync() }
+    }
+}
+
+/// Holds its window to the chosen appearance.
+///
+/// `overrideUserInterfaceStyle` on the window is what every view controller
+/// and view in it inherits its trait collection from, so a dynamic colour
+/// resolves the same in a sheet, a UIKit-hosted row or the system's own
+/// controls as on the page — and changing it re-resolves the ones already on
+/// screen without rebuilding anything. One per window: an iPad's second window
+/// has a root view, and so a holder, of its own.
+private struct WindowAppearance: UIViewRepresentable {
+    let mode: AppearanceMode
+
+    func makeUIView(context: Context) -> Holder {
+        let view = Holder()
+        view.isUserInteractionEnabled = false
+        view.style = mode.style
+        return view
+    }
+
+    func updateUIView(_ view: Holder, context: Context) { view.style = mode.style }
+
+    final class Holder: UIView {
+        var style = UIUserInterfaceStyle.unspecified {
+            didSet { apply() }
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            apply()
+        }
+
+        private func apply() {
+            guard let window, window.overrideUserInterfaceStyle != style else { return }
+            window.overrideUserInterfaceStyle = style
+        }
+    }
+}
+
+private extension AppearanceMode {
+    var style: UIUserInterfaceStyle {
+        switch self {
+        case .light: return .light
+        case .dark: return .dark
+        case .system: return .unspecified
+        }
     }
 }
 
@@ -153,7 +206,6 @@ struct MainTabs: View {
                 Tab(value: AppTab.routines) { page(.routines) } label: { Label { Text("Routines") } icon: { Glyph.routines.image } }
                     .badge(alert.anyFailed ? Text("!") : nil)
                 Tab(value: AppTab.artifacts) { page(.artifacts) } label: { Label { Text("Artifacts") } icon: { Glyph.artifacts.image } }
-                Tab(value: AppTab.usage) { page(.usage) } label: { Label { Text("Usage") } icon: { Glyph.usage.image } }
                 Tab(value: AppTab.settings) { page(.settings) } label: { Label { Text("Settings") } icon: { Glyph.settings.image } }
             }
         } else {
@@ -168,9 +220,6 @@ struct MainTabs: View {
                 page(.artifacts)
                     .tabItem { Label { Text("Artifacts") } icon: { Glyph.artifacts.image } }
                     .tag(AppTab.artifacts)
-                page(.usage)
-                    .tabItem { Label { Text("Usage") } icon: { Glyph.usage.image } }
-                    .tag(AppTab.usage)
                 page(.settings)
                     .tabItem { Label { Text("Settings") } icon: { Glyph.settings.image } }
                     .tag(AppTab.settings)
@@ -194,9 +243,6 @@ struct MainTabs: View {
             SplitTab(path: $router.artifacts, empty: "Nothing open", hint: "Choose something the agent published.") {
                 ArtifactsScreen()
             }
-        case .usage:
-            // One page, nothing to open beside it.
-            NavigationStack(path: $router.usage) { UsageScreen().drawerHidesTabBar().routes() }
         case .settings:
             SplitTab(path: $router.settings, empty: "Settings", hint: "Choose a page from the list.") {
                 SettingsScreen()
@@ -272,6 +318,8 @@ struct RouteView: View {
             case .session(let id): entered(SessionScreen(sessionId: id))
             case .reviews(let sessionId): entered(ReviewsScreen(sessionId: sessionId))
             case .review(let id): entered(ReviewDetailScreen(reviewId: id))
+            case .studio(let sessionId, let sceneId, let path):
+                entered(StudioScreen(sessionId: sessionId, sceneId: sceneId, scenePath: path))
             case .routine(let id, let run): entered(RoutineScreen(routineId: id, initialRun: run))
             case .artifact(let id, let version): entered(ArtifactScreen(artifactId: id, version: version))
             case .settings(let page): SettingsPageView(page: page).drawerHidesTabBar()

@@ -183,7 +183,6 @@ struct DrawerPanel: View {
                     item(.sessions, "Sessions", .sessions)
                     item(.routines, "Routines", .routines, badged: alert.anyFailed)
                     item(.artifacts, "Artifacts", .artifacts)
-                    item(.usage, "Usage", .usage)
                     item(.settings, "Settings", .settings)
                 }
                 .padding(.horizontal, 12)

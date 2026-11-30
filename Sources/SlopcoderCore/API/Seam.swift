@@ -616,6 +616,41 @@ public final class Seam: Sendable {
         return stored
     }
 
+    // MARK: - storage
+
+    /// What the Storage page can be told.
+    public enum StorageAnswer: Equatable, Sendable {
+        case report(StorageReport)
+        /// 403: the caller is not an admin.
+        case notAdmin
+        /// 404: a server from before the page.
+        case unsupported
+    }
+
+    /// The last measurement of slopcoder's storage. `refresh` starts a new one
+    /// and answers at once, `measuring` set, with the previous figures.
+    public func storage(refresh: Bool = false) async throws -> StorageAnswer {
+        let status: Int
+        let data: Data?
+        do {
+            (status, data) = try await requestRaw("GET", "api/seam/admin/storage?refresh=\(refresh)")
+        } catch let error as SeamError where error.status == 403 {
+            return .notAdmin
+        }
+        if status == 404 { return .unsupported }
+        guard let data, let report = try? Wire.decode(StorageReport.self, from: data) else { throw Seam.unreadableStorage }
+        return .report(report)
+    }
+
+    static let unreadableStorage = SeamError(status: 200, message: "The server's storage figures could not be read.")
+
+    /// Who the key belongs to, and whether they are an admin; nil from a server
+    /// that cannot say. The one place the app asks, so the route can change
+    /// without anything above this noticing.
+    public func currentUser() async throws -> CurrentUser? {
+        try await get(CurrentUser.self, "api/seam/me")
+    }
+
     /// Full-text search over the caller's own past sessions — what was said, not titles.
     public func sessionSearch(_ query: String, limit: Int = 10) async throws -> [SessionSearchHit] {
         try await get([SessionSearchHit].self, "api/seam/session-search?query=\(encodeURIComponent(query))&limit=\(limit)") ?? []
@@ -987,6 +1022,45 @@ public final class Seam: Sendable {
 
     /// The picture a 3D scene tool handed the agent; owner-only.
     public func sceneRenderUrl(_ id: String) -> String { "\(baseUrl)/scenes/renders/\(encodeURIComponent(id)).png" }
+
+    // -- 3D scenes --
+    //
+    // Over `/api/seam/scenes/*` (the web's `HttpSceneApi`). A server from before
+    // modelling has none of these routes and answers 404, which reads here as
+    // "no scenes" — the same thing a session that never modelled says.
+
+    /// The scenes in a session's workspace. A sub-session's id answers with its
+    /// parent's: they share a sandbox, so they share scenes.
+    public func scenes(_ sessionId: String) async throws -> [SceneSummary] {
+        try await get([SceneSummary].self, "api/seam/scenes/session/\(encodeURIComponent(sessionId))") ?? []
+    }
+
+    /// A scene's timeline, as the server orders it.
+    public func sceneRevisions(_ sceneId: String) async throws -> [SceneRevisionSummary] {
+        try await get([SceneRevisionSummary].self, "api/seam/scenes/\(encodeURIComponent(sceneId))/revisions") ?? []
+    }
+
+    /// One revision, with the manifest a viewport draws. Nil: gone, or not yours.
+    public func sceneRevision(_ sceneId: String, _ number: Int) async throws -> SceneRevisionDetail? {
+        try await get(SceneRevisionDetail.self, "api/seam/scenes/\(encodeURIComponent(sceneId))/revisions/\(number)")
+    }
+
+    /// Make the scene what it was at `number`, as a new revision authored by the
+    /// user. Needs the session's sandbox running; why it could not is in the
+    /// result. Nil: the scene is gone.
+    public func restoreSceneRevision(_ sceneId: String, _ number: Int) async throws -> SceneRestoreResult? {
+        try await send(SceneRestoreResult.self, "POST", "api/seam/scenes/\(encodeURIComponent(sceneId))/revisions/\(number)/restore")
+    }
+
+    /// One object's geometry, named by the SHA-256 of its bytes; owner-only and immutable.
+    public func sceneBlobUrl(_ sceneId: String, hash: String) -> String {
+        "\(baseUrl)/scenes/\(encodeURIComponent(sceneId))/blobs/\(encodeURIComponent(hash))"
+    }
+
+    /// The engine's own small render of a revision; owner-only and immutable.
+    public func sceneThumbnailUrl(_ sceneId: String, revision: Int) -> String {
+        "\(baseUrl)/scenes/\(encodeURIComponent(sceneId))/revisions/\(revision)/thumbnail.png"
+    }
 
     /// One edition's bytes; owner-only, like the latest's.
     public func artifactVersionRawUrl(_ id: String, version: Int) -> String { "\(baseUrl)/artifacts/\(id)/versions/\(version)/raw" }

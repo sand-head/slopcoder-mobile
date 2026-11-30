@@ -554,19 +554,38 @@ struct ArtifactMedia: View {
 
 private struct SceneRenderNode: View {
     let node: A2UINode
+    @Environment(Router.self) private var router
 
     var body: some View {
         let scene = node.text("scene")
         let revision = node.number("revision").map { Int($0) }
         let renderId = node.text("renderId")
         VStack(alignment: .leading, spacing: 4) {
+            // What the agent was shown, as it was shown it: a picture rather
+            // than a live view, because a transcript is a record.
             if !renderId.isEmpty {
                 KeptImage(
                     kind: .scene, id: renderId,
                     label: "Render of \(scene)\(revision.map { " at revision \($0)" } ?? ""). Opens full screen."
                 )
             }
-            Mono(revision.map { "\(scene) · rev \($0)" } ?? scene, size: 10.5).lineLimit(1)
+            HStack(spacing: 8) {
+                Mono(revision.map { "\(scene) · rev \($0)" } ?? scene, size: 10.5).lineLimit(1).truncationMode(.head)
+                Spacer(minLength: 0)
+                // The scene itself, in whichever session this card is in. A card
+                // drawn outside any session offers no way there.
+                if !scene.isEmpty, let sessionId = router.currentSessionId {
+                    Button {
+                        router.show(.studio(sessionId: sessionId, sceneId: nil, path: scene))
+                    } label: {
+                        Text("Open studio").font(AppFont.sans(Reading.summarySize)).foregroundStyle(Palette.mutedForeground)
+                            .frame(minHeight: 32)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open studio for \(scene)")
+                }
+            }
         }
     }
 }

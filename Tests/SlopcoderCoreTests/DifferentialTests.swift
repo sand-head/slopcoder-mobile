@@ -42,6 +42,8 @@ private func describe(_ target: LinkTarget) -> JSONValue {
     switch target {
     case .artifact(let id, let version): return ["kind": "artifact", "id": .string(id), "version": version.map { .number(Double($0)) } ?? .null]
     case .session(let id): return ["kind": "session", "id": .string(id)]
+    // Newer than the recording: the TypeScript had no studio to link to.
+    case .studio(let sessionId, _, _): return ["kind": "studio", "id": .string(sessionId)]
     case .routine(let id): return ["kind": "routine", "id": .string(id)]
     case .external(let url): return ["kind": "external", "url": .string(url)]
     case .unsupported(let url): return ["kind": "unsupported", "url": .string(url)]

@@ -31,6 +31,8 @@ public final class StubServer: HTTPTransport, HubConnecting {
         var exchanges: [StubExchange] = []
         var sockets: [StubHubSocket] = []
         var alerts = PlanLimitAlertSettings.default
+        /// The storage report has been asked for, so its first measurement has run.
+        var storageMeasured = false
     }
 
     private let state: Locked<State>
@@ -75,6 +77,10 @@ public final class StubServer: HTTPTransport, HubConnecting {
 
     private func route(_ method: String, _ path: String, _ query: [String: String], _ body: JSONValue?) -> (Int, Data?, Delta?) {
         let segments = path.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        // Geometry is served outside the seam, as on the server.
+        if method == "GET", segments.count == 4, segments[0] == "scenes", segments[1] == StubScene.id, segments[2] == "blobs" {
+            return StubScene.blob(segments[3]).map { (200, $0, nil) } ?? Self.missing
+        }
         guard segments.count >= 2, segments[0] == "api", segments[1] == "seam" else { return Self.missing }
         let rest = Array(segments.dropFirst(2))
 
@@ -135,6 +141,27 @@ public final class StubServer: HTTPTransport, HubConnecting {
             )
             state.withLock { $0.alerts = saved }
             return json(saved)
+
+        case ("GET", "me", 1):
+            return json(StubWorld.me)
+        case ("GET", "admin", 2) where rest[1] == "storage":
+            let first = state.withLock { stored in
+                defer { stored.storageMeasured = true }
+                return !stored.storageMeasured
+            }
+            // The first read starts the first measurement; a refresh answers the
+            // old figures, measuring; the read after either finds it finished.
+            if first { return json(StubWorld.firstStorage) }
+            return json(StubWorld.storage(measuring: query["refresh"] == "true"))
+
+        case ("GET", "scenes", 3) where rest[1] == "session":
+            return json(rest[2] == StubWorld.idleId ? [StubScene.summary] : [])
+        case ("GET", "scenes", 3) where rest[1] == StubScene.id && rest[2] == "revisions":
+            return json(StubScene.revisions)
+        case ("GET", "scenes", 4) where rest[1] == StubScene.id && rest[2] == "revisions":
+            return Int(rest[3]).flatMap(StubScene.detail).map(json) ?? Self.missing
+        case ("POST", "scenes", 5) where rest[1] == StubScene.id && rest[2] == "revisions" && rest[4] == "restore":
+            return json(SceneRestoreResult(error: "The stub server has no modelling engine to restore with."))
 
         case ("GET", "artifacts", 1):
             return json([StubWorld.artifact])

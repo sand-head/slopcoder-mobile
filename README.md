@@ -41,13 +41,18 @@ access to the device credential.
 - Read a session's code reviews: findings with the lines they anchor to, dismiss or reopen
   one, start a session to fix one, and publish to the forge behind a preview of exactly what
   will be posted
+- Look at what the agent is modelling in 3D: a session's scenes in the Studio — orbit, zoom
+  and pan the model, tap an object for its size, position, material and mesh counts, see
+  what validation found wrong, step back through every revision with the script behind it,
+  and restore one. The session's panel shows the newest revision live, and a render in the
+  transcript or a modeler's card opens the scene it is of
 - Keep an eye on routines: what has run, what failed, what is next — pause one, run it
   now, retry a failure, fix its prompt, close a trigger, rotate a webhook's secret
 - Write a routine: describe it in a sentence and the model drafts the form, or fill it in
   yourself; edit an existing one; set the heartbeat's cadence, hours and model
 - Read and interact with what the agent published: reports, logs, self-contained HTML mini
   apps, and full-screen photos with pinch/double-tap zoom; share an unlisted link
-- Usage: whether a ChatGPT (Codex), Claude (Claude Code) or Kimi Code plan is about to run
+- Usage, a page of Settings (it was a tab): whether a ChatGPT (Codex), Claude (Claude Code) or Kimi Code plan is about to run
   out — a pace-aware meter per window, with a mark where an even pace would be, the reset
   ("resets Thu 03:00 · in 2d 4h") and a forecast ("At this rate it runs out Wed 21:00, 6h
   before reset") — and alerts on a threshold or a forecast. Under one range picker (7d, 30d,
@@ -57,9 +62,21 @@ access to the device credential.
   tokens; a ranked breakdown by model, connection, source or session; and the hours of the
   week it is used. Against an older server it falls back to the old routes and shows what
   they can say
-- Settings, the same eleven pages the web has: provider connections, MCP servers, remote
-  nodes, terminal defaults, git identity, facets, hooks and permission rules, memory, skills,
-  channels and API keys
+- Settings, laid out as iOS's grouped settings are: the account, then a card per part —
+  monitoring (Usage, and Storage for admins), models and tools (connections, MCP servers,
+  remote nodes), the agent (facets, hooks and permission rules, memory, skills), workspace
+  (terminal defaults, git identity) and access (channels, API keys) — the same eleven pages
+  the web has, plus Usage and Storage; then appearance (Light, Dark or System, and OLED black)
+  and signing out
+- Storage, for admins: how full the disk slopcoder lives on is and what is free — shown at
+  once, before the first measurement finishes, and said out loud when it is filling up (80%
+  used, or under 25 GB free) or nearly full (90%, or under 10 GB); where the server cannot
+  read the disk, why — what slopcoder takes up in
+  all, broken down by part, each owner's shared agent workspace, and the largest things in
+  every other part; measure again, and the page follows the measurement until it is done
+- Read a sub-session's reply as Markdown where it lands in the parent's transcript, cut at a
+  dozen lines with "Show more"; a sub-session's card keeps to a few lines of its prompt and
+  the newest end of what the partner is doing
 
 Two settings stay web-only for a reason other than effort: the account's profile and SSO
 sign-ins are Identity's cookie pages, which a device key cannot reach, and connecting a
@@ -77,6 +94,7 @@ Sources/
     API/                      the seam client — read this first
       Contracts.swift           wire types, ported from SlopCoder.Contracts
       UsageContracts.swift      the Usage page's: costed analytics, plan limits, limit alerts
+      StorageContracts.swift    the Storage page's: the storage report, and who is signed in
       Seam.swift                HTTP; every command the app can issue
       Hub.swift                 SignalR, with its own WebSocket and long-polling transports
       Stream.swift              reassembling a transcript from deltas
@@ -86,13 +104,16 @@ Sources/
     Presentation/             what each screen says: tool cards, routines, reviews, usage, settings, markdown,
                               and the surface renderer's decisions (icons, media URLs, dates)
     Terminal/                 a VT emulator for the session terminal
+    Scene/                    3D scenes: the geometry format, the camera and grid arithmetic, a
+                              manifest's two readings, and the viewport's stage (what is loaded,
+                              where a drag moves the camera, what a tap hits)
     State/                    auth, the hub connection, one session's live view, navigation,
                               the models behind the session, sessions and routine-editor screens,
                               and a session's surfaces (SurfaceBook)
   SlopcoderPush/              Web Push decryption (RFC 8291), shared by the app and the extension
   Slopcoder/                  the app: SwiftUI. Compiles only against Apple's SDK.
     Kit/ Theme/               the design system
-    Screens/                  one file per screen; Settings/ has the eleven pages
+    Screens/                  one file per screen; Settings/ has the hub and its pages
     Transcript/               transcript rows
     A2UI/                     the SwiftUI renderer for A2UI surfaces: the basic catalog, and the
                               transcript catalog tool cards are drawn with
@@ -142,7 +163,7 @@ made again, the script also installs the iOS SDK from the owner's shared copy of
 
 ```bash
 swift build          # the core, and a parse of everything else
-swift test           # 470 tests; needs no SDK and no network
+swift test           # 566 tests; needs no SDK and no network
 ```
 
 ### Building the app
@@ -243,6 +264,30 @@ the wait.
 
 ### Design notes
 
+- **The 3D viewport is Metal, and only the pixels are.** `Kit/SceneViewport.swift` draws a
+  `SceneStage` (core), which holds everything decidable: which geometry to fetch and keep,
+  a stale load, the camera under a drag or a pinch, the object under a tap (a ray, on the
+  CPU). The stage is a port of the web's `viewport-core.mjs` and `viewport.mjs` and is held
+  to the same test cases and the same engine-written bytes. The fragment shader is the
+  engine rasterizer's `Shade`, term for term, as the web's is, so a person sees what the
+  agent was shown. Shaders are compiled from source on the device at first use — there is
+  no Metal compiler off a Mac — so a mistake in them cannot fail the build: it shows the
+  revision's thumbnail instead of the viewport, and a debug build prints why. Geometry is
+  checked before it is drawn (a blob is the size it declares, no index leaves its
+  vertices, a hash is a hash): it came out of a process that runs agent-written scripts.
+
+- **Icons are Kubai's, the web's set.** Content icons — a settings row, a state, a scene's
+  outliner — come from the Kubai Icons sprite the web draws (`assets/icons/kubai/sprite.svg`,
+  a byte-for-byte copy of the slopcoder repo's, MIT; the notice ships in the bundle under
+  `Resources/Licenses/`). The rule is the web's: a fitting icon from the Kubai library, added to
+  the shared sprite through its build if the sprite lacks it; where Kubai has none, a new one
+  drawn with the Kubai duotone skill — never an SF Symbol. `scripts/embed-kubai-icons.py`
+  turns the sprite into drawing instructions in the core; `KubaiIcon` draws them on the device
+  at the size shown, in two tones as `KubaiIcon.razor.css` does on the web — the ink in the
+  foreground style, the light body at 40% of it by day and 55% by night — so
+  `foregroundStyle` tints both, red on Sign out included. The platform's own affordances
+  (chevrons, disclosure arrows, bar items the system draws) stay SF Symbols, as do screens
+  older than this rule; see `AGENTS.md`.
 - **Fonts.** Allo (sans) and Geist Mono, static cuts under SIL OFL 1.1, in
   `Sources/Slopcoder/Resources/Fonts/` and registered at launch — see
   [docs/fonts.md](docs/fonts.md). Pick a family from `AppFont`, never a weight.
@@ -398,6 +443,20 @@ Verified, on Linux, by `swift test`:
   older server's dashboard and plan-quotas routes. Its decoding tests read the server's own
   output, recorded by its serializer (`Fixtures/*.recorded.json`), and pin its values; the
   wording tests use JSON composed from the contract (`Fixtures/*.composed.json`).
+- The Storage page's decoding, against the server's own output (`Fixtures/storage-report.recorded.json`,
+  a copy of the slopcoder repo's `tests/fixtures/storage-report.json`) with its values pinned,
+  and JSON composed from the contract for the cases it lacks; the page's
+  byte sizes, shares and the breakdown's colour slots, the disk's fullness and its
+  thresholds, every state the page can be in (loading, not an admin, an older server, nothing
+  measured, measuring with nothing yet, measuring over old figures, measured, failed) and the
+  polling while a measurement runs, against scripted servers and the stub. Which Settings
+  pages are on the hub and in which card, Storage only for an admin, and that `/usage`
+  (a plan-limit alert's push) lands on Settings → Usage with the hub underneath.
+- Where a sub-session's reply and card are cut, in lines, and what the control says.
+- The icon set: the SVG path reader (every command, relative forms, shorthand curves, arcs
+  and terse numbers), that the embedded table is the copied sprite (its symbols, its hash),
+  that every icon parses and is two-tone, that the licence ships, and that every icon name the
+  app uses is in the set.
 - The stub server answers every request the UI tests' path makes, through the real screen
   models and seam, and a message sent to it comes back over the hub.
 - The A2UI core against upstream's 1.0 conformance suites (every case run or skipped with
@@ -415,6 +474,15 @@ Verified, on Linux, by `swift test`:
   answering a wait), and is said to be undelivered when the session
   goes idle without one. Each refusal code, `NOT_STARTED` included, has its own wording.
 - Renderer errors are reported to the server once per surface, code and path, capped.
+- 3D scenes: the geometry format against the file the engine's own test pins it to
+  (`Fixtures/scene/box.sgeo`, a copy of the slopcoder repo's) and refusals of everything
+  malformed; the camera, projections (to Metal's depth range as well as WebGL's), framing,
+  grid spacing and named views, replaying the web's `viewport-core.test.mjs`; a manifest
+  the engine wrote (`Fixtures/scene/scene-desk.manifest.recorded.json` and its blobs) read
+  as the inspector's words and as the viewport's draw list, and hostile ones read without
+  trusting a field; loading, sharing and letting go of geometry; picking; and the Studio
+  following, stepping back, restoring and switching scenes, against the stub and a
+  scripted server.
 - Questions: what a tap does on a single- or multiple-choice question, when the card may
   answer, and the answers it sends (the options chosen verbatim and in order, the text
   written, and the combined `answer` older servers read), through `SessionModel` and `Seam`;
@@ -448,6 +516,28 @@ Not verified:
   sub-session's tail, and whether what a card holds (opened, "show more", the peek sheet)
   survives a call finishing on screen.
 - The peek sheet's chips.
+- The Studio and the 3D viewport at run time. The Metal shaders have never been compiled:
+  nothing off a device can. They pass a C++ syntax check against stand-ins for Metal's
+  types, which catches a misspelt name and not much else. Unseen: whether anything is
+  drawn at all, that it matches the web viewport's colours, which way faces wind (inside-out
+  geometry should be magenta, and only that), depth between surfaces, edges and the grid,
+  the gestures (one finger orbits, two pan and pinch, a double tap frames, a tap picks),
+  the three layouts, and the panel's small viewport inside a scrolling sheet.
+- The Settings hub's new look at run time: the grouped cards, the rows' symbols (an SF
+  Symbol name that does not exist draws nothing, and the build cannot tell), the open row
+  marked beside a page in a wide window, the appearance thumbnails, and Light / Dark /
+  System applied to the window — sheets, alerts, the keyboard and the transcript's UIKit
+  rows included. Usage as a pushed page rather than a tab, and the Storage page (its meter,
+  its stacked bar, its expanding parts, polling while a measurement runs). The Storage page
+  has only met the stub and the server's recorded output: nothing about it has run against a
+  live server (the first read measuring, polling to the end, a refresh, `me` deciding the row).
+- How the Kubai icons draw on a device: the two tones over each ground (the page, a grouped
+  card, OLED black), the knockout gaps and clips, their weight beside Allo at 18 and 22
+  points, and the tint through `foregroundStyle` in light, dark and on the red Sign out row.
+  The rasteriser runs only on iOS; Linux tests the instructions, not the pixels.
+- Sub-session replies as Markdown and cut to a dozen lines, the card's prompt and tail cut
+  likewise: how the fade looks, that opening one re-measures the row without a jump, and
+  that a cut row first measured whole does not move the reader when it shrinks.
 - The question card on screen: radio buttons and checkboxes, the blank under them, the
   answered card, and how VoiceOver reads a choice and its kind.
 

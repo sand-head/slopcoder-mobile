@@ -1,0 +1,142 @@
+{
+  "measuredAt": "2026-11-30T09:41:00+00:00",
+  "measuring": false,
+  "totalBytes": 32040000000,
+  "disk": {
+    "label": "Docker data (/var/lib/docker)",
+    "totalBytes": 499963174912,
+    "freeBytes": 61203456000
+  },
+  "categories": [
+    {
+      "key": "shared-workspaces",
+      "label": "Shared workspaces",
+      "description": "Each user\u0027s persistent home, mounted at /workspace/home in every session they run.",
+      "bytes": 3850000000,
+      "approximate": false,
+      "problem": null,
+      "items": [
+        {
+          "label": "Ada Lovelace",
+          "detail": "slopcoder-home-0193a1b200007000800000000000a0a0",
+          "bytes": 3200000000
+        },
+        {
+          "label": "Grace Hopper",
+          "detail": "slopcoder-home-0193a1b200007000800000000000b0b0",
+          "bytes": 650000000
+        }
+      ]
+    },
+    {
+      "key": "session-workspaces",
+      "label": "Session workspaces",
+      "description": "Each session\u0027s own /workspace on this server: its checkouts, build output and work in progress.",
+      "bytes": 5000000000,
+      "approximate": true,
+      "problem": "Docker did not report a size for 1 of 3 volumes; their volume driver may not support it.",
+      "items": [
+        {
+          "label": "Port the renderer to WebGPU",
+          "detail": "Ada Lovelace",
+          "bytes": 4100000000
+        },
+        {
+          "label": "Deleted session",
+          "detail": "slopcoder-ws-0193a1b21111700080000000000000dd",
+          "bytes": 900000000
+        }
+      ]
+    },
+    {
+      "key": "sandbox-containers",
+      "label": "Sandbox containers",
+      "description": "What sandbox containers wrote outside the workspace \u2014 installed tools and caches \u2014 kept until a stopped container is swept.",
+      "bytes": 1920000000,
+      "approximate": false,
+      "problem": null,
+      "items": [
+        {
+          "label": "Port the renderer to WebGPU",
+          "detail": "2 containers",
+          "bytes": 1800000000
+        },
+        {
+          "label": "Fix flaky checkout tests",
+          "detail": "1 container, stopped",
+          "bytes": 120000000
+        }
+      ]
+    },
+    {
+      "key": "sandbox-images",
+      "label": "Sandbox images",
+      "description": "The container images sandboxes run (the configured one and the Dev Container images still in use), with layers they share estimated once.",
+      "bytes": 18400000000,
+      "approximate": true,
+      "problem": null,
+      "items": [
+        {
+          "label": "ghcr.io/catthehacker/ubuntu:act-latest",
+          "detail": "used by 2 containers, shares layers with other images",
+          "bytes": 17000000000
+        },
+        {
+          "label": "mcr.microsoft.com/dotnet/sdk:11.0",
+          "detail": "used by 1 container, shares layers with other images",
+          "bytes": 2400000000
+        }
+      ]
+    },
+    {
+      "key": "database",
+      "label": "Database",
+      "description": "The PostgreSQL database: transcripts, scene geometry and renders, tool images, artifacts, usage and settings, with their indexes.",
+      "bytes": 2870000000,
+      "approximate": false,
+      "problem": null,
+      "items": [
+        {
+          "label": "Transcripts",
+          "detail": "AgentEvents \u00B7 about 1,204,311 rows",
+          "bytes": 1610000000
+        },
+        {
+          "label": "Tool images",
+          "detail": "ToolImages \u00B7 about 8,912 rows",
+          "bytes": 540000000
+        },
+        {
+          "label": "Scene geometry",
+          "detail": "SceneBlobs \u00B7 about 2,310 rows",
+          "bytes": 310000000
+        },
+        {
+          "label": "Scene renders",
+          "detail": "SceneRenders \u00B7 about 1,877 rows",
+          "bytes": 190000000
+        },
+        {
+          "label": "Artifact versions",
+          "detail": "ArtifactVersions \u00B7 about 4,102 rows",
+          "bytes": 120000000
+        },
+        {
+          "label": "Usage records",
+          "detail": "UsageRecords \u00B7 about 98,220 rows",
+          "bytes": 61000000
+        }
+      ]
+    },
+    {
+      "key": "review-cache",
+      "label": "Code review cache",
+      "description": "Git objects fetched for code reviews, one store per review; disposable, and pruned after a week idle.",
+      "bytes": 0,
+      "approximate": false,
+      "problem": "Could not be measured: Access to the path \u0027/tmp/slopcoder-review-cache\u0027 is denied.",
+      "items": []
+    }
+  ],
+  "diskProblem": null
+}

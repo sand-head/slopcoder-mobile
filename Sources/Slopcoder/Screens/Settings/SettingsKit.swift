@@ -299,28 +299,6 @@ struct Note: View {
     }
 }
 
-/// A row of the settings hub.
-struct HubRow: View {
-    let label: String
-    var count: String?
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                BodyText(label, size: 15).frame(maxWidth: .infinity, alignment: .leading)
-                if let count { Mono(count) }
-                Mono("›", size: 15)
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .topBorder()
-        .accessibilityLabel(count.map { "\(label), \($0)" } ?? label)
-    }
-}
-
 // MARK: - confirmations
 
 /// A question with one consequential answer.

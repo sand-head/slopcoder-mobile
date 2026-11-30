@@ -103,8 +103,9 @@ struct GitMark: View {
     }
 }
 
-/// The app's own glyphs, one per tab — the same bitmaps the web and the
+/// The app's own glyphs, one per page — the same bitmaps the web and the
 /// Android app draw, rendered from `assets/icons/*.svg` and tinted at render.
+/// Usage's is no longer a tab's; the Settings row that leads to it carries it.
 enum Glyph: String {
     case sessions, routines, artifacts, usage, settings
 
@@ -456,17 +457,23 @@ struct EmptyState: View {
 ///
 /// Only where the list and the screen are both on show; on a narrow screen
 /// nothing is beside the list, and a highlight would point at nothing.
+///
+/// A row of a list stands proud of the text by a few points; a row of a card
+/// (`flush`) fills its own width, and the card's corners round it.
 private struct OpenBeside: ViewModifier {
     let open: Bool
+    var flush = false
     @Environment(\.wideWindow) private var wide
 
     func body(content: Content) -> some View {
         let marked = open && wide
         content
             .background(
-                RoundedRectangle(cornerRadius: Radius.lg)
-                    .fill(Palette.muted)
-                    .padding(.horizontal, -8)
+                // On a grouped card, which is itself a step off the page, the
+                // muted fill would barely show; a wash of ink shows on any ground.
+                RoundedRectangle(cornerRadius: flush ? 0 : Radius.lg)
+                    .fill(flush ? Palette.foreground.opacity(0.08) : Palette.muted)
+                    .padding(.horizontal, flush ? 0 : -8)
                     .opacity(marked ? 1 : 0)
             )
             .accessibilityAddTraits(marked ? .isSelected : [])
@@ -474,7 +481,7 @@ private struct OpenBeside: ViewModifier {
 }
 
 extension View {
-    func openBeside(_ open: Bool) -> some View { modifier(OpenBeside(open: open)) }
+    func openBeside(_ open: Bool, flush: Bool = false) -> some View { modifier(OpenBeside(open: open, flush: flush)) }
 
     /// The page ground, behind everything and under the bars.
     func pageBackground() -> some View {

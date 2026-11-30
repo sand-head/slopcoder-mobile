@@ -371,13 +371,22 @@ struct TranscriptRow: View {
                 Fork(color: tint)
                 caption.font(AppFont.sans(Reading.summarySize)).foregroundStyle(Palette.mutedForeground)
             }
-            Text(reply.text)
-                .font(AppFont.sans(Reading.proseSmallSize))
-                .lineSpacing(Reading.proseSmallLineSpacing)
-                .foregroundStyle(reply.isError ? Palette.destructive : Palette.foreground)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 18)
+            // Replies are often reports — headings, lists, tables, code — so
+            // they are prose, a step down from the agent's own as a card's tail
+            // is, and cut at a dozen lines. An error stays plain and red: it is
+            // the partner's failure in its own words, not a document.
+            Capped(.reply, lineHeight: Reading.replyLineHeight) {
+                if reply.isError {
+                    Text(reply.text)
+                        .font(AppFont.sans(Reading.proseSmallSize))
+                        .lineSpacing(Reading.proseSmallLineSpacing)
+                        .foregroundStyle(Palette.destructive)
+                        .textSelection(.enabled)
+                } else {
+                    Prose(reply.text, size: .small, mentions: context.mentions)
+                }
+            }
+            .padding(.leading, 18)
         }
     }
 

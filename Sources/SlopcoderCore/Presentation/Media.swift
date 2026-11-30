@@ -150,6 +150,84 @@ public enum SubSessionPresentation {
     }
 }
 
+/// How tall a sub-session's reply and card may stand in the parent's
+/// transcript before they are cut, and what the control that uncuts them says.
+///
+/// Caps are in lines of the text they hold, not points: the view multiplies
+/// by a line height that grows with Dynamic Type, so a cap is the same number
+/// of lines at every text size, never two at the largest.
+///
+/// A cap is one height, `limit`, that the row never exceeds while closed, and
+/// it is the same height whether or not anything has been measured yet. Before
+/// the content is measured it is simply clamped to the limit, which a frame can
+/// do on the first layout pass; once it is known to be longer, the content
+/// gives up exactly the control's height to the control. So learning that a
+/// reply is cut changes how the row is drawn, never how tall it is, and the
+/// list's exact measurement of it is right the first time. Content at or under
+/// the limit is shown whole and never changes at all — a "Show more" that
+/// would reveal a line or two is a tap for nothing.
+public enum TranscriptCap: Sendable {
+    /// A partner's reply delivered into the parent: long enough to read a
+    /// summary and the start of a report, short enough to scroll past.
+    case reply
+    /// The prompt a card shows: what the partner was asked, in brief.
+    case prompt
+    /// A card's tail of the partner's last few items, cut from the oldest end.
+    case tail
+
+    /// The whole closed height, control included, in lines. With the control
+    /// (about a line and a half at the default size) taken out, a cut reply
+    /// shows a little over twelve lines, a prompt about four, a tail about
+    /// fourteen; anything up to the full count is shown whole.
+    public var limitLines: Int {
+        switch self {
+        case .reply: return 14
+        case .prompt: return 6
+        case .tail: return 16
+        }
+    }
+
+    /// The most the closed row is ever drawn, for a line `lineHeight` points tall.
+    public func limit(lineHeight: Double) -> Double { Double(limitLines) * max(0, lineHeight) }
+
+    /// What the content keeps once it is known to be cut: the limit, less the
+    /// control that takes the rest.
+    public func cutContentHeight(lineHeight: Double, controlHeight: Double) -> Double {
+        max(0, limit(lineHeight: lineHeight) - max(0, controlHeight))
+    }
+
+    /// Whether something `natural` points tall is cut: it is over the limit.
+    public func cuts(natural: Double, lineHeight: Double) -> Bool {
+        guard lineHeight > 0 else { return false }
+        return natural > limit(lineHeight: lineHeight)
+    }
+
+    /// The closed row's height as drawn: before measuring (`natural` nil) and after.
+    public func closedHeight(natural: Double?, lineHeight: Double, controlHeight: Double) -> Double {
+        let limit = limit(lineHeight: lineHeight)
+        guard let natural else { return limit }
+        guard cuts(natural: natural, lineHeight: lineHeight) else { return natural }
+        return cutContentHeight(lineHeight: lineHeight, controlHeight: controlHeight) + controlHeight
+    }
+
+    /// The control's words. The tail is cut at its oldest end, so what opening
+    /// it shows is what came earlier.
+    public func control(open: Bool) -> String {
+        if open { return "Show less" }
+        return self == .tail ? "Show earlier" : "Show more"
+    }
+
+    /// What VoiceOver adds to the cut thing: that it is cut, and how to see the rest.
+    public func accessibilityHint(open: Bool) -> String {
+        if open { return "Shown in full. \(control(open: true)) to cut it again." }
+        switch self {
+        case .reply: return "Cut off. \(control(open: false)) to read all of it."
+        case .prompt: return "Cut off. \(control(open: false)) to read all of the prompt."
+        case .tail: return "Earlier activity is cut off. \(control(open: false)) to see it, or open the activity."
+        }
+    }
+}
+
 public enum ArtifactPresentation {
     private static func trim(_ value: Double) -> String {
         // One decimal, and none when it would be a zero: "2.4 MB", "182 KB".

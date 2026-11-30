@@ -1,0 +1,68 @@
+{
+  "measuredAt": "2026-11-30T11:55:00+00:00",
+  "measuring": false,
+  "totalBytes": 53687091200,
+  "disk": { "label": "/srv/slopcoder", "totalBytes": 1000204886016, "freeBytes": 431245000000 },
+  "categories": [
+    {
+      "key": "shared-workspaces",
+      "label": "Shared workspaces",
+      "description": "Each owner's home, shared by all of their sessions.",
+      "bytes": 21474836480,
+      "approximate": false,
+      "problem": null,
+      "items": [
+        { "label": "ada", "detail": "Ada Lovelace", "bytes": 16106127360 },
+        { "label": "grace", "detail": null, "bytes": 5368709120 }
+      ]
+    },
+    {
+      "key": "session-workspaces",
+      "label": "Session workspaces",
+      "description": null,
+      "bytes": 16106127360,
+      "approximate": false,
+      "problem": null,
+      "items": [{ "label": "Fix the flaky upload test", "detail": "slopcoder", "bytes": 3221225472 }]
+    },
+    {
+      "key": "database",
+      "label": "Database",
+      "description": "Transcripts, routines, settings.",
+      "bytes": 2147483648,
+      "approximate": false,
+      "problem": null,
+      "items": []
+    },
+    {
+      "key": "docker-images",
+      "label": "Sandbox images",
+      "bytes": 10737418240,
+      "approximate": true,
+      "problem": "Docker did not answer in time.",
+      "items": []
+    },
+    {
+      "key": "logs",
+      "label": "Logs",
+      "bytes": 2147483648,
+      "approximate": false,
+      "items": [],
+      "somethingNewer": { "a": 1 }
+    },
+    {
+      "key": "other",
+      "label": "Other",
+      "bytes": 1073741824,
+      "approximate": false,
+      "items": []
+    },
+    {
+      "key": "empty",
+      "label": "Nothing here",
+      "bytes": 0,
+      "approximate": false,
+      "items": []
+    }
+  ]
+}

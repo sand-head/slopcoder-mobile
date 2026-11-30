@@ -187,6 +187,34 @@ private let never: SessionHub.Sleep = { _ in try await Task.sleep(nanoseconds: 6
         #expect(try await seam.channels().isEmpty)
         #expect(try await seam.gitIdentity().name == "Stub Person")
         #expect(try await seam.memories().isEmpty)
+        #expect(try await seam.currentUser()?.isAdmin == true)
+        everythingWasAnswered()
+    }
+
+    /// The stub's admin sees the Storage page filled, and a refresh measures
+    /// again and is finished on the poll after it.
+    @Test func theStoragePageFillsAndMeasuresAgain() async throws {
+        let seam = seam()
+        #expect(SettingsHub.groups(isAdmin: SettingsHub.showsStorage(try await seam.currentUser()))[0].pages == [.usage, .storage])
+        let model = StorageModel(seam: { seam }, sleep: { _ in })
+        // As the server does: the first read starts the first measurement and
+        // already has the disk; the poll after it finds the figures.
+        await model.load()
+        #expect(model.phase == .measuringFirst)
+        #expect(model.report?.disk == StubWorld.disk)
+        await model.watch()
+        #expect(model.phase == .measured)
+        #expect(model.report?.diskProblem == nil)
+        #expect(model.report?.categories.contains { $0.bytes == 0 && $0.problem != nil } == true)
+        let report = try #require(model.report)
+        #expect(report.categories.first?.isSharedWorkspaces == true)
+        #expect(report.categories.first?.items.count == 3)
+        #expect(report.disk != nil)
+        #expect(report.totalBytes == report.categories.reduce(0) { $0 + $1.bytes })
+        await model.refresh()
+        #expect(model.phase == .measuringAgain)
+        await model.watch()
+        #expect(model.phase == .measured)
         everythingWasAnswered()
     }
 

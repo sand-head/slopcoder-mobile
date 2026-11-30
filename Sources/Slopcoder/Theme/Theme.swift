@@ -96,6 +96,10 @@ enum Palette {
     static let border = Color.dynamic("#e3e7e8", "rgba(255, 255, 255, 0.1)")
     static let input = Color.dynamic("#e3e7e8", "rgba(255, 255, 255, 0.12)")
     static let ring = Color.dynamic("#9ca8ab", "#a69d91")
+    /// A grouped list's card (Settings): a step off the page, so the card reads
+    /// as a card without a border — darker than white by day, lighter than the
+    /// ground by night, and off true black on OLED.
+    static let groupedCard = Color.dynamic("#f3f2f6", "#222229", oled: "#141417")
     static let sidebar = Color.dynamic("#f9fbfb", "#1c1c22", oled: "#000000")
 
     static let uiBackground = UIColor.dynamic("#ffffff", "#17171d", oled: "#000000")
@@ -202,6 +206,8 @@ enum Radius {
     static let lg: CGFloat = 10
     static let xl: CGFloat = 14
     static let xxl: CGFloat = 18
+    /// A grouped list's card: rounder than anything inside it.
+    static let grouped: CGFloat = 22
 }
 
 /// Allo for names and prose, Geist Mono for meta lines, labels, counts,
@@ -260,6 +266,11 @@ enum Reading {
     static let proseLineSpacing: CGFloat = 6
     static let proseSmallSize: CGFloat = 13
     static let proseSmallLineSpacing: CGFloat = 4
+    /// One line of small prose, leading included, at the default text size:
+    /// what a cut reply or card tail is measured in (`TranscriptCap`).
+    static let replyLineHeight: CGFloat = 20
+    /// One line of a card's prompt (Allo 13, no extra leading).
+    static let promptLineHeight: CGFloat = 16.5
     /// Between two paragraphs: most of a blank line, so a reply reads as
     /// paragraphs and not as one block.
     static let paragraphGap: CGFloat = 14

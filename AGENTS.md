@@ -33,6 +33,39 @@ version of how to build and check things from an agent session.
   choices, sliders, keeping a focused field in view) are in `SurfacePresentation.swift` and
   `TranscriptScroll.swift`, tested on Linux. The server contract is `docs/a2ui.md` in the
   slopcoder repo.
+- 3D scenes: `Sources/SlopcoderCore/Scene/` is a port of the slopcoder repo's
+  `src/SlopCoder.Modeling.Viewport/wwwroot/viewport-core.mjs` (and the GPU-free decisions of
+  `viewport.mjs`); `StudioModel` ports `SessionStudio.razor`. Change the shading, the grid or
+  a named view there first, then here. `Tests/SlopcoderCoreTests/Fixtures/scene/box.sgeo` is a
+  byte-for-byte copy of `tests/SlopCoder.Modeling.Tests/Fixtures/box.sgeo`; the `*.recorded.*`
+  files beside it are what the engine wrote for the scene `SceneManifestTests` builds (a
+  console program over `SceneSnapshotBuilder`; re-record rather than edit). The Metal
+  shaders in `Sources/Slopcoder/Kit/SceneViewport.swift` are a string compiled on the device:
+  the build cannot tell you they are wrong. Say so when you touch them.
+- Settings: a page is a `SettingsPage` case (its raw value is the web's path segment, so
+  `slopcoder://settings/<page>` lands on it), a place in `SettingsHub.groups` (core, tested:
+  which card, and who may see it) and a case in `SettingsPageView`. Usage is one of them, not
+  a tab. Rows are the panel kit in `Kit/Sheets.swift` at `PanelStyle.grouped`; the session
+  panel uses the same rows at `.panel` — change one and look at both.
+- Transcript rows that cut long content use `Transcript/Capped.swift` (caps in lines, in
+  `TranscriptCap`), never a nested vertical scroll view; the row's own `onGeometryChange` is
+  how its new height reaches the list.
+- `Tests/SlopcoderCoreTests/Fixtures/storage-report.recorded.json` is a byte-for-byte copy of
+  `tests/fixtures/storage-report.json` in the slopcoder repo, which a server test pins and
+  regenerates (`docs/storage.md` there says how). Re-copy it (check with `cmp`); never edit it
+  here. `storage-report.composed.json` is ours, composed from the contract.
+- Icons: content icons are Kubai's, never SF Symbols. `assets/icons/kubai/sprite.svg` and
+  `LICENSE` are byte-for-byte copies of the slopcoder repo's
+  `src/SlopCoder.Web/wwwroot/icons/kubai/` (check with `cmp`; never edit them here); the licence
+  is also `Sources/Slopcoder/Resources/Licenses/Kubai-Icons-LICENSE.txt`. Ask for one by its
+  web name: `KubaiIcon("server")`, `PanelRow(icon: "server", …)`, `KubaiBarButton(…, icon:)`.
+  To add one: if the Kubai library (`../home/skills/kubai-icons/icons-duotone/`) has it, add it
+  to `mapping` in `../home/slopcoder-prism/kubai-build.mjs` (append, so the existing symbols keep
+  their bytes), run that build, run the skill's `check.mjs` on it (`KUBAI-NOTES.md` there says
+  how), put the built symbols into the web's sprite, copy that here, and run
+  `scripts/embed-kubai-icons.py`. If the library lacks it, draw it with the Kubai duotone skill
+  first. A test fails on a name the set lacks and on a stale table. SF Symbols stay only for
+  platform affordances: navigation chevrons, disclosure arrows, the system's own bar items.
 - `scripts/build-app.sh` takes about half a minute once the SDK is installed. The sandbox
   caps processes and threads; run it on its own, not beside `swift test`, and if it fails with
   "Resource temporarily unavailable" or "cannot fork", wait a minute and retry once.

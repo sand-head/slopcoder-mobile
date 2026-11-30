@@ -44,6 +44,7 @@ private struct SessionView: View {
         var id: String { rawValue }
     }
 
+    @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @Environment(\.scenePhase) private var scenePhase
     /// Present where the window is laid out as an iPad's is; there usage is a
@@ -54,6 +55,8 @@ private struct SessionView: View {
     @State private var pinned = true
     @State private var scroller = TranscriptScroller()
     @State private var sheet: SheetKind?
+    /// What the session is modelling, for the panel; made when the panel first opens.
+    @State private var scenePanel: ScenePanelModel?
 
     private var state: SessionState? { screen.state }
     private var archived: Bool { screen.archived }
@@ -376,19 +379,19 @@ private struct SessionView: View {
                         ChoicePage(title: "Model") { done in
                             ModelPicker(options: turnOptions, models: screen.models, onPicked: done)
                         }
-                    } label: { PanelRow(systemImage: "cpu", title: "Model", value: dials.modelLabel) }
+                    } label: { PanelRow(icon: "cpu", title: "Model", value: dials.modelLabel) }
                     PanelDivider()
                     NavigationLink { thinkingPage } label: {
-                        PanelRow(systemImage: "brain", title: "Thinking", value: dials.thinkingLabel)
+                        PanelRow(icon: "sparkles", title: "Thinking", value: dials.thinkingLabel)
                     }
                     PanelDivider()
                     NavigationLink { approvalsPage } label: {
-                        PanelRow(systemImage: "hand.raised", title: "Approvals", value: dials.approvalLabel)
+                        PanelRow(icon: "shield", title: "Approvals", value: dials.approvalLabel)
                     }
                     if !screen.facets.isEmpty {
                         PanelDivider()
                         NavigationLink { facetPage } label: {
-                            PanelRow(systemImage: "theatermasks", title: "Facet", value: turnOptions.wrappedValue.facet ?? "Default")
+                            PanelRow(icon: "bot", title: "Facet", value: turnOptions.wrappedValue.facet ?? "Default")
                         }
                     }
                 }
@@ -408,7 +411,7 @@ private struct SessionView: View {
                 PanelDivider()
                 Button { sheet = .usage } label: {
                     PanelRow(
-                        systemImage: "chart.bar", title: "Usage",
+                        icon: "chart-bar", title: "Usage",
                         value: state.flatMap { SessionSpend.panel($0.usage) }
                     )
                 }
@@ -416,9 +419,18 @@ private struct SessionView: View {
                 Button {
                     sheet = nil
                     router.push(.reviews(sessionId: sessionId))
-                } label: { PanelRow(systemImage: "checklist", title: "Code reviews") }
+                } label: { PanelRow(icon: "git-pull-request", title: "Code reviews") }
             }
             .buttonStyle(.plain)
+
+            // What is being modelled, once there is something: live, as the web's
+            // workspace column shows it.
+            if let scenePanel {
+                ScenePanelSection(panel: scenePanel) { scene in
+                    sheet = nil
+                    router.show(.studio(sessionId: sessionId, sceneId: scene.id, path: nil))
+                }
+            }
 
             PanelSection(label: "workspace") {
                 let names = state?.repoNames ?? []
@@ -449,16 +461,27 @@ private struct SessionView: View {
 
             PanelSection {
                 if !archived {
-                    Button { sheet = .terminal } label: { PanelRow(systemImage: "terminal", title: "Open terminal") }
+                    Button { sheet = .terminal } label: { PanelRow(icon: "terminal", title: "Open terminal") }
                     PanelDivider()
                 }
                 Button { sheet = .switcher } label: {
-                    PanelRow(systemImage: "bubble.left.and.bubble.right", title: "Switch session")
+                    PanelRow(icon: "message-square", title: "Switch session")
                 }
             }
             .buttonStyle(.plain)
         }
         .task(id: screen.repoMessage) { await screen.loadWorkspace() }
+        // Polled only while the panel is open: a few small rows, which wake nothing.
+        .task(id: sessionId) {
+            let panel: ScenePanelModel
+            if let scenePanel, scenePanel.sessionId == sessionId {
+                panel = scenePanel
+            } else {
+                panel = ScenePanelModel(sessionId: sessionId, seam: { [app] in app.seam })
+                scenePanel = panel
+            }
+            await panel.run()
+        }
     }
 
     private func workspaceRow(_ name: String, detail: String) -> some View {

@@ -64,7 +64,10 @@ private struct UsageView: View {
             .readingWidth()
         }
         .pageBackground()
-        .pageTitle("Usage")
+        // A page of Settings, pushed or beside the hub: a title in the bar, as
+        // the other settings pages have.
+        .navigationTitle("Usage")
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable { await screen.load() }
         .task { await screen.load() }
         // Back from the background, readings may be hours old: fetch again,
@@ -109,7 +112,7 @@ private struct LimitsSection: View {
                     if screen.alertsSupported, screen.alerts != nil || screen.alertsTrouble != nil, limits?.isEmpty == false {
                         Button(action: onAlerts) {
                             PanelRow(
-                                systemImage: "bell", title: "Limit alerts",
+                                icon: "bell", title: "Limit alerts",
                                 value: screen.alerts.map(PlanLimitWords.alertSummary) ?? "Could not read"
                             )
                         }
