@@ -306,7 +306,8 @@ private struct SessionRow: View {
 /// sub-session's), red when its workspace has dropped off, emerald and pulsing
 /// while it or any sub-session is working (as `StatusDot` is everywhere else),
 /// and a quiet grey at rest.
-private struct ActivityDot: View {
+/// A session's state as one dot: the list's, and the sidebar's.
+struct ActivityDot: View {
     let activity: SessionActivity
 
     var body: some View {
