@@ -578,15 +578,26 @@ private final class BlobShelf: Sendable {
     }
 
     @Test func aNewerLoadOwnsTheScene() async throws {
+        // The first load is held at its fetch until the second has come and
+        // gone, so which is newer is not left to the scheduler.
+        let (asked, askedSignal) = AsyncStream<Void>.makeStream()
+        let (release, releaseSignal) = AsyncStream<Void>.makeStream()
+        let gate = Locked(false)
         let stage = SceneStage(fetch: { _, hash in
-            try? await Task.sleep(for: .milliseconds(40))
+            askedSignal.yield()
+            if !gate.withLock({ $0 }) { for await _ in release { break } }
             return try? fixture("scene/\(hash).sgeo")
         })
         let manifest = try deskManifest()
-        async let first = stage.load(manifest: manifest, sceneId: "s1")
-        async let second = stage.load(manifest: #"{"objects":[{"name":"only"}]}"#, sceneId: "s1")
-        let results = await [first, second]
-        #expect(results.filter(\.superseded).count == 1)
+        let first = Task { await stage.load(manifest: manifest, sceneId: "s1") }
+        for await _ in asked { break }
+
+        let second = await stage.load(manifest: #"{"objects":[{"name":"only"}]}"#, sceneId: "s1")
+        gate.withLock { $0 = true }
+        releaseSignal.finish()
+
+        #expect(!second.superseded)
+        #expect(await first.value.superseded)
         #expect(stage.objects.map(\.name) == ["only"])
         #expect(stage.geometry.isEmpty)
     }

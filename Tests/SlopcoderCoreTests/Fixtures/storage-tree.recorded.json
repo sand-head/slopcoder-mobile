@@ -1,0 +1,587 @@
+{
+  "rootId": "ws:0193a1b2111170008000000000000001",
+  "rootLabel": "Port the renderer to WebGPU",
+  "path": "",
+  "measuredAt": "2026-12-01T10:05:00+00:00",
+  "measuring": false,
+  "problem": null,
+  "node": {
+    "name": "",
+    "kind": "dir",
+    "bytes": 527796834,
+    "files": 89,
+    "children": [
+      {
+        "name": ".git",
+        "kind": "dir",
+        "bytes": 423838072,
+        "files": 6,
+        "children": [
+          {
+            "name": "objects",
+            "kind": "dir",
+            "bytes": 421433344,
+            "files": 2,
+            "children": null
+          },
+          {
+            "name": "index",
+            "kind": "file",
+            "bytes": 2404352,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "config",
+            "kind": "file",
+            "bytes": 312,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "refs",
+            "kind": "dir",
+            "bytes": 41,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "HEAD",
+            "kind": "file",
+            "bytes": 23,
+            "files": 1,
+            "children": null
+          }
+        ]
+      },
+      {
+        "name": "node_modules",
+        "kind": "dir",
+        "bytes": 101548288,
+        "files": 72,
+        "children": [
+          {
+            "name": "three",
+            "kind": "dir",
+            "bytes": 31457280,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "typescript",
+            "kind": "dir",
+            "bytes": 23101440,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "@esbuild",
+            "kind": "dir",
+            "bytes": 9812224,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "prettier",
+            "kind": "dir",
+            "bytes": 8388608,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "@types",
+            "kind": "dir",
+            "bytes": 5242880,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "eslint",
+            "kind": "dir",
+            "bytes": 4194304,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "vite",
+            "kind": "dir",
+            "bytes": 3112960,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "rollup",
+            "kind": "dir",
+            "bytes": 2621440,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "vitest",
+            "kind": "dir",
+            "bytes": 2097152,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "@webgpu",
+            "kind": "dir",
+            "bytes": 1234944,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-61",
+            "kind": "dir",
+            "bytes": 290816,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-60",
+            "kind": "dir",
+            "bytes": 286720,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-59",
+            "kind": "dir",
+            "bytes": 282624,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-58",
+            "kind": "dir",
+            "bytes": 278528,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-57",
+            "kind": "dir",
+            "bytes": 274432,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-56",
+            "kind": "dir",
+            "bytes": 270336,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-55",
+            "kind": "dir",
+            "bytes": 266240,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-54",
+            "kind": "dir",
+            "bytes": 262144,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-53",
+            "kind": "dir",
+            "bytes": 258048,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-52",
+            "kind": "dir",
+            "bytes": 253952,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-51",
+            "kind": "dir",
+            "bytes": 249856,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-50",
+            "kind": "dir",
+            "bytes": 245760,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-49",
+            "kind": "dir",
+            "bytes": 241664,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-48",
+            "kind": "dir",
+            "bytes": 237568,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-47",
+            "kind": "dir",
+            "bytes": 233472,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-46",
+            "kind": "dir",
+            "bytes": 229376,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-45",
+            "kind": "dir",
+            "bytes": 225280,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-44",
+            "kind": "dir",
+            "bytes": 221184,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-43",
+            "kind": "dir",
+            "bytes": 217088,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-42",
+            "kind": "dir",
+            "bytes": 212992,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-41",
+            "kind": "dir",
+            "bytes": 208896,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-40",
+            "kind": "dir",
+            "bytes": 204800,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-39",
+            "kind": "dir",
+            "bytes": 200704,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-38",
+            "kind": "dir",
+            "bytes": 196608,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-37",
+            "kind": "dir",
+            "bytes": 192512,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-36",
+            "kind": "dir",
+            "bytes": 188416,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-35",
+            "kind": "dir",
+            "bytes": 184320,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-34",
+            "kind": "dir",
+            "bytes": 180224,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-33",
+            "kind": "dir",
+            "bytes": 176128,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-32",
+            "kind": "dir",
+            "bytes": 172032,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-31",
+            "kind": "dir",
+            "bytes": 167936,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-30",
+            "kind": "dir",
+            "bytes": 163840,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-29",
+            "kind": "dir",
+            "bytes": 159744,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-28",
+            "kind": "dir",
+            "bytes": 155648,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-27",
+            "kind": "dir",
+            "bytes": 151552,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-26",
+            "kind": "dir",
+            "bytes": 147456,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-25",
+            "kind": "dir",
+            "bytes": 143360,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-24",
+            "kind": "dir",
+            "bytes": 139264,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-23",
+            "kind": "dir",
+            "bytes": 135168,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-22",
+            "kind": "dir",
+            "bytes": 131072,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-21",
+            "kind": "dir",
+            "bytes": 126976,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-20",
+            "kind": "dir",
+            "bytes": 122880,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-19",
+            "kind": "dir",
+            "bytes": 118784,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-18",
+            "kind": "dir",
+            "bytes": 114688,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-17",
+            "kind": "dir",
+            "bytes": 110592,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-16",
+            "kind": "dir",
+            "bytes": 106496,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-15",
+            "kind": "dir",
+            "bytes": 102400,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-14",
+            "kind": "dir",
+            "bytes": 98304,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-13",
+            "kind": "dir",
+            "bytes": 94208,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "dep-12",
+            "kind": "dir",
+            "bytes": 90112,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "12 smaller items",
+            "kind": "other",
+            "bytes": 761856,
+            "files": 12,
+            "children": null
+          }
+        ]
+      },
+      {
+        "name": "dist",
+        "kind": "dir",
+        "bytes": 1905850,
+        "files": 2,
+        "children": [
+          {
+            "name": "assets",
+            "kind": "dir",
+            "bytes": 1904640,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "index.html",
+            "kind": "file",
+            "bytes": 1210,
+            "files": 1,
+            "children": null
+          }
+        ]
+      },
+      {
+        "name": "package-lock.json",
+        "kind": "file",
+        "bytes": 412993,
+        "files": 1,
+        "children": null
+      },
+      {
+        "name": "src",
+        "kind": "dir",
+        "bytes": 85218,
+        "files": 4,
+        "children": [
+          {
+            "name": "renderer",
+            "kind": "dir",
+            "bytes": 61094,
+            "files": 2,
+            "children": null
+          },
+          {
+            "name": "scene",
+            "kind": "dir",
+            "bytes": 21004,
+            "files": 1,
+            "children": null
+          },
+          {
+            "name": "main.ts",
+            "kind": "file",
+            "bytes": 3120,
+            "files": 1,
+            "children": null
+          }
+        ]
+      },
+      {
+        "name": "README.md",
+        "kind": "file",
+        "bytes": 4310,
+        "files": 1,
+        "children": null
+      },
+      {
+        "name": "package.json",
+        "kind": "file",
+        "bytes": 1877,
+        "files": 1,
+        "children": null
+      },
+      {
+        "name": ".env.example",
+        "kind": "file",
+        "bytes": 211,
+        "files": 1,
+        "children": null
+      },
+      {
+        "name": "home",
+        "kind": "link",
+        "bytes": 15,
+        "files": 1,
+        "children": null
+      },
+      {
+        "name": "tmp",
+        "kind": "dir",
+        "bytes": 0,
+        "files": 0,
+        "children": []
+      }
+    ]
+  }
+}

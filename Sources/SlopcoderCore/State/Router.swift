@@ -47,6 +47,9 @@ public enum Route: Hashable, Sendable {
     case routine(id: String, run: String?)
     case artifact(id: String, version: Int?)
     case settings(SettingsPage)
+    /// A directory of a browsable workspace on the Storage page: the root the
+    /// report named, and the names walked through to get here.
+    case storageTree(rootId: String, path: StoragePath)
 }
 
 /// Where the app is: which tab, and what is pushed on each.
@@ -169,6 +172,17 @@ public final class Router {
             routes.append(route)
         }
         setStack(tab, routes)
+    }
+
+    /// Open a directory of a browsable workspace over the current tab — the
+    /// Storage page, or the directory above it.
+    ///
+    /// A directory is one route per root and path, so one already on the stack
+    /// is an ancestor: going to it is going back up, and the stack is cut to it
+    /// as Back would cut it (`show`). Anything else is pushed, however deep, so
+    /// Back walks up the tree a level at a time and, past the top, to Storage.
+    public func browse(rootId: String, path: StoragePath) {
+        show(.storageTree(rootId: rootId, path: path))
     }
 
     /// Go where a link points. Each lands with its tab's root underneath, so back

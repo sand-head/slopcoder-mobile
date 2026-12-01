@@ -1,0 +1,82 @@
+{
+  "rootId": "r:home/0193a1b2-0000-7000-8000-00000000a0a0",
+  "rootLabel": "Ada Lovelace",
+  "path": "projects",
+  "measuredAt": "2026-12-01T09:00:00+00:00",
+  "measuring": false,
+  "problem": null,
+  "node": {
+    "name": "projects",
+    "kind": "dir",
+    "bytes": 10000,
+    "files": 120,
+    "children": [
+      {
+        "name": "renderer",
+        "kind": "dir",
+        "bytes": 6000,
+        "files": 100,
+        "children": [
+          {
+            "name": "node_modules",
+            "kind": "dir",
+            "bytes": 5000,
+            "files": 90,
+            "children": null
+          },
+          {
+            "name": "src",
+            "kind": "dir",
+            "bytes": 900,
+            "files": 9,
+            "children": null
+          },
+          {
+            "name": "README.md",
+            "kind": "file",
+            "bytes": 100,
+            "files": 1
+          }
+        ]
+      },
+      {
+        "name": "dump.tar",
+        "kind": "file",
+        "bytes": 2500,
+        "files": 1
+      },
+      {
+        "name": "line\nbreak.txt",
+        "kind": "file",
+        "bytes": 500,
+        "files": 1,
+        "somethingNewer": true
+      },
+      {
+        "name": "current",
+        "kind": "link",
+        "bytes": 0,
+        "files": 0
+      },
+      {
+        "name": "empty",
+        "kind": "dir",
+        "bytes": 0,
+        "files": 0,
+        "children": []
+      },
+      {
+        "name": "pipe",
+        "kind": "fifo",
+        "bytes": 0,
+        "files": 0
+      },
+      {
+        "name": "17 smaller items",
+        "kind": "other",
+        "bytes": 1000,
+        "files": 18
+      }
+    ]
+  }
+}

@@ -33,6 +33,8 @@ public final class StubServer: HTTPTransport, HubConnecting {
         var alerts = PlanLimitAlertSettings.default
         /// The storage report has been asked for, so its first measurement has run.
         var storageMeasured = false
+        /// Roots whose first scan has been asked for.
+        var scannedRoots: Set<String> = []
     }
 
     private let state: Locked<State>
@@ -144,6 +146,14 @@ public final class StubServer: HTTPTransport, HubConnecting {
 
         case ("GET", "me", 1):
             return json(StubWorld.me)
+        case ("GET", "admin", 3) where rest[1] == "storage" && rest[2] == "tree":
+            let root = query["root"] ?? ""
+            if let refusal = StubWorld.storagePathRefusal(query["path"] ?? "") { return (400, try? Wire.encode(["value": refusal]), nil) }
+            let first = state.withLock { stored in stored.scannedRoots.insert(root).inserted }
+            guard let tree = StubWorld.storageTree(root: root, path: query["path"] ?? "", measuring: first || query["refresh"] == "true") else {
+                return Self.missing
+            }
+            return json(tree)
         case ("GET", "admin", 2) where rest[1] == "storage":
             let first = state.withLock { stored in
                 defer { stored.storageMeasured = true }

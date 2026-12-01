@@ -50,7 +50,7 @@ private func composedBody() -> String {
         let shared = report.categories[0]
         #expect(shared.label == "Shared workspaces")
         #expect(shared.description == "Each user's persistent home, mounted at /workspace/home in every session they run.")
-        #expect(shared.items[0] == StorageItem(label: "Ada Lovelace", detail: "slopcoder-home-0193a1b200007000800000000000a0a0", bytes: 3_200_000_000))
+        #expect(shared.items[0] == StorageItem(label: "Ada Lovelace", detail: "slopcoder-home-0193a1b200007000800000000000a0a0", bytes: 3_200_000_000, rootId: "home:0193a1b200007000800000000000a0a0"))
         #expect(report.categories[2].description?.contains("outside the workspace — installed tools and caches —") == true)
         #expect(report.categories[4].items[0] == StorageItem(label: "Transcripts", detail: "AgentEvents · about 1,204,311 rows", bytes: 1_610_000_000))
 
@@ -58,9 +58,14 @@ private func composedBody() -> String {
         let sessions = report.categories[1]
         #expect(sessions.approximate)
         #expect(sessions.problem == "Docker did not report a size for 1 of 3 volumes; their volume driver may not support it.")
-        #expect(sessions.items[1] == StorageItem(label: "Deleted session", detail: "slopcoder-ws-0193a1b21111700080000000000000dd", bytes: 900_000_000))
+        #expect(sessions.items[1] == StorageItem(label: "Deleted session", detail: "slopcoder-ws-0193a1b21111700080000000000000dd", bytes: 900_000_000, rootId: "ws:0193a1b21111700080000000000000dd"))
         // Approximate without a problem: images that share layers.
         #expect(report.categories[3].approximate && report.categories[3].problem == nil)
+        // Browsable: each owner's home and each session's workspace, a deleted
+        // session's leftover volume included; nothing else.
+        #expect(report.categories[0].items.map(\.rootId) == ["home:0193a1b200007000800000000000a0a0", "home:0193a1b200007000800000000000b0b0"])
+        #expect(sessions.items.map(\.rootId) == ["ws:0193a1b2111170008000000000000001", "ws:0193a1b21111700080000000000000dd"])
+        #expect(report.categories.dropFirst(2).allSatisfy { $0.items.allSatisfy { $0.rootId == nil } })
         // Nothing, and why.
         let review = report.categories[5]
         #expect(review.bytes == 0 && review.items.isEmpty && !review.approximate)

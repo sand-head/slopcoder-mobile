@@ -26,7 +26,7 @@ extension StubWorld {
             description: "Each owner's home, shared by all of their sessions.",
             bytes: 14 * gib + 310 * mib,
             items: [
-                StorageItem(label: "stub", detail: "Stub Person", bytes: 9 * gib + 120 * mib),
+                StorageItem(label: "stub", detail: "Stub Person", bytes: 9 * gib + 120 * mib, rootId: StubWorld.homeRoot),
                 StorageItem(label: "ada", detail: "Ada", bytes: 4 * gib + 40 * mib),
                 StorageItem(label: "grace", detail: "Grace", bytes: 1 * gib + 150 * mib),
             ]
@@ -38,7 +38,7 @@ extension StubWorld {
                 description: "Checkouts and scratch space of sessions that still exist.",
                 bytes: 6 * gib + 700 * mib,
                 items: [
-                    StorageItem(label: StubWorld.idleTitle, detail: "slopcoder", bytes: 2 * gib + 300 * mib),
+                    StorageItem(label: StubWorld.idleTitle, detail: "slopcoder", bytes: 2 * gib + 300 * mib, rootId: StubWorld.sessionRoot),
                     StorageItem(label: StubWorld.runningTitle, detail: "slopcoder", bytes: 1 * gib + 800 * mib),
                 ]
             ),

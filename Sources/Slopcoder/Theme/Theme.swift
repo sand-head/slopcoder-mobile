@@ -124,15 +124,10 @@ enum Status {
 /// so a model keeps its colour when the range changes. "Other" is always the
 /// neutral grey. None of these is ever a status.
 enum SeriesPalette {
-    static let slots: [Color] = [
-        .dynamic("#257de0", "#338ced"),
-        .dynamic("#f47230", "#e76624"),
-        .dynamic("#00b894", "#00a888"),
-        .dynamic("#f2a600", "#d28e05"),
-        .dynamic("#ee7fac", "#e24d8b"),
-        .dynamic("#008a17", "#0aac23"),
-    ]
-    static let other = Color.dynamic("#a9a5b3", "#69656f")
+    // The hexes live in the core (`TreemapColors`), where the contrast of a
+    // name drawn on each is checked.
+    static let slots: [Color] = TreemapColors.slots.map { .dynamic($0.light, $0.dark) }
+    static let other = Color.dynamic(TreemapColors.other.light, TreemapColors.other.dark)
 
     /// A slot's colour, or the grey for nil (`other`) and anything past six.
     static func color(_ slot: Int?) -> Color {

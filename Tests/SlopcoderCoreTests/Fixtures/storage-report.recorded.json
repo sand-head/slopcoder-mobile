@@ -19,12 +19,14 @@
         {
           "label": "Ada Lovelace",
           "detail": "slopcoder-home-0193a1b200007000800000000000a0a0",
-          "bytes": 3200000000
+          "bytes": 3200000000,
+          "rootId": "home:0193a1b200007000800000000000a0a0"
         },
         {
           "label": "Grace Hopper",
           "detail": "slopcoder-home-0193a1b200007000800000000000b0b0",
-          "bytes": 650000000
+          "bytes": 650000000,
+          "rootId": "home:0193a1b200007000800000000000b0b0"
         }
       ]
     },
@@ -39,12 +41,14 @@
         {
           "label": "Port the renderer to WebGPU",
           "detail": "Ada Lovelace",
-          "bytes": 4100000000
+          "bytes": 4100000000,
+          "rootId": "ws:0193a1b2111170008000000000000001"
         },
         {
           "label": "Deleted session",
           "detail": "slopcoder-ws-0193a1b21111700080000000000000dd",
-          "bytes": 900000000
+          "bytes": 900000000,
+          "rootId": "ws:0193a1b21111700080000000000000dd"
         }
       ]
     },
@@ -59,12 +63,14 @@
         {
           "label": "Port the renderer to WebGPU",
           "detail": "2 containers",
-          "bytes": 1800000000
+          "bytes": 1800000000,
+          "rootId": null
         },
         {
           "label": "Fix flaky checkout tests",
           "detail": "1 container, stopped",
-          "bytes": 120000000
+          "bytes": 120000000,
+          "rootId": null
         }
       ]
     },
@@ -79,12 +85,14 @@
         {
           "label": "ghcr.io/catthehacker/ubuntu:act-latest",
           "detail": "used by 2 containers, shares layers with other images",
-          "bytes": 17000000000
+          "bytes": 17000000000,
+          "rootId": null
         },
         {
           "label": "mcr.microsoft.com/dotnet/sdk:11.0",
           "detail": "used by 1 container, shares layers with other images",
-          "bytes": 2400000000
+          "bytes": 2400000000,
+          "rootId": null
         }
       ]
     },
@@ -99,32 +107,38 @@
         {
           "label": "Transcripts",
           "detail": "AgentEvents \u00B7 about 1,204,311 rows",
-          "bytes": 1610000000
+          "bytes": 1610000000,
+          "rootId": null
         },
         {
           "label": "Tool images",
           "detail": "ToolImages \u00B7 about 8,912 rows",
-          "bytes": 540000000
+          "bytes": 540000000,
+          "rootId": null
         },
         {
           "label": "Scene geometry",
           "detail": "SceneBlobs \u00B7 about 2,310 rows",
-          "bytes": 310000000
+          "bytes": 310000000,
+          "rootId": null
         },
         {
           "label": "Scene renders",
           "detail": "SceneRenders \u00B7 about 1,877 rows",
-          "bytes": 190000000
+          "bytes": 190000000,
+          "rootId": null
         },
         {
           "label": "Artifact versions",
           "detail": "ArtifactVersions \u00B7 about 4,102 rows",
-          "bytes": 120000000
+          "bytes": 120000000,
+          "rootId": null
         },
         {
           "label": "Usage records",
           "detail": "UsageRecords \u00B7 about 98,220 rows",
-          "bytes": 61000000
+          "bytes": 61000000,
+          "rootId": null
         }
       ]
     },

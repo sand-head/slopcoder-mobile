@@ -83,7 +83,7 @@ private func read(_ path: String) throws -> Data { try Data(contentsOf: root.app
         let ids = try Regex(#"<symbol id="kubai-([a-z0-9-]+)" viewBox="0 0 16 16">"#)
         let names = text.matches(of: ids).map { String($0.output[1].substring ?? "") }
         #expect(names == KubaiIcons.names)
-        #expect(names.count == 57)
+        #expect(names.count == 59)
         #expect(Set(names).count == names.count)
         #expect(KubaiIcons.fnv1a64(Data("a".utf8)) == 0xaf63_dc4c_8601_ec8c)
     }
@@ -154,6 +154,12 @@ private func read(_ path: String) throws -> Data { try Data(contentsOf: root.app
         for page in SettingsPage.allCases { used[SettingsHub.icon(page)] = "SettingsHub" }
         for phase: StorageModel.Phase in [.loading, .notAdmin, .unsupported, .unmeasured, .measuringFirst, .measuringAgain, .measured, .failed("x")] {
             used[phase.icon] = "StorageModel.Phase"
+        }
+        for kind in ["dir", "file", "link", "other", "fifo"] {
+            used[StorageTreeWords.icon(StorageNode(kind: StorageNodeKind(rawValue: kind)))] = "StorageTreeWords"
+        }
+        for phase: StorageTreeModel.Phase in [.loading, .notAdmin, .gone, .scanningFirst, .rescanning, .scanned, .partial("x"), .problem("x"), .failed("x"), .empty] {
+            used[phase.icon] = "StorageTreeModel.Phase"
         }
         for fullness: StorageWords.Fullness in [.comfortable, .filling, .nearlyFull, .full] { used[StorageWords.icon(fullness)] = "StorageWords" }
         let missing = used.filter { !KubaiIcons.contains($0.key) }.map { "\($0.key) (\($0.value))" }.sorted()

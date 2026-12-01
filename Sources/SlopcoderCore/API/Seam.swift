@@ -92,7 +92,8 @@ public final class Seam: Sendable {
     /// the body, because 404 means different things to a read and to a command and
     /// collapsing both to nil loses that.
     func requestRaw(
-        _ method: String, _ path: String, body: Data? = nil, bodyFile: URL? = nil, contentType: String = "application/json"
+        _ method: String, _ path: String, body: Data? = nil, bodyFile: URL? = nil, contentType: String = "application/json",
+        answering: Set<Int> = []
     ) async throws -> (status: Int, body: Data?) {
         // GET and HEAD are exempt from the filter, but sending it always is what
         // the reference client does and costs nothing.
@@ -119,6 +120,8 @@ public final class Seam: Sendable {
             throw SignedOutError()
         }
         if response.status == 404 { return (404, nil) }
+        // A refusal the caller reads for itself, body and all.
+        if answering.contains(response.status) { return (response.status, response.body) }
         if !response.ok {
             // An upload or attachment refusal says why, in words meant for the person.
             if let refusal = try? Wire.decode(AttachmentError.self, from: response.body), !refusal.error.isEmpty {
@@ -643,6 +646,44 @@ public final class Seam: Sendable {
     }
 
     static let unreadableStorage = SeamError(status: 200, message: "The server's storage figures could not be read.")
+
+    /// What the tree browser can be told.
+    public enum StorageTreeAnswer: Equatable, Sendable {
+        case tree(StorageTree)
+        case notAdmin
+        /// 404. At the top of a root: no such root, not browsable, or a server
+        /// from before browsing. Deeper: the path is not in the scan the server
+        /// holds. Only the asker knows which it asked.
+        case missing
+        /// 400: the server refused the path, in its own words.
+        case refused(String)
+    }
+
+    /// One directory of a browsable root and two levels under it. `root` is
+    /// the `rootId` the report gave, sent back as it came; `path` is the
+    /// directory's names joined with `/`. Both are percent-encoded whole.
+    public func storageTree(root: String, path: String, refresh: Bool = false) async throws -> StorageTreeAnswer {
+        let status: Int
+        let data: Data?
+        do {
+            (status, data) = try await requestRaw(
+                "GET", "api/seam/admin/storage/tree?root=\(encodeURIComponent(root))&path=\(encodeURIComponent(path))&refresh=\(refresh)",
+                answering: [400]
+            )
+        } catch let error as SeamError where error.status == 403 {
+            return .notAdmin
+        }
+        if status == 404 { return .missing }
+        if status == 400 {
+            // `{"value": "<reason>"}`, the server's TextResult.
+            let reason = data.flatMap { JSONValue.parse($0)?["value"].string }.flatMap { $0.isEmpty ? nil : $0 }
+            return .refused(reason ?? "The server refused this folder's path.")
+        }
+        guard let data, let tree = try? Wire.decode(StorageTree.self, from: data) else { throw Seam.unreadableStorageTree }
+        return .tree(tree)
+    }
+
+    static let unreadableStorageTree = SeamError(status: 200, message: "The server's listing of this workspace could not be read.")
 
     /// Who the key belongs to, and whether they are an admin; nil from a server
     /// that cannot say. The one place the app asks, so the route can change

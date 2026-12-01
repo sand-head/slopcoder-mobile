@@ -53,7 +53,11 @@ version of how to build and check things from an agent session.
 - `Tests/SlopcoderCoreTests/Fixtures/storage-report.recorded.json` is a byte-for-byte copy of
   `tests/fixtures/storage-report.json` in the slopcoder repo, which a server test pins and
   regenerates (`docs/storage.md` there says how). Re-copy it (check with `cmp`); never edit it
-  here. `storage-report.composed.json` is ours, composed from the contract.
+  here. Likewise `storage-tree.recorded.json` and `storage-tree-measuring.recorded.json`, copies
+  of that repo's `tests/fixtures/storage-tree.json` and `storage-tree-measuring.json` (pinned
+  by its `StorageTreeTests`). `storage-report.composed.json` and `storage-tree.composed.json`
+  are ours, composed from the contract. The stub's path rules (`StubWorld.storagePathRefusal`)
+  port the server's `StoragePath.Parse`; change them together.
 - Icons: content icons are Kubai's, never SF Symbols. `assets/icons/kubai/sprite.svg` and
   `LICENSE` are byte-for-byte copies of the slopcoder repo's
   `src/SlopCoder.Web/wwwroot/icons/kubai/` (check with `cmp`; never edit them here); the licence

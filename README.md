@@ -73,7 +73,10 @@ access to the device credential.
   used, or under 25 GB free) or nearly full (90%, or under 10 GB); where the server cannot
   read the disk, why — what slopcoder takes up in
   all, broken down by part, each owner's shared agent workspace, and the largest things in
-  every other part; measure again, and the page follows the measurement until it is done
+  every other part; measure again, and the page follows the measurement until it is done.
+  An owner's shared workspace or a session's workspace opens: browse it folder by folder,
+  biggest first, with a treemap of what is taking the space (each child a rectangle by size,
+  its own children nested inside it, coloured by child), a breadcrumb back up, and a rescan
 - Read a sub-session's reply as Markdown where it lands in the parent's transcript, cut at a
   dozen lines with "Show more"; a sub-session's card keeps to a few lines of its prompt and
   the newest end of what the partner is doing
@@ -163,7 +166,7 @@ made again, the script also installs the iOS SDK from the owner's shared copy of
 
 ```bash
 swift build          # the core, and a parse of everything else
-swift test           # 566 tests; needs no SDK and no network
+swift test           # 600 tests; needs no SDK and no network
 ```
 
 ### Building the app
@@ -453,6 +456,17 @@ Verified, on Linux, by `swift test`:
   pages are on the hub and in which card, Storage only for an admin, and that `/usage`
   (a plan-limit alert's push) lands on Settings → Usage with the hub underneath.
 - Where a sub-session's reply and card are cut, in lines, and what the control says.
+- The storage browser: the tree's decoding against the server's own output
+  (`Fixtures/storage-tree*.recorded.json`, copies of the slopcoder repo's) with its values and
+  sums pinned, and the treemap laid out from its real proportions; the two 404s (a workspace
+  gone, a folder not in the latest scan), the 400 and the path rules it mirrors, a folder whose
+  contents the scan did not keep, a queued scan and one dropped while the page was open; names
+  shown safely (control characters made visible, bidirectional overrides neutralised, cut in
+  the middle), paths built only from names and percent-encoded whole, the squarified treemap
+  (areas in proportion, inside their parent, no overlap, deterministic, no NaN for nothing, a
+  cap on what is drawn) and hit-testing, colour by size rank with names on every shade at
+  4.5:1 or better, every state and the polling, twenty levels of routes and Back, and the
+  stub's trees walked open, down and back.
 - The icon set: the SVG path reader (every command, relative forms, shorthand curves, arcs
   and terse numbers), that the embedded table is the copied sprite (its symbols, its hash),
   that every icon parses and is two-tone, that the licence ships, and that every icon name the
@@ -535,6 +549,10 @@ Not verified:
   card, OLED black), the knockout gaps and clips, their weight beside Allo at 18 and 22
   points, and the tint through `foregroundStyle` in light, dark and on the red Sign out row.
   The rasteriser runs only on iOS; Linux tests the instructions, not the pixels.
+- The storage browser at run time: the treemap's drawing and labels, a tap on it, the
+  breadcrumb scrolling sideways, the selection shared by the map and the list, and how it sits
+  beside the hub in a wide window. Its decoding is held to the server's recorded output, and it
+  has met the stub; nothing about it has run against a live server.
 - Sub-session replies as Markdown and cut to a dozen lines, the card's prompt and tail cut
   likewise: how the fade looks, that opening one re-measures the row without a jump, and
   that a cut row first measured whole does not move the reader when it shrinks.

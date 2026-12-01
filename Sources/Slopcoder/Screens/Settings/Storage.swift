@@ -401,38 +401,62 @@ private struct CategoryCard: View {
 }
 
 /// The largest things inside a part, biggest first, each with a bar against the part.
+/// One the server can browse — an owner's shared home, a session's workspace —
+/// opens it (`StorageBrowserScreen`); the rest are read-only rows.
 private struct ItemRows: View {
     let items: [StorageItem]
     let total: Int
     let slot: Int?
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         let largest = max(1, items.map(\.bytes).max() ?? 1)
         ForEach(Array(items.enumerated()), id: \.offset) { _, item in
             PanelDivider()
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(item.label.isEmpty ? "Unnamed" : item.label).font(AppFont.sans(15)).foregroundStyle(Palette.foreground).lineLimit(2)
-                    if let detail = item.detail { Mono(detail, size: 11.5).lineLimit(1) }
-                    GeometryReader { proxy in
-                        Capsule().fill(SeriesPalette.color(slot))
-                            .frame(width: item.bytes > 0 ? max(3, proxy.size.width * CGFloat(item.bytes) / CGFloat(largest)) : 0)
-                    }
-                    .frame(height: 4)
-                    .accessibilityHidden(true)
+            if let root = item.rootId {
+                Button { app.router.browse(rootId: root, path: StoragePath()) } label: {
+                    row(item, largest: largest, opens: true)
                 }
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 2) {
-                    Mono(ByteSize.format(item.bytes), size: 12.5, color: Palette.foreground)
-                    Mono(StorageShare.percent(item.bytes, of: total), size: 11)
-                }
+                .buttonStyle(PanelButtonStyle())
+                .accessibilityHint("Browses its folders")
+            } else {
+                row(item, largest: largest, opens: false)
             }
-            .padding(.leading, PanelStyle.grouped.textLeading)
-            .padding(.trailing, PanelStyle.grouped.inset)
-            .padding(.vertical, 10)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(item.label)\(item.detail.map { ", \($0)" } ?? ""), \(ByteSize.format(item.bytes)), \(StorageShare.percent(item.bytes, of: total))")
         }
+    }
+
+    private func row(_ item: StorageItem, largest: Int, opens: Bool) -> some View {
+        // A volume or container id is noise on a phone; the browser's header names the row.
+        let detail = StorageTreeWords.showsDetail(item.detail) ? item.detail : nil
+        return HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.label.isEmpty ? "Unnamed" : item.label).font(AppFont.sans(15)).foregroundStyle(Palette.foreground).lineLimit(2)
+                if let detail { Mono(detail, size: 11.5).lineLimit(1).truncationMode(.middle) }
+                GeometryReader { proxy in
+                    Capsule().fill(SeriesPalette.color(slot))
+                        .frame(width: item.bytes > 0 ? max(3, proxy.size.width * CGFloat(item.bytes) / CGFloat(largest)) : 0)
+                }
+                .frame(height: 4)
+                .accessibilityHidden(true)
+            }
+            Spacer(minLength: 8)
+            VStack(alignment: .trailing, spacing: 2) {
+                Mono(ByteSize.format(item.bytes), size: 12.5, color: Palette.foreground)
+                Mono(StorageShare.percent(item.bytes, of: total), size: 11)
+            }
+            if opens {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Palette.mutedForeground.opacity(0.7))
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.leading, PanelStyle.grouped.textLeading)
+        .padding(.trailing, PanelStyle.grouped.inset)
+        .padding(.vertical, 10)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(item.label)\(detail.map { ", \($0)" } ?? ""), \(ByteSize.format(item.bytes)), \(StorageShare.percent(item.bytes, of: total))")
     }
 }
 

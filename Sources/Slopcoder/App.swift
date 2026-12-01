@@ -323,6 +323,7 @@ struct RouteView: View {
             case .routine(let id, let run): entered(RoutineScreen(routineId: id, initialRun: run))
             case .artifact(let id, let version): entered(ArtifactScreen(artifactId: id, version: version))
             case .settings(let page): SettingsPageView(page: page).drawerHidesTabBar()
+            case .storageTree(let rootId, let path): StorageBrowserScreen(rootId: rootId, path: path).drawerHidesTabBar()
             }
         }
         // Beside the back button, so the other pages are a tap away from
