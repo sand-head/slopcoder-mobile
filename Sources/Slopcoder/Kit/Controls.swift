@@ -82,16 +82,21 @@ struct Brain: View {
 }
 
 /// The mark of a git hosting service — GitHub's, a Forgejo's, or the generic
-/// Git one when no connection recognizes the host.
+/// Git one when no connection recognizes the host. Tangled has no mark in the
+/// set the web draws (`GitServiceIcon.razor` falls back to Git's for it), so it
+/// gets the generic one here too until both gain one.
 struct GitMark: View {
     var kind: GitServiceKind?
     var size: CGFloat = 14
     var color: Color = Palette.mutedForeground
 
     private var name: String {
-        if kind == .gitHub { return "github" }
-        if kind == .forgejo { return "forgejo" }
-        return "git"
+        switch kind {
+        case .gitHub?: return "github"
+        case .forgejo?: return "forgejo"
+        case .tangled?: return "git"
+        default: return "git"
+        }
     }
 
     var body: some View {

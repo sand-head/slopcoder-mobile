@@ -4,13 +4,17 @@ import SwiftUI
 
 /// Model providers and git accounts: which are connected, which are switched
 /// on, and — per provider — which models are offered and how capable each is.
-/// A git account is connected here with a personal access token; through OAuth
-/// only on the web, since that round trip lands on a cookie session.
+/// A git account is connected here with a personal access token, or Tangled
+/// with an app password; through OAuth only on the web, since that round trip
+/// lands on a cookie session.
 struct ConnectionsPage: View {
     @Environment(AppModel.self) private var model
     @State private var connections: [ConnectionSummary]?
     @State private var git: [GitConnectionSummary] = []
     @State private var apps: [GitAppSummary] = []
+    /// How Tangled may be connected; nil when this server has no Tangled.
+    @State private var tangled: TangledSignInOptions?
+    @State private var tangledSheet: TangledSheet?
     @State private var error: String?
     @State private var problem: String?
     @State private var busy = false
@@ -21,6 +25,12 @@ struct ConnectionsPage: View {
     @State private var tokenSheet: TokenSheet?
     /// What the last token submission did: "Connected.", "Token replaced."
     @State private var gitNote: String?
+
+    /// The Tangled form, blank or for signing one connection in again.
+    private struct TangledSheet: Identifiable {
+        let id = UUID()
+        var again: GitConnectionSummary?
+    }
 
     /// The token form, blank or for replacing one connection's token.
     private struct TokenSheet: Identifiable {
@@ -50,7 +60,7 @@ struct ConnectionsPage: View {
             }
             SettingsSection(label: "git services", count: git.count) {
                 if git.isEmpty {
-                    Hint("No git accounts connected. Connect GitHub or a Forgejo instance to pick repositories, clone private repos, and let the agent open pull requests — slopcoder never sees your password.")
+                    Hint("No git accounts connected. Connect GitHub, a Forgejo instance\(tangled == nil ? "" : " or Tangled") to pick repositories, clone private repos, and let the agent open pull requests — slopcoder never sees your password.")
                         .padding(.vertical, 8)
                 }
                 ForEach(git) { account in
@@ -58,6 +68,9 @@ struct ConnectionsPage: View {
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     AppButton("Add a token", variant: .outline, disabled: busy) { openToken(nil) }
+                    if tangled != nil {
+                        AppButton("Connect Tangled", variant: .outline, disabled: busy) { openTangled(nil) }
+                    }
                     if let gitNote { Note(text: gitNote, ok: true) }
                     if apps.isEmpty {
                         Hint("No git service apps are registered yet, so there is nothing to sign in through; a token still works. Ask an administrator to register one.")
@@ -93,6 +106,11 @@ struct ConnectionsPage: View {
         .sheet(item: $tokenSheet, onDismiss: { Task { await load() } }) { sheet in
             GitTokenEditor(replacing: sheet.replacing, apps: apps) { outcome in gitNote = outcome.note }
         }
+        .sheet(item: $tangledSheet, onDismiss: { Task { await load() } }) { sheet in
+            if let tangled {
+                TangledEditor(again: sheet.again, options: tangled) { note in gitNote = note }
+            }
+        }
         .sheet(item: $models, onDismiss: { Task { await load() } }) { connection in
             ModelsSheet(connection: connection)
         }
@@ -101,23 +119,38 @@ struct ConnectionsPage: View {
     /// A git account: what it is and, when something is wrong, what fixes it.
     /// A troubled OAuth sign-in is redone in a browser (the tag says so); a
     /// troubled token is replaced here, in place — reconnecting it through OAuth
-    /// would make a second connection.
+    /// would make a second connection. A troubled Tangled session is signed in
+    /// again, which replaces the same account's connection.
     private func gitRow(_ account: GitConnectionSummary) -> some View {
-        let fix = SettingsLogic.gitRowFix(account)
+        let fix = SettingsLogic.gitRowFix(account, tangled: tangled != nil)
         var menu: [RowAction] = []
         if fix == .replaceToken {
             menu.append(RowAction(title: "Replace token…", symbol: "key") { openToken(account) })
+        }
+        if fix == .signInAgain {
+            menu.append(RowAction(title: "Sign in again…", symbol: "key") { openTangled(account) })
+        }
+        let tag: String? = switch fix {
+        case .reconnect: "reconnect"
+        case .replaceToken: "replace token"
+        case .signInAgain: "sign in again"
+        case .none: nil
+        }
+        let tap: (() -> Void)? = switch fix {
+        case .replaceToken: { openToken(account) }
+        case .signInAgain: { openTangled(account) }
+        default: nil
         }
         menu.append(RowAction(title: "Disconnect", symbol: "trash", destructive: true) { disconnect(account) })
         return ListRow(
             title: account.username,
             subtitle: SettingsLogic.gitMeta(account),
-            tag: fix == .reconnect ? "reconnect" : fix == .replaceToken ? "replace token" : nil,
+            tag: tag,
             tagTone: .warn,
             warn: account.trouble,
             disabled: busy,
             menu: menu,
-            onTap: fix == .replaceToken ? { openToken(account) } : nil,
+            onTap: tap,
             mark: GitMark(kind: account.kind, size: 18, color: Palette.foreground)
         )
     }
@@ -126,6 +159,13 @@ struct ConnectionsPage: View {
         Haptics.select()
         gitNote = nil
         tokenSheet = TokenSheet(replacing: replacing)
+    }
+
+    private func openTangled(_ again: GitConnectionSummary?) {
+        guard tangled != nil else { return }
+        Haptics.select()
+        gitNote = nil
+        tangledSheet = TangledSheet(again: again)
     }
 
     private func open(_ connection: ConnectionSummary) {
@@ -138,9 +178,11 @@ struct ConnectionsPage: View {
         do {
             async let accounts = try? seam.gitConnections()
             async let registered = try? seam.gitApps()
+            async let tangledOptions = try? seam.tangledSignIn()
             connections = try await seam.connections()
             git = await accounts ?? []
             apps = await registered ?? []
+            tangled = await tangledOptions ?? nil
             error = nil
         } catch {
             if isCancellation(error) { return }
@@ -545,7 +587,7 @@ private struct GitTokenEditorView: View {
             } else {
                 SheetGroup(
                     label: "service",
-                    options: GitServiceKind.allKnown.map {
+                    options: GitTokenForm.services.map {
                         SheetOption(key: String($0.rawValue), label: SettingsLogic.gitServiceLabel($0), kind: $0, showsMark: true)
                     },
                     selected: String(form.kind.rawValue),
@@ -579,6 +621,62 @@ private struct GitTokenEditorView: View {
     private func submit() async {
         guard let outcome = await form.submit() else { return }
         onDone(outcome)
+        dismiss()
+    }
+}
+
+// MARK: - Tangled
+
+/// Sign in to Tangled with a handle and an app password, or sign a troubled
+/// connection in again. What it decides is `TangledSignInForm` in the core.
+private struct TangledEditor: View {
+    let again: GitConnectionSummary?
+    let options: TangledSignInOptions
+    let onDone: (String) -> Void
+    @Environment(AppModel.self) private var app
+    @State private var kept = Kept<TangledSignInForm>()
+
+    var body: some View {
+        let app = self.app
+        let again = self.again
+        let options = self.options
+        TangledEditorView(
+            form: kept.model { TangledSignInForm(again: again, options: options, seam: { app.seam }, feedback: .haptics) },
+            server: app.auth.credential?.server,
+            onDone: onDone
+        )
+    }
+}
+
+private struct TangledEditorView: View {
+    @Bindable var form: TangledSignInForm
+    let server: String?
+    let onDone: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        EditorSheet(
+            title: form.title, confirm: form.confirm, ready: !form.busy, dirty: form.dirty, error: form.error,
+            onConfirm: { Task { await submit() } }
+        ) {
+            Hint(SettingsLogic.tangledDescription)
+            FormField(
+                label: "handle", text: $form.handle, placeholder: "alice.bsky.social", mono: true,
+                editable: !form.busy && form.again == nil
+            )
+            FormField(
+                label: "app password", text: $form.appPassword, placeholder: "xxxx-xxxx-xxxx-xxxx",
+                hint: SettingsLogic.tangledAppPasswordHint, secure: true, mono: true, editable: !form.busy
+            )
+            if form.busy { BodyText("Signing in…", size: 13) }
+            if let oAuth = form.oAuthHint(server: server) { Hint(oAuth) }
+        }
+        .onDisappear { form.forget() }
+    }
+
+    private func submit() async {
+        guard let note = await form.submit() else { return }
+        onDone(note)
         dismiss()
     }
 }

@@ -121,7 +121,7 @@ private let secret = "ghp_s3cr3t_never_shown"
         let token = GitConnectionSummary(kind: .forgejo, baseUrl: "http://forge.internal:3000", username: "sand", createdAt: "2026-11-27T09:00:00Z", credential: .token)
         #expect(SettingsLogic.gitMeta(token, in: context) == "Forgejo · forge.internal:3000 · token · connected 2026-11-27")
         let oauth = GitConnectionSummary(kind: .gitHub, username: "octo", createdAt: "2026-11-27T09:00:00Z")
-        #expect(SettingsLogic.gitMeta(oauth, in: context) == "GitHub · github.com · connected 2026-11-27")
+        #expect(SettingsLogic.gitMeta(oauth, in: context) == "GitHub · github.com · sign-in · connected 2026-11-27")
     }
 
     /// A troubled token is replaced, never reconnected: OAuth would make a second connection.
@@ -307,8 +307,8 @@ private let secret = "ghp_s3cr3t_never_shown"
     /// The page's three reads, all answered: both kinds of row, and the apps.
     @Test func showsBothKindsOfAccount() async throws {
         let git = try await seam.gitConnections()
-        #expect(git.map(\.credential) == [.oAuth, .token])
-        #expect(git.map(SettingsLogic.gitRowFix) == [.none, .replaceToken])
+        #expect(git.map(\.credential) == [.oAuth, .token, .appPassword])
+        #expect(git.map { SettingsLogic.gitRowFix($0, tangled: true) } == [.none, .replaceToken, .signInAgain])
         #expect(try await seam.gitApps().map(\.kind) == [.gitHub, .forgejo])
         #expect(server.exchanges.allSatisfy { $0.status < 400 })
     }
@@ -318,7 +318,7 @@ private let secret = "ghp_s3cr3t_never_shown"
         let id = try #require(made.id)
         #expect(made.error == nil)
         var git = try await seam.gitConnections()
-        #expect(git.count == 3)
+        #expect(git.count == 4)
         let row = try #require(git.first { $0.id == id })
         #expect(row.credential == .token)
         #expect(row.username == StubWorld.defaultTokenLogin)
@@ -328,7 +328,7 @@ private let secret = "ghp_s3cr3t_never_shown"
         let again = try await connect(.gitHub, "https://github.com/", "ghp_rotated")
         #expect(again == ConnectGitTokenResult(id: id))
         git = try await seam.gitConnections()
-        #expect(git.count == 3)
+        #expect(git.count == 4)
     }
 
     @Test func replacesTheTroubledTokenOnTheRegisteredPrivateInstance() async throws {
@@ -342,7 +342,7 @@ private let secret = "ghp_s3cr3t_never_shown"
     @Test func refusesAnAccountConnectedThroughOAuth() async throws {
         let refused = try await connect(.gitHub, nil, "ghp_stubperson")
         #expect(refused == ConnectGitTokenResult(error: "stub-person on github.com is already connected through sign-in. Disconnect that connection first to use a token instead."))
-        #expect(try await seam.gitConnections().count == 2)
+        #expect(try await seam.gitConnections().count == 3)
     }
 
     /// The server's fixed sentences, word for word (its `GitTokenOriginTests`).
@@ -360,7 +360,7 @@ private let secret = "ghp_s3cr3t_never_shown"
         for (url, sentence) in cases {
             #expect(try await connect(.forgejo, url, "t") == ConnectGitTokenResult(error: sentence), "\(url)")
         }
-        #expect(try await seam.gitConnections().count == 2)
+        #expect(try await seam.gitConnections().count == 3)
 
         let made = try await connect(.forgejo, "https://codeberg.org", "t")
         #expect(made.error == nil)
@@ -387,16 +387,18 @@ private let secret = "ghp_s3cr3t_never_shown"
 
     @Test func refusesWhatTheServerRefuses() async throws {
         #expect(try await connect(.gitHub, nil, "  ").error == "Paste a token.")
-        #expect(try await connect(.gitHub, nil, "ghp a").error == "That doesn't look like a token: it has spaces or control characters in it, or is far too long.")
+        #expect(try await connect(.gitHub, nil, "ghp a").error == "That doesn't look like a token: it has spaces, control or non-ASCII characters in it, or is far too long.")
         #expect(try await connect(.gitHub, nil, String(repeating: "a", count: 4097)).error?.hasPrefix("That doesn't look like a token") == true)
         #expect(try await connect(GitServiceKind(rawValue: 5), nil, "t").error == "That kind of git service can't be connected.")
+        #expect(try await connect(.gitHub, nil, "ghp_é").error?.hasPrefix("That doesn't look like a token") == true)
+        #expect(try await connect(.tangled, nil, "t").error == "Tangled connects with an app password or by signing in, not with a token.")
         #expect(try await connect(.gitHub, "https://git.example", "t").error == "A GitHub token is for github.com; leave the instance URL empty.")
         #expect(try await connect(.forgejo, nil, "t").error == "The instance URL is invalid: The instance URL must be an absolute http(s) URL with a safe base path.")
         #expect(try await connect(.forgejo, "ftp://git.example", "t").error == "The instance URL is invalid: The instance URL must be an absolute http(s) URL with a safe base path.")
         #expect(try await connect(.forgejo, "https://u:p@git.example", "t").error == "The instance URL is invalid: The instance URL must not contain credentials, a query, or a fragment.")
         #expect(try await connect(.gitHub, nil, "ghp_dead").error == "That token was rejected by GitHub. Check the token and try again.")
         #expect(try await connect(.forgejo, StubWorld.registeredForgejo, "dead").error == "That token was rejected by the Forgejo instance. Check the token and try again.")
-        #expect(try await seam.gitConnections().count == 2)
+        #expect(try await seam.gitConnections().count == 3)
     }
 
     /// The stub's record of what it was asked never keeps a token either.
@@ -410,7 +412,7 @@ private let secret = "ghp_s3cr3t_never_shown"
 
     @Test func disconnects() async throws {
         #expect(try await seam.deleteGitConnection(StubWorld.oAuthConnectionId))
-        #expect(try await seam.gitConnections().map(\.id) == [StubWorld.tokenConnectionId])
+        #expect(try await seam.gitConnections().map(\.id) == [StubWorld.tokenConnectionId, StubWorld.tangledConnectionId])
         #expect(try await seam.deleteGitConnection(StubWorld.oAuthConnectionId) == false)
         // With the OAuth row gone, its account may connect by token.
         #expect(try await connect(.gitHub, nil, "ghp_stubperson").id != nil)

@@ -90,7 +90,13 @@ administrator registered, or any Forgejo on the public internet. A row says when
 token connection, and a troubled one offers "replace token", which swaps the token in
 place; a troubled OAuth one says "reconnect", on the web. The token is a secure field's
 text for as long as the sheet is open and nowhere else — not logged, not stored, not in an
-error (`GitTokenForm`).
+error (`GitTokenForm`). Where the server has Tangled (tangled.org, the ATProto forge;
+`GET /git/tangled` is not null), "Connect Tangled" signs in with a handle and an app
+password (`TangledSignInForm`): an account password is refused once the PDS says that is
+what it was (the server ends that session at once), the password leaves the form the
+moment it is sent, and a troubled Tangled row offers "sign in
+again". Tangled's own OAuth is a browser form post on a cookie session, like GitHub's and
+Forgejo's, so the form says where on the web to do it.
 
 ## Layout
 
@@ -510,6 +516,11 @@ Verified, on Linux, by `swift test`:
   its busy and error states, that it sends once, and that the token is in no description,
   error or stub record; and the stub's port of the server's rules (replace in place, the
   OAuth duplicate, an unregistered private Forgejo refused, a registered one allowed).
+- Tangled: the kind and credential decoded, the sign-in options (`null` and a 404 as none),
+  the app-password request and its redaction, what a Tangled row says and offers, tangled.org
+  recognised from a URL, the form's checks (the server's handle and app-password-shape
+  sentences, before anything is sent), its busy and error states and the password dropped
+  either way, and the stub's sign-in rules (in place by account, the refusals).
 - Questions: what a tap does on a single- or multiple-choice question, when the card may
   answer, and the answers it sends (the options chosen verbatim and in order, the text
   written, and the combined `answer` older servers read), through `SessionModel` and `Seam`;
@@ -558,6 +569,9 @@ Not verified:
   its stacked bar, its expanding parts, polling while a measurement runs). The Storage page
   has only met the stub and the server's recorded output: nothing about it has run against a
   live server (the first read measuring, polling to the end, a refresh, `me` deciding the row).
+- The Connections page's Tangled sheet at run time, the generic Git mark standing in for
+  Tangled's (neither the web nor the app has one yet), and Tangled sign-in against a live
+  server.
 - The Connections page's token sheet at run time: the service and instance lists, the
   secure field (and whether iOS offers to save the token as a password, which nothing here
   asks it to), "replace token" from a row's tap and its menu, the note after the sheet

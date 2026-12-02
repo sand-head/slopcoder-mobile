@@ -76,9 +76,13 @@ public final class StubServer: HTTPTransport, HubConnecting {
     /// A request's body as the record keeps it: a pasted git token is never
     /// kept, by the stub any more than by the app. The route read it already.
     private static func withoutSecrets(_ body: JSONValue?) -> JSONValue? {
-        guard case .object(var fields)? = body, fields["token"] != nil else { return body }
-        fields["token"] = "<redacted>"
-        return .object(fields)
+        guard case .object(var fields)? = body else { return body }
+        var changed = false
+        for key in ["token", "appPassword"] where fields[key] != nil {
+            fields[key] = "<redacted>"
+            changed = true
+        }
+        return changed ? .object(fields) : body
     }
 
     private func json<T: Encodable>(_ value: T) -> (Int, Data?, Delta?) {
@@ -122,6 +126,18 @@ public final class StubServer: HTTPTransport, HubConnecting {
             return json(state.withLock { $0.git })
         case ("GET", "git", 2) where rest[1] == "apps":
             return json(StubWorld.gitApps)
+        case ("GET", "git", 2) where rest[1] == "tangled":
+            return json(StubWorld.tangledOptions)
+        case ("POST", "git", 3) where rest[1] == "connections" && rest[2] == "tangled":
+            let request = ConnectTangledRequest(handle: body?["handle"].string ?? "", appPassword: body?["appPassword"].string ?? "")
+            return json(state.withLock { stored in
+                let (result, after) = StubWorld.connectTangled(request, to: stored.git) {
+                    stored.gitMade += 1
+                    return String(format: "0199aa00-0000-7000-8000-%012d", 900 + stored.gitMade)
+                }
+                stored.git = after
+                return result
+            })
         case ("DELETE", "git", 3) where rest[1] == "connections":
             let removed = state.withLock { stored in
                 let before = stored.git.count

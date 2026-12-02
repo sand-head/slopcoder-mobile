@@ -88,8 +88,12 @@ public final class GitTokenForm {
         return instances.first { Self.comparable($0.baseUrl ?? "") == typed }
     }
 
+    /// What a token can connect. Tangled signs in with an app password or
+    /// OAuth instead; the server refuses a token for it.
+    public nonisolated static let services: [GitServiceKind] = [.gitHub, .forgejo]
+
     public func choose(_ kind: GitServiceKind) {
-        guard !locked, !busy, kind != self.kind else { return }
+        guard !locked, !busy, kind != self.kind, Self.services.contains(kind) else { return }
         self.kind = kind
         error = nil
     }

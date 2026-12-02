@@ -209,6 +209,7 @@ public enum SettingsLogic {
     /// Where a git account lives: "github.com", or the forge's host.
     public static func gitHost(_ c: GitConnectionSummary) -> String {
         if c.kind == .gitHub { return "github.com" }
+        if c.kind == .tangled, c.baseUrl.truthy == nil { return "tangled.org" }
         guard let base = c.baseUrl.truthy else { return "" }
         guard let components = URLComponents(string: base), let scheme = components.scheme?.lowercased(),
               let host = components.host, !host.isEmpty
@@ -225,14 +226,23 @@ public enum SettingsLogic {
         kind.name ?? "Git service \(kind.rawValue)"
     }
 
-    /// A git account row's line of details: the service, where, how it signs in
-    /// when that is a token, and since when. "GitHub · github.com · token ·
-    /// connected 2026-11-27".
+    /// A git account row's line of details: the service, where, how it signs in,
+    /// and since when. "GitHub · github.com · token · connected 2026-11-27".
     public static func gitMeta(_ c: GitConnectionSummary, in context: TimeContext = .current) -> String {
         var parts = [gitServiceLabel(c.kind), gitHost(c)].filter { !$0.isEmpty }
-        if c.credential == .token { parts.append("token") }
+        if let how = gitCredentialLabel(c.credential) { parts.append(how) }
         parts.append("connected \(day(c.createdAt, in: context))")
         return parts.joined(separator: " · ")
+    }
+
+    /// How a connection signs in, in a word or two; nil for a kind this build does not know.
+    public static func gitCredentialLabel(_ credential: GitCredentialKind) -> String? {
+        switch credential {
+        case .oAuth: return "sign-in"
+        case .token: return "token"
+        case .appPassword: return "app password"
+        default: return nil
+        }
     }
 
     /// What a git account row offers besides disconnecting.
@@ -245,10 +255,18 @@ public enum SettingsLogic {
         /// Reconnecting through OAuth would make a second connection, and the
         /// server refuses that anyway.
         case replaceToken
+        /// A Tangled session, either kind: signing in again (with an app
+        /// password here, or through the account's server on the web) replaces
+        /// the same account's connection in place.
+        case signInAgain
     }
 
-    public static func gitRowFix(_ c: GitConnectionSummary) -> GitRowFix {
+    /// - Parameter tangled: whether this server offers Tangled sign-in
+    ///   (`GET /git/tangled` was not null); without it a Tangled row offers
+    ///   nothing but disconnecting, as on the web.
+    public static func gitRowFix(_ c: GitConnectionSummary, tangled: Bool = false) -> GitRowFix {
         guard c.trouble != nil else { return .none }
+        if c.kind == .tangled { return tangled ? .signInAgain : .none }
         switch c.credential {
         case .token: return .replaceToken
         case .oAuth: return .reconnect
@@ -259,7 +277,7 @@ public enum SettingsLogic {
     /// What a registered app is called in a sentence: "GitHub", or the forge's host.
     public static func gitAppLabel(_ app: GitAppSummary) -> String {
         if app.kind == .gitHub { return "GitHub" }
-        guard let base = app.baseUrl.truthy else { return "Forgejo" }
+        guard let base = app.baseUrl.truthy else { return gitServiceLabel(app.kind) }
         return URLComponents(string: base)?.host ?? base
     }
 
@@ -279,6 +297,15 @@ public enum SettingsLogic {
             ? "A classic token needs repo (and workflow to push changes to workflow files). A fine-grained token needs contents, pull requests and issues (read and write), and metadata (read), on the repositories you'll use."
             : "Create one under Settings → Applications on the instance, with read and write on repository and issue, and read on user."
     }
+
+    /// What the Tangled form says about the password — the web form's hint,
+    /// and why the account password is refused.
+    public static let tangledAppPasswordHint =
+        "Create one in your account's settings (on Bluesky: Settings → Privacy and security → App passwords). It is used once to sign in and never stored; the session it opens is. Your account password is refused."
+
+    /// The web dialog's description.
+    public static let tangledDescription =
+        "Sign in to your ATProto account (the one you use on tangled.org). Your account password is never asked for or accepted."
 
     /// A .NET `TimeSpan` — "00:00:05", or "1.02:03:04" with days — as milliseconds.
     public static func timeSpanMs(_ text: String) -> Double {

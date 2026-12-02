@@ -54,7 +54,12 @@ version of how to build and check things from an agent session.
   `StubWorld.connectGitToken` ports them with their sentences — the private, link-local and
   redirect refusals are `ForgejoClient.PrivateRefusal` / `ReservedRefusal` / `RedirectRefusal`
   there, pinned word for word by its `GitTokenOriginTests` (hosts are sorted as written by
-  `StubWorld.hostReach`, since the stub has no resolver); change them together. A token is never logged,
+  `StubWorld.hostReach`, since the stub has no resolver); change them together.
+  Tangled (`GitServiceKind` 2, `GitCredentialKind.appPassword` 2) signs in with
+  `TangledSignInForm` / `TangledEditor`; the server's sentences are in `AtProtoSessions.SignInAsync`
+  and `ServerGitApi.ConnectTangledAsync` there (its tests pin few of them word for word), and the
+  stub's `StubWorld.connectTangled` copies them. Its OAuth is a cookie-session form post the app
+  cannot make, so the app points at the web page for it. A token is never logged,
   stored or put in an error, and the stub's exchange record redacts it.
 - Transcript rows that cut long content use `Transcript/Capped.swift` (caps in lines, in
   `TranscriptCap`), never a nested vertical scroll view; the row's own `onGeometryChange` is

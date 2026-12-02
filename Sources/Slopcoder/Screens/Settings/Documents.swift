@@ -555,7 +555,7 @@ struct ApiKeysPage: View {
 
     var body: some View {
         SettingsScroll(error: error, loading: keys == nil && error == nil, onRefresh: load) {
-            Hint("Bearer keys for the headless exec API. POST /api/exec with a prompt starts an unattended session (approvals off, questions auto-dismissed, bounded iterations); GET /api/exec/<id>?wait=60 polls for the answer.")
+            Hint("Keys that sign in as you without a password: the phone app and the terminal client use one, and so can a script, as Authorization: Bearer slop_…. A key reaches what you can reach as a session owner, never the admin settings. A revoked key stops working.")
             SettingsSection(label: "keys", count: keys?.count) {
                 if keys?.isEmpty == true { Hint("No API keys yet.").padding(.vertical, 8) }
                 ForEach(keys ?? []) { key in

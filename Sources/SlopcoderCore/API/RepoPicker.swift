@@ -49,11 +49,17 @@ public func recentToChoice(_ repo: RecentRepo) -> RepoChoice {
 }
 
 /// The mark for a repo the sheet only has a URL for — a recent one the server
-/// has not labeled yet, or a pasted clone URL. github.com is the one host a
-/// name alone recognizes; a bare URL row keeps the generic Git mark.
+/// has not labeled yet, or a pasted clone URL. github.com and tangled.org are
+/// the hosts a name alone recognizes (a Tangled repository on a knot is the
+/// server's to recognize, from the repository's own document); a bare URL row
+/// keeps the generic Git mark.
 public func kindFromUrl(_ url: String) -> GitServiceKind? {
     let host = firstMatch(#"^https?://([^/]+)"#, in: url.jsTrim, caseInsensitive: true)?[1]?.lowercased()
-    return host == "github.com" ? .gitHub : nil
+    switch host {
+    case "github.com": return .gitHub
+    case "tangled.org": return .tangled
+    default: return nil
+    }
 }
 
 /// A query that is a clone URL is an instruction, not a search.

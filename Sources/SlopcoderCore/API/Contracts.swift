@@ -186,14 +186,18 @@ public struct GitServiceKind: RawRepresentable, Codable, Hashable, Sendable {
 
     public static let gitHub = GitServiceKind(rawValue: 0)
     public static let forgejo = GitServiceKind(rawValue: 1)
+    /// Tangled (tangled.org), the ATProto forge: public repositories only,
+    /// signed in with an app password or ATProto OAuth, never a token.
+    public static let tangled = GitServiceKind(rawValue: 2)
 
-    public static let allKnown: [GitServiceKind] = [.gitHub, .forgejo]
+    public static let allKnown: [GitServiceKind] = [.gitHub, .forgejo, .tangled]
 
     /// The member's name as the server spells it, or nil for a number this build does not know.
     public var name: String? {
         switch rawValue {
         case 0: return "GitHub"
         case 1: return "Forgejo"
+        case 2: return "Tangled"
         default: return nil
         }
     }
@@ -211,14 +215,19 @@ public struct GitCredentialKind: RawRepresentable, Codable, Hashable, Sendable {
     public static let oAuth = GitCredentialKind(rawValue: 0)
     /// A personal access token the person pasted; a troubled one is cured by pasting a new one.
     public static let token = GitCredentialKind(rawValue: 1)
+    /// An ATProto session (Tangled) made from an app password, which is never
+    /// stored; a troubled one is cured by signing in with an app password again.
+    /// A Tangled OAuth session reports `.oAuth`.
+    public static let appPassword = GitCredentialKind(rawValue: 2)
 
-    public static let allKnown: [GitCredentialKind] = [.oAuth, .token]
+    public static let allKnown: [GitCredentialKind] = [.oAuth, .token, .appPassword]
 
     /// The member's name as the server spells it, or nil for a number this build does not know.
     public var name: String? {
         switch rawValue {
         case 0: return "OAuth"
         case 1: return "Token"
+        case 2: return "AppPassword"
         default: return nil
         }
     }
@@ -3675,6 +3684,58 @@ public struct ConnectGitTokenRequest: Codable, Hashable, Sendable, CustomStringC
     // the description; this mirror leaves the token out of it too.
     public var customMirror: Mirror {
         Mirror(self, children: ["kind": kind, "baseUrl": baseUrl as Any, "token": "<redacted>"], displayStyle: .struct)
+    }
+}
+
+/// How Tangled may be connected on this server (`GET /api/seam/git/tangled`,
+/// `TangledSignInOptions`). The route answers `null` when the server has no
+/// Tangled. An app password always works; `oAuth` says whether the browser
+/// sign-in (`POST /git/connect/tangled`) is offered too.
+public struct TangledSignInOptions: Codable, Hashable, Sendable {
+    public var oAuth: Bool
+    /// The Tangled instance: `https://tangled.org`.
+    public var instance: String
+
+    public init(oAuth: Bool = false, instance: String = "") {
+        self.oAuth = oAuth
+        self.instance = instance
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        oAuth = c.lenient(.oAuth) ?? false
+        instance = c.lenient(.instance) ?? ""
+    }
+}
+
+/// Connect Tangled with an app password (`POST /api/seam/git/connections/tangled`,
+/// `ConnectTangledRequest`); the answer is a `ConnectGitTokenResult`. The
+/// password goes out once, for one sign-in at the account's own server, and is
+/// never stored. As with a token, nothing that describes this shows it.
+public struct ConnectTangledRequest: Codable, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    /// The handle (`alice.bsky.social`; a leading `@` is fine) or the DID.
+    public var handle: String
+    /// An app password (on Bluesky's PDS, `xxxx-xxxx-xxxx-xxxx`); the account
+    /// password is refused, once the PDS has said that is what it was.
+    public var appPassword: String
+
+    public init(handle: String = "", appPassword: String = "") {
+        self.handle = handle
+        self.appPassword = appPassword
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        handle = c.lenient(.handle) ?? ""
+        appPassword = c.lenient(.appPassword) ?? ""
+    }
+
+    public var description: String { "ConnectTangledRequest(handle: \(handle), appPassword: <redacted>)" }
+
+    public var debugDescription: String { description }
+
+    public var customMirror: Mirror {
+        Mirror(self, children: ["handle": handle, "appPassword": "<redacted>"], displayStyle: .struct)
     }
 }
 

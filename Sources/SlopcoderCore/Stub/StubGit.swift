@@ -39,6 +39,13 @@ extension StubWorld {
     public static let tokenLogin = "sand"
     public static let tokenTrouble = "The token expires on 2026-12-04 — paste a new one before then."
 
+    public static let tangledConnectionId = "0199aa00-0000-7000-8000-0000000000c3"
+    /// The Tangled account signed in with an app password, whose session could
+    /// not be renewed: its row offers "sign in again".
+    public static let tangledHandle = "sand.bsky.social"
+    public static let tangledTrouble =
+        "Sign-in expired and couldn't be renewed (Token has been revoked) — sign in again with an app password."
+
     public static let gitConnections: [GitConnectionSummary] = [
         GitConnectionSummary(
             id: oAuthConnectionId, kind: .gitHub, displayName: "\(oAuthLogin) · github.com", username: oAuthLogin,
@@ -48,6 +55,11 @@ extension StubWorld {
             id: tokenConnectionId, kind: .forgejo, displayName: "\(tokenLogin) · forge.internal:3000",
             baseUrl: registeredForgejo, username: tokenLogin, createdAt: morning, lastValidatedAt: morning,
             trouble: tokenTrouble, credential: .token
+        ),
+        GitConnectionSummary(
+            id: tangledConnectionId, kind: .tangled, displayName: "\(tangledHandle) · tangled.org",
+            baseUrl: tangledInstance, username: tangledHandle, createdAt: morning, lastValidatedAt: morning,
+            trouble: tangledTrouble, credential: .appPassword
         ),
     ]
 
@@ -75,11 +87,14 @@ extension StubWorld {
         let token = request.token.trimmingCharacters(in: .whitespacesAndNewlines)
         if token.isEmpty { return refused("Paste a token.") }
         if token.utf16.count > maxTokenLength
-            || token.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }) {
-            return refused("That doesn't look like a token: it has spaces or control characters in it, or is far too long.")
+            || token.unicodeScalars.contains(where: { !$0.isASCII || CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0) }) {
+            return refused("That doesn't look like a token: it has spaces, control or non-ASCII characters in it, or is far too long.")
         }
-        guard request.kind == .gitHub || request.kind == .forgejo else {
+        guard request.kind == .gitHub || request.kind == .forgejo || request.kind == .tangled else {
             return refused("That kind of git service can't be connected.")
+        }
+        if request.kind == .tangled {
+            return refused("Tangled connects with an app password or by signing in, not with a token.")
         }
 
         var canonical: String?
@@ -237,5 +252,59 @@ extension StubWorld {
             return .privateNetwork
         }
         return .publicInternet
+    }
+
+    // MARK: Tangled
+
+    public static let tangledInstance = "https://tangled.org"
+
+    /// `GET /git/tangled`: an app password works; the browser sign-in needs a
+    /// public https address, which the stub has not got.
+    public static let tangledOptions = TangledSignInOptions(oAuth: false, instance: tangledInstance)
+
+    /// Passwords the stub answers specially, as a PDS would; any other signs in
+    /// (there is no shape to check: PDSes need not issue one). None of these is
+    /// a real credential.
+    public static let tangledMainPassword = "stub-account-password"
+    public static let tangledRevokedPassword = "dead-dead-dead-dead"
+
+    /// Apply `POST /git/connections/tangled`, with the server's sentences
+    /// (`AtProtoSessions.SignInAsync`, `GitConnectionService.ConnectAtProtoAsync`).
+    /// Stand-ins: a handle ending in `.invalid` does not resolve;
+    /// `tangledMainPassword` is a session with the account password's scope
+    /// (refused, as the server does after ending it); `tangledRevokedPassword`
+    /// is the PDS's `AuthenticationRequired`. The same account (by handle, where
+    /// the server compares DIDs) is signed in again in place.
+    public static func connectTangled(
+        _ request: ConnectTangledRequest, to connections: [GitConnectionSummary], now: String? = nil, newId: () -> String
+    ) -> (result: ConnectGitTokenResult, connections: [GitConnectionSummary]) {
+        func refused(_ error: String) -> (ConnectGitTokenResult, [GitConnectionSummary]) {
+            (ConnectGitTokenResult(error: error), connections)
+        }
+        var identifier = request.handle.trimmingCharacters(in: .whitespacesAndNewlines)
+        while identifier.hasPrefix("@") { identifier.removeFirst() }
+        let password = request.appPassword.trimmingCharacters(in: .whitespacesAndNewlines)
+        if identifier.isEmpty { return refused("Type your handle.") }
+        if let why = TangledSignInForm.passwordProblem(password) { return refused(why) }
+        if identifier.lowercased().hasSuffix(".invalid") {
+            return refused("Couldn't find that account: its identity did not resolve")
+        }
+        if password == tangledMainPassword { return refused(TangledSignInForm.notAnAppPassword) }
+        if password == tangledRevokedPassword { return refused("The PDS refused that handle and app password.") }
+
+        let handle = identifier.lowercased()
+        var after = connections
+        if let existing = after.firstIndex(where: { $0.kind == .tangled && $0.username.lowercased() == handle }) {
+            after[existing].trouble = nil
+            after[existing].credential = .appPassword
+            after[existing].lastValidatedAt = now ?? later
+            return (ConnectGitTokenResult(id: after[existing].id), after)
+        }
+        let id = newId()
+        after.append(GitConnectionSummary(
+            id: id, kind: .tangled, displayName: "\(handle) · tangled.org", baseUrl: tangledInstance, username: handle,
+            createdAt: now ?? later, lastValidatedAt: now ?? later, credential: .appPassword
+        ))
+        return (ConnectGitTokenResult(id: id), after)
     }
 }

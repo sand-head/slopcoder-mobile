@@ -795,6 +795,26 @@ public final class Seam: Sendable {
         return value ?? ConnectGitTokenResult(error: Seam.unanswered)
     }
 
+    /// How Tangled may be connected here, or nil when the server has none: it
+    /// answers `null`, or — from before Tangled — 404.
+    public func tangledSignIn() async throws -> TangledSignInOptions? {
+        try await get(TangledSignInOptions.self, "api/seam/git/tangled")
+    }
+
+    /// Sign in to Tangled with a handle and an app password. Always a 200 from
+    /// a server that has the route: an id (new, or the same account's
+    /// connection signed in again), or the sentence to show. The password is
+    /// only in this request's body.
+    public func connectTangled(_ request: ConnectTangledRequest) async throws -> ConnectGitTokenResult {
+        let (status, value) = try await self.request(
+            ConnectGitTokenResult.self, "POST", "api/seam/git/connections/tangled", body: encode(request)
+        )
+        if status == 404 { return ConnectGitTokenResult(error: Seam.noTangled) }
+        return value ?? ConnectGitTokenResult(error: Seam.unanswered)
+    }
+
+    static let noTangled = "This server can't connect Tangled. Update slopcoder to connect it here."
+
     static let noTokenSignIn = "This server can't connect a git account with a token yet. Update slopcoder, or connect through sign-in on the web."
 
     public func gitApps() async throws -> [GitAppSummary] {
