@@ -35,6 +35,9 @@ public final class StubServer: HTTPTransport, HubConnecting {
         var storageMeasured = false
         /// Roots whose first scan has been asked for.
         var scannedRoots: Set<String> = []
+        var git = StubWorld.gitConnections
+        /// How many connections a token has made, for their ids.
+        var gitMade = 0
     }
 
     private let state: Locked<State>
@@ -64,9 +67,18 @@ public final class StubServer: HTTPTransport, HubConnecting {
         let query = parts.count > 1 ? parseQuery(parts[1]) : [:]
         let body = request.body.flatMap { JSONValue.parse($0) }
         let (status, answer, delta) = route(request.method, path, query, body)
-        state.withLock { $0.exchanges.append(StubExchange(method: request.method, path: path, query: query, status: status, body: body)) }
+        let kept = Self.withoutSecrets(body)
+        state.withLock { $0.exchanges.append(StubExchange(method: request.method, path: path, query: query, status: status, body: kept)) }
         if let delta { broadcast(delta) }
         return HTTPResponse(status: status, body: answer ?? Data())
+    }
+
+    /// A request's body as the record keeps it: a pasted git token is never
+    /// kept, by the stub any more than by the app. The route read it already.
+    private static func withoutSecrets(_ body: JSONValue?) -> JSONValue? {
+        guard case .object(var fields)? = body, fields["token"] != nil else { return body }
+        fields["token"] = "<redacted>"
+        return .object(fields)
     }
 
     private func json<T: Encodable>(_ value: T) -> (Int, Data?, Delta?) {
@@ -107,7 +119,31 @@ public final class StubServer: HTTPTransport, HubConnecting {
         case ("GET", "git", 2) where rest[1] == "repos":
             return json(GitRepoListing(repos: [GitRepoRow(fullName: "sand/slopcoder", cloneUrl: "https://git.example/sand/slopcoder.git")]))
         case ("GET", "git", 2) where rest[1] == "connections":
-            return json([JSONValue]())
+            return json(state.withLock { $0.git })
+        case ("GET", "git", 2) where rest[1] == "apps":
+            return json(StubWorld.gitApps)
+        case ("DELETE", "git", 3) where rest[1] == "connections":
+            let removed = state.withLock { stored in
+                let before = stored.git.count
+                stored.git.removeAll { $0.id == rest[2] }
+                return stored.git.count < before
+            }
+            return removed ? Self.none : Self.missing
+        case ("POST", "git", 3) where rest[1] == "connections" && rest[2] == "token":
+            // The body as the server binds it: a field missing or of the wrong
+            // type is its zero value.
+            let request = ConnectGitTokenRequest(
+                kind: GitServiceKind(rawValue: body?["kind"].int ?? 0), baseUrl: body?["baseUrl"].string,
+                token: body?["token"].string ?? ""
+            )
+            return json(state.withLock { stored in
+                let (result, after) = StubWorld.connectGitToken(request, to: stored.git) {
+                    stored.gitMade += 1
+                    return String(format: "0199aa00-0000-7000-8000-%012d", 900 + stored.gitMade)
+                }
+                stored.git = after
+                return result
+            })
         case ("GET", "git-identity", 1):
             return json(GitIdentityPrefs(name: "Stub Person", email: "stub@example.invalid"))
         case ("GET", "protocol", 1):

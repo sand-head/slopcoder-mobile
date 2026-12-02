@@ -781,6 +781,22 @@ public final class Seam: Sendable {
         try await landed("DELETE", "api/seam/git/connections/\(id)")
     }
 
+    /// Connect with a personal access token, or replace the token of a token
+    /// connection for the same account. The server validates it with the forge
+    /// before storing anything and always answers 200: an id, or the sentence to
+    /// show. A 404 is a server from before token sign-in, said in words here.
+    /// The token travels only in this request's body; no error built here
+    /// contains it (a non-2xx says the method, the path and the status).
+    public func connectGitToken(_ request: ConnectGitTokenRequest) async throws -> ConnectGitTokenResult {
+        let (status, value) = try await self.request(
+            ConnectGitTokenResult.self, "POST", "api/seam/git/connections/token", body: encode(request)
+        )
+        if status == 404 { return ConnectGitTokenResult(error: Seam.noTokenSignIn) }
+        return value ?? ConnectGitTokenResult(error: Seam.unanswered)
+    }
+
+    static let noTokenSignIn = "This server can't connect a git account with a token yet. Update slopcoder, or connect through sign-in on the web."
+
     public func gitApps() async throws -> [GitAppSummary] {
         try await get([GitAppSummary].self, "api/seam/git/apps") ?? []
     }

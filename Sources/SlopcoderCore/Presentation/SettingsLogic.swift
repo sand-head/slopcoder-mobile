@@ -218,6 +218,68 @@ public enum SettingsLogic {
         return host.lowercased()
     }
 
+    // MARK: git connections
+
+    /// "GitHub", "Forgejo" — `GitServiceKind.Label()`; a kind this build does not know says so.
+    public static func gitServiceLabel(_ kind: GitServiceKind) -> String {
+        kind.name ?? "Git service \(kind.rawValue)"
+    }
+
+    /// A git account row's line of details: the service, where, how it signs in
+    /// when that is a token, and since when. "GitHub · github.com · token ·
+    /// connected 2026-11-27".
+    public static func gitMeta(_ c: GitConnectionSummary, in context: TimeContext = .current) -> String {
+        var parts = [gitServiceLabel(c.kind), gitHost(c)].filter { !$0.isEmpty }
+        if c.credential == .token { parts.append("token") }
+        parts.append("connected \(day(c.createdAt, in: context))")
+        return parts.joined(separator: " · ")
+    }
+
+    /// What a git account row offers besides disconnecting.
+    public enum GitRowFix: Equatable, Sendable {
+        /// Healthy, or signed in some way this build does not know how to redo.
+        case none
+        /// An OAuth sign-in to run again — in a browser, since it lands on a cookie session.
+        case reconnect
+        /// A pasted token: the cure is a new one, which replaces it in place.
+        /// Reconnecting through OAuth would make a second connection, and the
+        /// server refuses that anyway.
+        case replaceToken
+    }
+
+    public static func gitRowFix(_ c: GitConnectionSummary) -> GitRowFix {
+        guard c.trouble != nil else { return .none }
+        switch c.credential {
+        case .token: return .replaceToken
+        case .oAuth: return .reconnect
+        default: return .none
+        }
+    }
+
+    /// What a registered app is called in a sentence: "GitHub", or the forge's host.
+    public static func gitAppLabel(_ app: GitAppSummary) -> String {
+        if app.kind == .gitHub { return "GitHub" }
+        guard let base = app.baseUrl.truthy else { return "Forgejo" }
+        return URLComponents(string: base)?.host ?? base
+    }
+
+    /// The Forgejo instances an administrator registered, offered for a token:
+    /// each is always allowed, private network or not.
+    public static func gitTokenInstances(_ apps: [GitAppSummary]) -> [GitAppSummary] {
+        apps.filter { $0.kind == .forgejo && $0.baseUrl.truthy != nil }
+    }
+
+    /// The token form's word on which instances it may name — the web form's hint.
+    public static let gitTokenInstanceHint =
+        "One of the instances registered here, or any Forgejo on the public internet. An instance on a private network has to be registered by an administrator first."
+
+    /// What the token must be allowed to do — the web form's hint, per service.
+    public static func gitTokenScopes(_ kind: GitServiceKind) -> String {
+        kind == .gitHub
+            ? "A classic token needs repo (and workflow to push changes to workflow files). A fine-grained token needs contents, pull requests and issues (read and write), and metadata (read), on the repositories you'll use."
+            : "Create one under Settings → Applications on the instance, with read and write on repository and issue, and read on user."
+    }
+
     /// A .NET `TimeSpan` — "00:00:05", or "1.02:03:04" with days — as milliseconds.
     public static func timeSpanMs(_ text: String) -> Double {
         guard let match = firstMatch(#"^(?:(\d+)\.)?(\d+):(\d+):(\d+(?:\.\d+)?)$"#, in: text.jsTrim) else { return 0 }

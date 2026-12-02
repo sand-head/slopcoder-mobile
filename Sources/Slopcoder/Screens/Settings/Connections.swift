@@ -4,6 +4,8 @@ import SwiftUI
 
 /// Model providers and git accounts: which are connected, which are switched
 /// on, and — per provider — which models are offered and how capable each is.
+/// A git account is connected here with a personal access token; through OAuth
+/// only on the web, since that round trip lands on a cookie session.
 struct ConnectionsPage: View {
     @Environment(AppModel.self) private var model
     @State private var connections: [ConnectionSummary]?
@@ -16,6 +18,15 @@ struct ConnectionsPage: View {
     @State private var adding: ProviderChoice?
     @State private var codex = false
     @State private var models: ConnectionSummary?
+    @State private var tokenSheet: TokenSheet?
+    /// What the last token submission did: "Connected.", "Token replaced."
+    @State private var gitNote: String?
+
+    /// The token form, blank or for replacing one connection's token.
+    private struct TokenSheet: Identifiable {
+        let id = UUID()
+        var replacing: GitConnectionSummary?
+    }
 
     var body: some View {
         SettingsScroll(error: error ?? problem, loading: connections == nil && error == nil, onRefresh: load) {
@@ -43,21 +54,15 @@ struct ConnectionsPage: View {
                         .padding(.vertical, 8)
                 }
                 ForEach(git) { account in
-                    ListRow(
-                        title: account.username,
-                        subtitle: "\(account.kind == .gitHub ? "GitHub" : "Forgejo") · \(SettingsLogic.gitHost(account)) · connected \(SettingsLogic.day(account.createdAt))",
-                        tag: account.trouble == nil ? nil : "reconnect",
-                        tagTone: .warn,
-                        warn: account.trouble,
-                        menu: [RowAction(title: "Disconnect", symbol: "trash", destructive: true) { disconnect(account) }],
-                        mark: GitMark(kind: account.kind, size: 18, color: Palette.foreground)
-                    )
+                    gitRow(account)
                 }
-                Group {
+                VStack(alignment: .leading, spacing: 10) {
+                    AppButton("Add a token", variant: .outline, disabled: busy) { openToken(nil) }
+                    if let gitNote { Note(text: gitNote, ok: true) }
                     if apps.isEmpty {
-                        Hint("No git service apps are registered yet, so there is nothing to connect to. Ask an administrator to register one.")
+                        Hint("No git service apps are registered yet, so there is nothing to sign in through; a token still works. Ask an administrator to register one.")
                     } else {
-                        Hint("Connecting an account is a sign-in with \(apps.map(appLabel).joined(separator: " or ")), and that round trip lands in a browser: open \(model.auth.credential.map { "\($0.server)/settings/connections" } ?? "slopcoder") on a computer and press Connect there. The account shows up here once it is linked.")
+                        Hint("Signing in with \(apps.map(SettingsLogic.gitAppLabel).joined(separator: " or ")) is a round trip that lands in a browser: open \(model.auth.credential.map { "\($0.server)/settings/connections" } ?? "slopcoder") on a computer and press Connect there. The account shows up here once it is linked.")
                     }
                 }
                 .padding(.top, 10)
@@ -85,15 +90,42 @@ struct ConnectionsPage: View {
             ProviderEditor(kind: choice.kind)
         }
         .sheet(isPresented: $codex, onDismiss: { Task { await load() } }) { CodexConnect() }
+        .sheet(item: $tokenSheet, onDismiss: { Task { await load() } }) { sheet in
+            GitTokenEditor(replacing: sheet.replacing, apps: apps) { outcome in gitNote = outcome.note }
+        }
         .sheet(item: $models, onDismiss: { Task { await load() } }) { connection in
             ModelsSheet(connection: connection)
         }
     }
 
-    private func appLabel(_ app: GitAppSummary) -> String {
-        if app.kind == .gitHub { return "GitHub" }
-        guard let base = app.baseUrl else { return "Forgejo" }
-        return URLComponents(string: base)?.host ?? base
+    /// A git account: what it is and, when something is wrong, what fixes it.
+    /// A troubled OAuth sign-in is redone in a browser (the tag says so); a
+    /// troubled token is replaced here, in place — reconnecting it through OAuth
+    /// would make a second connection.
+    private func gitRow(_ account: GitConnectionSummary) -> some View {
+        let fix = SettingsLogic.gitRowFix(account)
+        var menu: [RowAction] = []
+        if fix == .replaceToken {
+            menu.append(RowAction(title: "Replace token…", symbol: "key") { openToken(account) })
+        }
+        menu.append(RowAction(title: "Disconnect", symbol: "trash", destructive: true) { disconnect(account) })
+        return ListRow(
+            title: account.username,
+            subtitle: SettingsLogic.gitMeta(account),
+            tag: fix == .reconnect ? "reconnect" : fix == .replaceToken ? "replace token" : nil,
+            tagTone: .warn,
+            warn: account.trouble,
+            disabled: busy,
+            menu: menu,
+            onTap: fix == .replaceToken ? { openToken(account) } : nil,
+            mark: GitMark(kind: account.kind, size: 18, color: Palette.foreground)
+        )
+    }
+
+    private func openToken(_ replacing: GitConnectionSummary?) {
+        Haptics.select()
+        gitNote = nil
+        tokenSheet = TokenSheet(replacing: replacing)
     }
 
     private func open(_ connection: ConnectionSummary) {
@@ -462,6 +494,92 @@ private struct ProviderEditor: View {
             Haptics.error()
             self.error = problemText(error)
         }
+    }
+}
+
+// MARK: - a git token
+
+/// Connect GitHub or a Forgejo with a personal access token, or replace a token
+/// connection's token. What it decides is `GitTokenForm` in the core; this lays
+/// it out. The token is a secure field's text in that model, which the sheet
+/// owns: it goes when the sheet does, and is emptied as it goes.
+private struct GitTokenEditor: View {
+    let replacing: GitConnectionSummary?
+    let apps: [GitAppSummary]
+    let onDone: (GitTokenOutcome) -> Void
+    @Environment(AppModel.self) private var app
+    @State private var kept = Kept<GitTokenForm>()
+
+    var body: some View {
+        let app = self.app
+        let replacing = self.replacing
+        let apps = self.apps
+        GitTokenEditorView(
+            form: kept.model { GitTokenForm(replacing: replacing, apps: apps, seam: { app.seam }, feedback: .haptics) },
+            onDone: onDone
+        )
+    }
+}
+
+private struct GitTokenEditorView: View {
+    @Bindable var form: GitTokenForm
+    let onDone: (GitTokenOutcome) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        EditorSheet(
+            title: form.title, confirm: form.confirm, ready: !form.busy, dirty: form.dirty, error: form.error,
+            onConfirm: { Task { await submit() } }
+        ) {
+            Hint(GitTokenForm.description)
+            if let replacing = form.replacing {
+                VStack(alignment: .leading, spacing: 6) {
+                    Meta("account")
+                    HStack(spacing: 8) {
+                        GitMark(kind: replacing.kind, size: 16, color: Palette.foreground)
+                        BodyText("\(replacing.username) · \(SettingsLogic.gitServiceLabel(replacing.kind)) · \(SettingsLogic.gitHost(replacing))")
+                            .lineLimit(1)
+                    }
+                    Hint("A token for another account connects that account instead.")
+                }
+            } else {
+                SheetGroup(
+                    label: "service",
+                    options: GitServiceKind.allKnown.map {
+                        SheetOption(key: String($0.rawValue), label: SettingsLogic.gitServiceLabel($0), kind: $0, showsMark: true)
+                    },
+                    selected: String(form.kind.rawValue),
+                    onSelect: { key in Int(key).map { form.choose(GitServiceKind(rawValue: $0)) } }
+                )
+                .disabled(form.busy)
+                if form.asksForInstance {
+                    if !form.instances.isEmpty {
+                        SheetGroup(
+                            label: "registered here",
+                            options: form.instances.map {
+                                SheetOption(key: $0.id, label: SettingsLogic.gitAppLabel($0), description: $0.baseUrl, kind: .forgejo, showsMark: true)
+                            },
+                            selected: form.pickedInstance?.id ?? "",
+                            onSelect: { id in form.instances.first { $0.id == id }.map(form.pick) }
+                        )
+                        .disabled(form.busy)
+                    }
+                    FormField(
+                        label: "instance url", text: $form.baseUrl, placeholder: "https://git.example.com",
+                        hint: SettingsLogic.gitTokenInstanceHint, mono: true, keyboard: .URL, editable: !form.busy
+                    )
+                }
+            }
+            FormField(label: "token", text: $form.token, hint: form.scopes, secure: true, mono: true, editable: !form.busy)
+            if form.busy { BodyText("Validating…", size: 13) }
+        }
+        .onDisappear { form.forget() }
+    }
+
+    private func submit() async {
+        guard let outcome = await form.submit() else { return }
+        onDone(outcome)
+        dismiss()
     }
 }
 

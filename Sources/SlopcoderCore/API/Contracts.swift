@@ -199,6 +199,31 @@ public struct GitServiceKind: RawRepresentable, Codable, Hashable, Sendable {
     }
 }
 
+/// How a git connection signs in (`GitCredentialKind`). An older server sends
+/// no `credential` at all, and every connection it has is OAuth. A value this
+/// build does not know is kept, and is neither: the row offers neither
+/// "reconnect" nor "replace token", only disconnect.
+public struct GitCredentialKind: RawRepresentable, Codable, Hashable, Sendable {
+    public let rawValue: Int
+    public init(rawValue: Int) { self.rawValue = rawValue }
+
+    /// Signed in through an admin-registered OAuth app; "reconnect" re-runs that sign-in.
+    public static let oAuth = GitCredentialKind(rawValue: 0)
+    /// A personal access token the person pasted; a troubled one is cured by pasting a new one.
+    public static let token = GitCredentialKind(rawValue: 1)
+
+    public static let allKnown: [GitCredentialKind] = [.oAuth, .token]
+
+    /// The member's name as the server spells it, or nil for a number this build does not know.
+    public var name: String? {
+        switch rawValue {
+        case 0: return "OAuth"
+        case 1: return "Token"
+        default: return nil
+        }
+    }
+}
+
 // ---- sessions ----
 
 /// Which machine a session's workspace lives on; absent means the server sandbox.
@@ -3576,6 +3601,9 @@ public struct GitConnectionSummary: Codable, Hashable, Sendable {
     /// nothing in it, and a GitHub token without the `workflow` scope only as a
     /// push the agent cannot land.
     public var trouble: String?
+    /// How it signs in. Missing (an older server) means OAuth, the only kind
+    /// there was; an unknown number is kept as it came.
+    public var credential: GitCredentialKind
 
     public init(
         id: String = "",
@@ -3585,7 +3613,8 @@ public struct GitConnectionSummary: Codable, Hashable, Sendable {
         username: String = "",
         createdAt: String = "",
         lastValidatedAt: String? = nil,
-        trouble: String? = nil
+        trouble: String? = nil,
+        credential: GitCredentialKind = .oAuth
     ) {
         self.id = id
         self.kind = kind
@@ -3595,6 +3624,7 @@ public struct GitConnectionSummary: Codable, Hashable, Sendable {
         self.createdAt = createdAt
         self.lastValidatedAt = lastValidatedAt
         self.trouble = trouble
+        self.credential = credential
     }
 
     public init(from decoder: Decoder) throws {
@@ -3607,6 +3637,63 @@ public struct GitConnectionSummary: Codable, Hashable, Sendable {
         createdAt = c.lenient(.createdAt) ?? ""
         lastValidatedAt = c.lenient(.lastValidatedAt)
         trouble = c.lenient(.trouble)
+        credential = c.lenient(.credential) ?? .oAuth
+    }
+}
+
+/// Connect a git service with a personal access token
+/// (`POST /api/seam/git/connections/token`, `ConnectGitTokenRequest`). The only
+/// type that carries a token, and it only ever goes out: nothing decodes one
+/// from the server. Its descriptions say `token: <redacted>`, so a stray
+/// `print`, `dump` or string interpolation cannot show it.
+public struct ConnectGitTokenRequest: Codable, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    public var kind: GitServiceKind
+    /// The Forgejo instance; nil for GitHub, and then left out of the body.
+    public var baseUrl: String?
+    public var token: String
+
+    public init(kind: GitServiceKind = .gitHub, baseUrl: String? = nil, token: String = "") {
+        self.kind = kind
+        self.baseUrl = baseUrl
+        self.token = token
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = c.lenient(.kind) ?? GitServiceKind(rawValue: 0)
+        baseUrl = c.lenient(.baseUrl)
+        token = c.lenient(.token) ?? ""
+    }
+
+    public var description: String {
+        "ConnectGitTokenRequest(kind: \(kind.rawValue), baseUrl: \(baseUrl ?? "nil"), token: <redacted>)"
+    }
+
+    public var debugDescription: String { description }
+
+    // Reflection (`dump`, a debugger's `po`) walks the stored properties, not
+    // the description; this mirror leaves the token out of it too.
+    public var customMirror: Mirror {
+        Mirror(self, children: ["kind": kind, "baseUrl": baseUrl as Any, "token": "<redacted>"], displayStyle: .struct)
+    }
+}
+
+/// What `POST /git/connections/token` answers, always with a 200: the
+/// connection's id (new, or the token connection whose token was replaced), or
+/// a sentence meant for the person saying why nothing was stored.
+public struct ConnectGitTokenResult: Codable, Hashable, Sendable {
+    public var id: String?
+    public var error: String?
+
+    public init(id: String? = nil, error: String? = nil) {
+        self.id = id
+        self.error = error
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = c.lenient(.id)
+        error = c.lenient(.error)
     }
 }
 

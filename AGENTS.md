@@ -47,6 +47,15 @@ version of how to build and check things from an agent session.
   which card, and who may see it) and a case in `SettingsPageView`. Usage is one of them, not
   a tab. Rows are the panel kit in `Kit/Sheets.swift` at `PanelStyle.grouped`; the session
   panel uses the same rows at `.panel` — change one and look at both.
+- Connections: git token sign-in is `GitTokenForm` (core, `State/`) and `GitTokenEditor` in
+  `Screens/Settings/Connections.swift`; what a row says and offers is `SettingsLogic.gitMeta` /
+  `gitRowFix`. The wire shape is pinned by the slopcoder repo's `GitTokenSeamTests`; its rules
+  are `GitConnectionService.ConnectWithTokenAsync` and `docs/forges.md` there. The stub's
+  `StubWorld.connectGitToken` ports them with their sentences — the private, link-local and
+  redirect refusals are `ForgejoClient.PrivateRefusal` / `ReservedRefusal` / `RedirectRefusal`
+  there, pinned word for word by its `GitTokenOriginTests` (hosts are sorted as written by
+  `StubWorld.hostReach`, since the stub has no resolver); change them together. A token is never logged,
+  stored or put in an error, and the stub's exchange record redacts it.
 - Transcript rows that cut long content use `Transcript/Capped.swift` (caps in lines, in
   `TranscriptCap`), never a nested vertical scroll view; the row's own `onGeometryChange` is
   how its new height reaches the list.

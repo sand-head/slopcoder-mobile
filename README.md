@@ -83,8 +83,14 @@ access to the device credential.
 
 Two settings stay web-only for a reason other than effort: the account's profile and SSO
 sign-ins are Identity's cookie pages, which a device key cannot reach, and connecting a
-git account is an OAuth round trip that lands on a cookie session. The phone lists and
-disconnects git accounts and says where to connect one.
+git account through OAuth is a round trip that lands on a cookie session. The phone lists
+and disconnects git accounts, says where to sign one in, and connects one with a personal
+access token instead (Settings → Connections → Add a token): GitHub, a Forgejo an
+administrator registered, or any Forgejo on the public internet. A row says when it is a
+token connection, and a troubled one offers "replace token", which swaps the token in
+place; a troubled OAuth one says "reconnect", on the web. The token is a secure field's
+text for as long as the sheet is open and nowhere else — not logged, not stored, not in an
+error (`GitTokenForm`).
 
 ## Layout
 
@@ -363,7 +369,8 @@ further and runs a Linux VM on a Mac to mount Xcode directly.
 **Stub mode.** A debug build launched with `-SlopcoderStub 1` signs in from memory and
 talks to a canned server in process (`Sources/SlopcoderCore/Stub`) through the same
 transport and hub seams the real client uses: two sessions, models, facets, a routine, an
-artifact, and the settings reads. It never touches the Keychain or the network and never
+artifact, and the settings reads — and git accounts of both kinds, with token sign-in held
+to the server's rules (`StubGit.swift`). It never touches the Keychain or the network and never
 registers for push; a release build cannot enter it. The stub is tested on Linux by
 walking the UI tests' path through the real screen models.
 - **`release.yml`**, started by hand: runs the tests, stamps the version (the date), the
@@ -497,6 +504,12 @@ Verified, on Linux, by `swift test`:
   trusting a field; loading, sharing and letting go of geometry; picking; and the Studio
   following, stepping back, restoring and switching scenes, against the stub and a
   scripted server.
+- Token sign-in for git accounts: rows decoded with `credential`, without it (OAuth) and
+  with a value this build does not know; the request as the server's `GitTokenSeamTests`
+  pins it (GitHub sends no `baseUrl`); which fix a troubled row offers; the form's checks,
+  its busy and error states, that it sends once, and that the token is in no description,
+  error or stub record; and the stub's port of the server's rules (replace in place, the
+  OAuth duplicate, an unregistered private Forgejo refused, a registered one allowed).
 - Questions: what a tap does on a single- or multiple-choice question, when the card may
   answer, and the answers it sends (the options chosen verbatim and in order, the text
   written, and the combined `answer` older servers read), through `SessionModel` and `Seam`;
@@ -545,6 +558,10 @@ Not verified:
   its stacked bar, its expanding parts, polling while a measurement runs). The Storage page
   has only met the stub and the server's recorded output: nothing about it has run against a
   live server (the first read measuring, polling to the end, a refresh, `me` deciding the row).
+- The Connections page's token sheet at run time: the service and instance lists, the
+  secure field (and whether iOS offers to save the token as a password, which nothing here
+  asks it to), "replace token" from a row's tap and its menu, the note after the sheet
+  closes, and any of it against a live server.
 - How the Kubai icons draw on a device: the two tones over each ground (the page, a grouped
   card, OLED black), the knockout gaps and clips, their weight beside Allo at 18 and 22
   points, and the tint through `foregroundStyle` in light, dark and on the red Sign out row.
