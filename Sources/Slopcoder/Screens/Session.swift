@@ -228,6 +228,13 @@ private struct SessionView: View {
             } else if parentDriven {
                 SubSessionNote(closed: state?.closed == true)
             } else {
+                if !screen.subSessionApprovals.isEmpty {
+                    SubSessionApprovals(
+                        gates: screen.subSessionApprovals,
+                        onDecide: { [screen] gate, approved in screen.approveSubSession(gate, approved) },
+                        onOpen: { [router] id in router.push(.session(id: id)) }
+                    )
+                }
                 if let sendError = screen.sendError { ErrorText(sendError) }
                 if let jumpNotice = screen.jumpNotice { BodyText(jumpNotice, size: 13, color: Palette.mutedForeground) }
                 if let photosHeld = screen.photosHeld { BodyText(photosHeld, size: 13, color: Palette.mutedForeground) }
@@ -712,6 +719,44 @@ private struct ArchivedNote: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassSurface(cornerRadius: Radius.xl)
+    }
+}
+
+/// A sub-session stopped at a gate, carried up from its own screen: the person
+/// is here, so this is where they decide it. The same card the transcript
+/// draws — what would run, then the two answers — capped in height so a long
+/// diff scrolls inside it instead of pushing the composer off the screen.
+private struct SubSessionApprovals: View {
+    let gates: [SubSessionApproval]
+    let onDecide: (SubSessionApproval, Bool) -> Void
+    let onOpen: (String) -> Void
+
+    @State private var contentHeight: CGFloat = 0
+    private let cap: CGFloat = 340
+
+    var body: some View {
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(gates, id: \.requestId) { gate in
+                    let tint = Tint.color(gate.color) ?? Status.subagent
+                    VStack(alignment: .trailing, spacing: 0) {
+                        ApprovalCard(
+                            approval: gate.item,
+                            pending: true,
+                            who: (gate.handle, tint),
+                            onDecide: { onDecide(gate, $0) }
+                        )
+                        Button("Open \(gate.handle)") { onOpen(gate.subSessionId) }
+                            .font(AppFont.sans(12))
+                            .foregroundStyle(Palette.mutedForeground)
+                    }
+                }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(max(contentHeight, 1), cap))
+        .accessibilityLabel("Sub-session approvals")
     }
 }
 

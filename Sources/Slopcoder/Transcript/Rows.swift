@@ -535,9 +535,12 @@ private struct PromptImages: View {
 }
 
 /// A tool call stopped at the gate: what it would do, and the two answers.
-private struct ApprovalCard: View {
+struct ApprovalCard: View {
     let approval: ApprovalItem
     let pending: Bool
+    /// Whose gate this is, when it is not this session's: a sub-session's,
+    /// carried up to its parent. Drawn in its colour.
+    var who: (name: String, tint: Color)? = nil
     let onDecide: (Bool) -> Void
 
     var body: some View {
@@ -545,7 +548,12 @@ private struct ApprovalCard: View {
         let border = pending ? Status.running.opacity(0.5) : approval.approved == false ? Palette.destructive.opacity(0.3) : Palette.border
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Text("Permission request").font(AppFont.sansMedium(12.5)).foregroundStyle(Palette.foreground)
+                if let who {
+                    (Text(who.name).foregroundStyle(who.tint) + Text(" needs permission").foregroundStyle(Palette.foreground))
+                        .font(AppFont.sansMedium(12.5))
+                } else {
+                    Text("Permission request").font(AppFont.sansMedium(12.5)).foregroundStyle(Palette.foreground)
+                }
                 Spacer(minLength: 0)
                 if let verdict {
                     Text(verdict).font(AppFont.sansMedium(10, relativeTo: .caption2)).foregroundStyle(Palette.mutedForeground)
