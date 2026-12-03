@@ -122,6 +122,16 @@ public enum Captions {
         return nil
     }
 
+    /// The heading over an always-ask tool's preview. Most post text to a forge;
+    /// the two repo-link actions (docs/repo-links.md) post nothing and act instead —
+    /// sync a push mirror now, start a CI run — so theirs says what approving does.
+    public static func approvalPreviewLabel(_ toolName: String) -> String {
+        switch toolName {
+        case "sync_repo_mirror", "dispatch_ci_workflow": return "What approving it does — read it before approving"
+        default: return "What will be posted — read it before approving"
+        }
+    }
+
     /// The session header's subtitle: what the session works on. One repository is
     /// named, with its branch once the workspace has been asked; several are
     /// counted; none says so. The repository list is the session state's, so the

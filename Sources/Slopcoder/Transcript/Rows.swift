@@ -564,7 +564,7 @@ private struct ApprovalCard: View {
             // post, in full, as text. The evidence the verdict rests on.
             if let preview = approval.preview {
                 VStack(alignment: .leading, spacing: 4) {
-                    Meta("What will be posted — read it before approving")
+                    Meta(Captions.approvalPreviewLabel(approval.toolName))
                     Text(preview)
                         .font(AppFont.mono(11.5))
                         .foregroundStyle(Palette.foreground)

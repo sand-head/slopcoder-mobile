@@ -817,6 +817,86 @@ public final class Seam: Sendable {
 
     static let noTokenSignIn = "This server can't connect a git account with a token yet. Update slopcoder, or connect through sign-in on the web."
 
+    // -- repo links (docs/repo-links.md in the slopcoder repo) --
+    //
+    // A refused decision is a 200 with `error` set; a link or session that
+    // isn't the caller's is a 404, as is a server without the routes.
+
+    /// The caller's confirmed links; only those of `repo` (any URL of the code repository) when given.
+    public func repoLinks(repo: String? = nil) async throws -> [RepoLinkSummary] {
+        var path = "api/seam/repo-links"
+        if let repo { path += "?repo=\(encodeURIComponent(repo))" }
+        return try await get([RepoLinkSummary].self, path) ?? []
+    }
+
+    public func confirmRepoLink(_ request: ConfirmRepoLinkRequest) async throws -> RepoLinkResult {
+        let (status, value) = try await self.request(RepoLinkResult.self, "POST", "api/seam/repo-links", body: encode(request))
+        if status == 404 { return RepoLinkResult(error: Seam.noRepoLinks) }
+        return value ?? RepoLinkResult(error: Seam.unanswered)
+    }
+
+    public func dismissRepoLink(_ request: DismissRepoLinkRequest) async throws -> RepoLinkResult {
+        let (status, value) = try await self.request(RepoLinkResult.self, "POST", "api/seam/repo-links/dismiss", body: encode(request))
+        if status == 404 { return RepoLinkResult(error: Seam.noRepoLinks) }
+        return value ?? RepoLinkResult(error: Seam.unanswered)
+    }
+
+    /// Nil when there is no such link of the caller's.
+    public func updateRepoLink(_ id: String, _ request: UpdateRepoLinkRequest) async throws -> RepoLinkResult? {
+        let (status, value) = try await self.request(
+            RepoLinkResult.self, "PATCH", "api/seam/repo-links/\(encodeURIComponent(id))", body: encode(request)
+        )
+        if status == 404 { return nil }
+        return value ?? RepoLinkResult(error: Seam.unanswered)
+    }
+
+    /// False when there was no such link of the caller's.
+    public func deleteRepoLink(_ id: String) async throws -> Bool {
+        try await requestRaw("DELETE", "api/seam/repo-links/\(encodeURIComponent(id))").status != 404
+    }
+
+    /// Counterparts of one session repository not yet decided on. `repo` is the
+    /// directory relative to the workspace, nil for a session's only repository
+    /// or a client session's root. Nil when the session isn't the caller's.
+    public func repoLinkSuggestions(_ sessionId: String, repo: String?) async throws -> RepoLinkSuggestions? {
+        var path = "api/seam/sessions/\(encodeURIComponent(sessionId))/repo-links/suggestions"
+        if let repo { path += "?repo=\(encodeURIComponent(repo))" }
+        return try await get(RepoLinkSuggestions.self, path)
+    }
+
+    /// A commit's CI across the session repository and its links; the code
+    /// host's default-branch head when `sha` is nil. Nil when the session or
+    /// repository isn't the caller's; a SHA that isn't 40 or 64 hex digits is
+    /// refused here, before the server's 400.
+    public func linkedCi(_ sessionId: String, repo: String?, sha: String? = nil) async throws -> LinkedCiStatus? {
+        if let sha, !Seam.isCommitSha(sha) {
+            throw SeamError(status: 400, message: Seam.notASha)
+        }
+        var query: [String] = []
+        if let repo { query.append("repo=\(encodeURIComponent(repo))") }
+        if let sha { query.append("sha=\(sha)") }
+        let path = "api/seam/sessions/\(encodeURIComponent(sessionId))/repo-links/ci"
+            + (query.isEmpty ? "" : "?" + query.joined(separator: "&"))
+        let (status, data) = try await requestRaw("GET", path, answering: [400])
+        if status == 400 { throw SeamError(status: 400, message: Seam.notASha) }
+        guard let data else { return nil }
+        return try? Wire.decode(LinkedCiStatus.self, from: data)
+    }
+
+    /// The server's own test (`RepoLinkEndpoints`): 40 or 64 hex digits.
+    public static func isCommitSha(_ text: String) -> Bool {
+        let bytes = Array(text.utf8)
+        return (bytes.count == 40 || bytes.count == 64) && bytes.allSatisfy { byte in
+            (UInt8(ascii: "0")...UInt8(ascii: "9")).contains(byte)
+                || (UInt8(ascii: "a")...UInt8(ascii: "f")).contains(byte)
+                || (UInt8(ascii: "A")...UInt8(ascii: "F")).contains(byte)
+        }
+    }
+
+    static let notASha = "That is not a commit SHA."
+
+    static let noRepoLinks = "This server can't link repositories. Update slopcoder to link a mirror here."
+
     public func gitApps() async throws -> [GitAppSummary] {
         try await get([GitAppSummary].self, "api/seam/git/apps") ?? []
     }

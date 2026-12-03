@@ -61,6 +61,17 @@ version of how to build and check things from an agent session.
   stub's `StubWorld.connectTangled` copies them. Its OAuth is a cookie-session form post the app
   cannot make, so the app points at the web page for it. A token is never logged,
   stored or put in an error, and the stub's exchange record redacts it.
+- Repo links (`docs/repo-links.md` in the slopcoder repo): wire types in
+  `API/RepoLinkContracts.swift` — enumerated fields are **strings** there, unlike the rest of
+  the seam, as `RepoLinkWord` structs that keep an unknown word; words, and the rule that only
+  a read `passing` is drawn as a pass, in `Presentation/RepoLinkWords.swift`; models in
+  `State/RepoLinksModel.swift`; views in `Screens/RepoLinks.swift` (offer banner over the
+  transcript, `LinkedCiPage` from the session panel's workspace rows, `RepoLinksSection` on
+  Connections). The banner's and rows' sentences are the web's `RepoLinkBanner.razor` and
+  `RepoLinksRows.razor`; refusals are `RepoLinkService`'s. `Fixtures/repo-links.json` is a
+  byte-for-byte copy of that repo's `tests/fixtures/repo-links.json` (regenerated there by
+  its `RepoLinkTests`; re-copy, check with `cmp`, never edit here); `StubRepoLinks.swift`
+  writes the same values out and a test holds them equal.
 - Transcript rows that cut long content use `Transcript/Capped.swift` (caps in lines, in
   `TranscriptCap`), never a nested vertical scroll view; the row's own `onGeometryChange` is
   how its new height reaches the list.

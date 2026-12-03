@@ -57,6 +57,8 @@ private struct SessionView: View {
     @State private var sheet: SheetKind?
     /// What the session is modelling, for the panel; made when the panel first opens.
     @State private var scenePanel: ScenePanelModel?
+    /// Unlinked mirrors of the session's repositories, offered over the transcript.
+    @State private var linkOffers = Kept<RepoLinkOffers>()
 
     private var state: SessionState? { screen.state }
     private var archived: Bool { screen.archived }
@@ -168,9 +170,33 @@ private struct SessionView: View {
         // A different session is a different list: nothing a row held, and no
         // measurement, carries over.
         .id(sessionId)
-        .safeAreaInset(edge: .top) { ConnectionBanner().padding(.horizontal, 10) }
+        .safeAreaInset(edge: .top) {
+            VStack(spacing: 6) {
+                ConnectionBanner()
+                if offersLinks { RepoLinkBanner(offers: offers) }
+            }
+            .padding(.horizontal, 10)
+        }
+        // Asked once per set of repositories; a sub-session's are its parent's to decide.
+        .task(id: offerRepos.map { $0 ?? "\u{0}" }) {
+            if !offerRepos.isEmpty { await offers.load(repos: offerRepos) }
+        }
         .safeAreaInset(edge: .bottom) { footer }
         .onChange(of: state?.pendingApprovalIds.count ?? 0) { _, _ in screen.approvalsChanged() }
+    }
+
+    private var offers: RepoLinkOffers {
+        let app = self.app
+        let sessionId = self.sessionId
+        return linkOffers.model { RepoLinkOffers(sessionId: sessionId, seam: { app.seam }, feedback: .haptics) }
+    }
+
+    /// Whether this session offers to link mirrors: its own, live, not archived.
+    private var offersLinks: Bool { state != nil && !archived && !parentDriven }
+
+    private var offerRepos: [String?] {
+        guard offersLinks, let state else { return [] }
+        return RepoLinkOffers.repos(of: state)
     }
 
     private var jumpToLatest: some View {
@@ -440,7 +466,7 @@ private struct SessionView: View {
                 if let details = screen.repoDetails {
                     ForEach(Array(details.enumerated()), id: \.element.repo) { index, repo in
                         if index > 0 { PanelDivider() }
-                        workspaceRow(repo.repo, detail: repo.line)
+                        workspaceRow(repo.repo, detail: repo.line, ci: repo.sandboxDown != true && repo.notARepository != true)
                     }
                 } else {
                     ForEach(Array(names.enumerated()), id: \.element) { index, name in
@@ -484,7 +510,9 @@ private struct SessionView: View {
         }
     }
 
-    private func workspaceRow(_ name: String, detail: String) -> some View {
+    /// A repository of the workspace; `ci` adds the way to its CI across its
+    /// linked mirrors (`LinkedCiPage`).
+    private func workspaceRow(_ name: String, detail: String, ci: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "folder").font(.system(size: 15)).foregroundStyle(Palette.mutedForeground).frame(width: 24).padding(.top, 2)
             VStack(alignment: .leading, spacing: 2) {
@@ -492,6 +520,21 @@ private struct SessionView: View {
                 Mono(detail).textSelection(.enabled)
             }
             Spacer(minLength: 0)
+            if ci {
+                // A client session's root is the one repository, asked for without a name.
+                NavigationLink {
+                    LinkedCiPage(sessionId: sessionId, repo: state?.clientWorkspace != nil ? nil : name)
+                } label: {
+                    HStack(spacing: 4) {
+                        Mono("CI", size: 12, color: Palette.foreground)
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(Palette.mutedForeground)
+                    }
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("CI for \(name)")
+            }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

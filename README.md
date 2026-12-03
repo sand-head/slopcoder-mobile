@@ -98,6 +98,24 @@ moment it is sent, and a troubled Tangled row offers "sign in
 again". Tangled's own OAuth is a browser form post on a cookie session, like GitHub's and
 Forgejo's, so the form says where on the web to do it.
 
+Repo links join a repository to its mirror on another of your git connections, so the
+agent reads CI from both (`docs/repo-links.md` in the slopcoder repo). A session offers each
+unlinked mirror the server finds over its transcript — "Link for CI", "Not now", "Never";
+one whose host has no connection says which to add and offers only "Not now", since the
+server refuses a link and a dismissal alike there — with what limited the search in small
+type under it; a directory that isn't an attached repository shows only the server's note
+saying so. Settings → Connections lists the links (once a git account is connected):
+which host's CI counts, write-back of the combined verdict to the code host (disabled, with
+the server's reason, where the code host takes no commit statuses), unlink after a
+question, and a link's `problem`. The session panel's workspace rows lead to a repository's
+CI across its links (the code host's default-branch head): the verdict, then every host with
+its role, whether it counts, what it said, its runs, checks and deployments, and the push
+mirror's sync; write-back's sentence as the server gave it; links open only when absolute
+http(s). The web has no such page, so this one is modest; "not mirrored yet" and
+"unavailable" are amber, never green (`RepoLinkWords`). `sync_repo_mirror` and
+`dispatch_ci_workflow` ask like any always-ask tool: the approval card with the server's
+preview, one yes or no.
+
 ## Layout
 
 ```
@@ -376,7 +394,8 @@ further and runs a Linux VM on a Mac to mount Xcode directly.
 talks to a canned server in process (`Sources/SlopcoderCore/Stub`) through the same
 transport and hub seams the real client uses: two sessions, models, facets, a routine, an
 artifact, and the settings reads — and git accounts of both kinds, with token sign-in held
-to the server's rules (`StubGit.swift`). It never touches the Keychain or the network and never
+to the server's rules (`StubGit.swift`), and repo links: two links, two offers and the
+server's four CI samples (`StubRepoLinks.swift`). It never touches the Keychain or the network and never
 registers for push; a release build cannot enter it. The stub is tested on Linux by
 walking the UI tests' path through the real screen models.
 - **`release.yml`**, started by hand: runs the tests, stamps the version (the date), the
@@ -518,9 +537,16 @@ Verified, on Linux, by `swift test`:
   OAuth duplicate, an unregistered private Forgejo refused, a registered one allowed).
 - Tangled: the kind and credential decoded, the sign-in options (`null` and a 404 as none),
   the app-password request and its redaction, what a Tangled row says and offers, tangled.org
-  recognised from a URL, the form's checks (the server's handle and app-password-shape
+  recognised from a URL, the form's checks (the server's handle and app-password
   sentences, before anything is sent), its busy and error states and the password dropped
   either way, and the stub's sign-in rules (in place by account, the refusals).
+- Repo links: the server's output (`Fixtures/repo-links.json`, a copy of the slopcoder repo's
+  `tests/fixtures/repo-links.json`) decoded with its values pinned — the links, a refused and
+  an accepted update, the suggestions and the four CI samples; words a newer server might
+  send kept as unknown; the seven routes (404s, the SHA check before the server's 400); every
+  verdict's words and that only a read `passing` looks like a pass; the banner's and rows'
+  sentences, the web's; the offer, list and CI models; and the stub, whose samples equal the
+  fixture's.
 - Questions: what a tap does on a single- or multiple-choice question, when the card may
   answer, and the answers it sends (the options chosen verbatim and in order, the text
   written, and the combined `answer` older servers read), through `SessionModel` and `Seam`;
@@ -569,6 +595,10 @@ Not verified:
   its stacked bar, its expanding parts, polling while a measurement runs). The Storage page
   has only met the stub and the server's recorded output: nothing about it has run against a
   live server (the first read measuring, polling to the end, a refresh, `me` deciding the row).
+- Repo links at run time: the offer over the transcript (and how it shares the top inset
+  with the connection banner), the Connections rows' counting menu, write-back switch and
+  unlink question, the CI page reached from the session panel, the approval card for
+  `sync_repo_mirror` and `dispatch_ci_workflow`, and any of it against a live server.
 - The Connections page's Tangled sheet at run time, the generic Git mark standing in for
   Tangled's (neither the web nor the app has one yet), and Tangled sign-in against a live
   server.

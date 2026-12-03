@@ -25,6 +25,8 @@ struct ConnectionsPage: View {
     @State private var tokenSheet: TokenSheet?
     /// What the last token submission did: "Connected.", "Token replaced."
     @State private var gitNote: String?
+    /// The confirmed repo links, shown once there is a git account to link through.
+    @State private var repoLinks = Kept<RepoLinksList>()
 
     /// The Tangled form, blank or for signing one connection in again.
     private struct TangledSheet: Identifiable {
@@ -79,6 +81,12 @@ struct ConnectionsPage: View {
                     }
                 }
                 .padding(.top, 10)
+            }
+            // As on the web, only once a git account is connected: a link
+            // joins two of them.
+            if !git.isEmpty {
+                let app = model
+                RepoLinksSection(list: repoLinks.model { RepoLinksList(seam: { app.seam }, feedback: .haptics) })
             }
         }
         .navigationTitle("Connections")

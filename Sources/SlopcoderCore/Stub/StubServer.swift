@@ -38,6 +38,7 @@ public final class StubServer: HTTPTransport, HubConnecting {
         var git = StubWorld.gitConnections
         /// How many connections a token has made, for their ids.
         var gitMade = 0
+        var repoLinks = StubWorld.RepoLinkBook()
     }
 
     private let state: Locked<State>
@@ -160,6 +161,30 @@ public final class StubServer: HTTPTransport, HubConnecting {
                 stored.git = after
                 return result
             })
+        case ("GET", "repo-links", 1):
+            return json(state.withLock { $0.repoLinks.list(repo: query["repo"]) })
+        case ("POST", "repo-links", 1):
+            return json(state.withLock { stored in
+                stored.repoLinks.decide(
+                    code: body?["codeRepoUrl"].string ?? "", peer: body?["peerRepoUrl"].string ?? "",
+                    source: body?["source"].string, confirm: true, at: StubWorld.later
+                )
+            })
+        case ("POST", "repo-links", 2) where rest[1] == "dismiss":
+            return json(state.withLock { stored in
+                stored.repoLinks.decide(
+                    code: body?["codeRepoUrl"].string ?? "", peer: body?["peerRepoUrl"].string ?? "",
+                    source: nil, confirm: false, at: StubWorld.later
+                )
+            })
+        case ("PATCH", "repo-links", 2):
+            // A field of the wrong type binds as missing on the server too.
+            let result = state.withLock { stored in
+                stored.repoLinks.update(rest[1], ciCounts: body?["ciCounts"].string, writeBack: body?["writeBack"].bool)
+            }
+            return result.map { json($0) } ?? Self.missing
+        case ("DELETE", "repo-links", 2):
+            return state.withLock { $0.repoLinks.delete(rest[1]) } ? Self.none : Self.missing
         case ("GET", "git-identity", 1):
             return json(GitIdentityPrefs(name: "Stub Person", email: "stub@example.invalid"))
         case ("GET", "protocol", 1):
@@ -251,6 +276,17 @@ public final class StubServer: HTTPTransport, HubConnecting {
             return json([SlashCommandInfo]())
         case ("GET", "workspace", 2) where rest[1] == "changes":
             return json([SessionModel.WorkspaceRepo(repo: "slopcoder", branch: "fix-upload-race")])
+        case ("GET", "repo-links", 2) where rest[1] == "suggestions":
+            // As the server: a directory in the workspace that isn't an attached
+            // repository is a 200 saying so; one that isn't there at all is a 404.
+            if query["repo"] == StubWorld.unattachedDirectory { return json(StubWorld.unattachedSuggestions(query["repo"])) }
+            guard Self.isSessionRepo(query["repo"], of: current) else { return Self.missing }
+            return json(state.withLock { $0.repoLinks.suggestions })
+        case ("GET", "repo-links", 2) where rest[1] == "ci":
+            if let sha = query["sha"], !Seam.isCommitSha(sha) { return (400, nil, nil) }
+            guard Self.isSessionRepo(query["repo"], of: current),
+                  let status = StubWorld.linkedCi(session: id, sha: query["sha"]) else { return Self.missing }
+            return json(status)
         case ("POST", "start", 1):
             return answer(id, prompt: body?["prompt"].string, steering: false)
         case ("POST", "steer", 1):
@@ -269,6 +305,12 @@ public final class StubServer: HTTPTransport, HubConnecting {
         default:
             return Self.missing
         }
+    }
+
+    /// A `repo` the session has: one of its directories, or none at all.
+    private static func isSessionRepo(_ repo: String?, of session: Session) -> Bool {
+        guard let repo else { return true }
+        return (session.summary.repoNames ?? []).contains(repo)
     }
 
     /// A press: checked as far as a stub can (the surface, the revision, a

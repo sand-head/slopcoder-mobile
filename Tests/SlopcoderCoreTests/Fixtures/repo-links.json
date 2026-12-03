@@ -1,0 +1,266 @@
+{
+  "links": [
+    {
+      "id": "019ad000-0000-7000-8000-000000000001",
+      "codeRepoUrl": "https://git.sand.town/sand_head/slopcoder-mobile",
+      "codeHost": "git.sand.town",
+      "peerRepoUrl": "https://github.com/sand-head/slopcoder-mobile",
+      "peerHost": "github.com",
+      "kind": "mirror",
+      "source": "forgeDeclared",
+      "ciCounts": "peerOnly",
+      "writeBack": true,
+      "writeBackAvailable": true,
+      "confirmedAt": "2026-12-02T10:00:00+00:00",
+      "problem": null
+    }
+  ],
+  "updateRefused": {
+    "link": null,
+    "error": "ciCounts must be both, peerOnly or codeHostOnly."
+  },
+  "updated": {
+    "link": {
+      "id": "019ad000-0000-7000-8000-000000000001",
+      "codeRepoUrl": "https://git.sand.town/sand_head/slopcoder-mobile",
+      "codeHost": "git.sand.town",
+      "peerRepoUrl": "https://github.com/sand-head/slopcoder-mobile",
+      "peerHost": "github.com",
+      "kind": "mirror",
+      "source": "forgeDeclared",
+      "ciCounts": "peerOnly",
+      "writeBack": true,
+      "writeBackAvailable": true,
+      "confirmedAt": "2026-12-02T10:00:00+00:00",
+      "problem": null
+    },
+    "error": null
+  },
+  "suggestions": {
+    "codeRepoUrl": "https://git.sand.town/sand_head/slopcoder-mobile",
+    "suggestions": [
+      {
+        "codeRepoUrl": "https://git.sand.town/sand_head/slopcoder-mobile",
+        "peerRepoUrl": "https://gitlab.com/sand-head/slopcoder-mobile",
+        "peerHost": "gitlab.com",
+        "source": "gitRemote",
+        "connectionAvailable": false,
+        "note": "Connect gitlab.com under Settings › Connections to link it."
+      }
+    ],
+    "notes": [
+      "Forgejo lists a repository's push mirrors only to its administrators; only the checkout's remotes were looked at."
+    ]
+  },
+  "ci": {
+    "allGreenOnTheMirrorCountedOnly": {
+      "repo": "slopcoder-mobile",
+      "sha": "efe5f7dd81905391990e8cb3b6738a2a14b929b7",
+      "verdict": "passing",
+      "hosts": [
+        {
+          "host": "git.sand.town",
+          "repo": "sand_head/slopcoder-mobile",
+          "role": "codeHost",
+          "counted": false,
+          "state": "read",
+          "answer": "failing",
+          "detail": null,
+          "runs": [
+            {
+              "id": "1038",
+              "number": "171",
+              "pipeline": "ci.yml",
+              "trigger": "push",
+              "state": "completed",
+              "result": "failure",
+              "webUrl": "https://git.sand.town/sand_head/slopcoder-mobile/actions/runs/171"
+            }
+          ],
+          "statuses": [],
+          "checks": [],
+          "deployments": [],
+          "mirror": null
+        },
+        {
+          "host": "github.com",
+          "repo": "sand-head/slopcoder-mobile",
+          "role": "peer",
+          "counted": true,
+          "state": "read",
+          "answer": "passing",
+          "detail": null,
+          "runs": [
+            {
+              "id": "46770266177",
+              "number": "138",
+              "pipeline": "ci",
+              "trigger": "push",
+              "state": "completed",
+              "result": "success",
+              "webUrl": "https://github.com/sand-head/slopcoder-mobile/actions/runs/46770266177"
+            }
+          ],
+          "statuses": [],
+          "checks": [],
+          "deployments": [],
+          "mirror": null
+        }
+      ],
+      "writeBack": null
+    },
+    "mirrorBehind": {
+      "repo": "slopcoder-mobile",
+      "sha": "efe5f7dd81905391990e8cb3b6738a2a14b929b7",
+      "verdict": "incomplete",
+      "hosts": [
+        {
+          "host": "git.sand.town",
+          "repo": "sand_head/slopcoder-mobile",
+          "role": "codeHost",
+          "counted": true,
+          "state": "read",
+          "answer": "passing",
+          "detail": null,
+          "runs": [
+            {
+              "id": "1038",
+              "number": "171",
+              "pipeline": "ci.yml",
+              "trigger": "push",
+              "state": "completed",
+              "result": "success",
+              "webUrl": "https://git.sand.town/sand_head/slopcoder-mobile/actions/runs/171"
+            }
+          ],
+          "statuses": [],
+          "checks": [],
+          "deployments": [],
+          "mirror": null
+        },
+        {
+          "host": "github.com",
+          "repo": "sand-head/slopcoder-mobile",
+          "role": "peer",
+          "counted": true,
+          "state": "notMirrored",
+          "answer": "notMirrored",
+          "detail": "github.com has no commit efe5f7dd81905391990e8cb3b6738a2a14b929b7 yet.",
+          "runs": [],
+          "statuses": [],
+          "checks": [],
+          "deployments": [],
+          "mirror": {
+            "lastSyncedAt": "2026-12-02T08:00:00+00:00",
+            "lastError": null,
+            "interval": "8h0m0s",
+            "syncOnCommit": true
+          }
+        }
+      ],
+      "writeBack": null
+    },
+    "bothCountedOneFails": {
+      "repo": "slopcoder-mobile",
+      "sha": "efe5f7dd81905391990e8cb3b6738a2a14b929b7",
+      "verdict": "failing",
+      "hosts": [
+        {
+          "host": "git.sand.town",
+          "repo": "sand_head/slopcoder-mobile",
+          "role": "codeHost",
+          "counted": true,
+          "state": "read",
+          "answer": "passing",
+          "detail": null,
+          "runs": [
+            {
+              "id": "1038",
+              "number": "171",
+              "pipeline": "ci.yml",
+              "trigger": "push",
+              "state": "completed",
+              "result": "success",
+              "webUrl": "https://git.sand.town/sand_head/slopcoder-mobile/actions/runs/171"
+            }
+          ],
+          "statuses": [],
+          "checks": [],
+          "deployments": [],
+          "mirror": null
+        },
+        {
+          "host": "github.com",
+          "repo": "sand-head/slopcoder-mobile",
+          "role": "peer",
+          "counted": true,
+          "state": "read",
+          "answer": "failing",
+          "detail": null,
+          "runs": [
+            {
+              "id": "46770266177",
+              "number": "138",
+              "pipeline": "ci",
+              "trigger": "push",
+              "state": "completed",
+              "result": "failure",
+              "webUrl": "https://github.com/sand-head/slopcoder-mobile/actions/runs/46770266177"
+            }
+          ],
+          "statuses": [],
+          "checks": [],
+          "deployments": [],
+          "mirror": null
+        }
+      ],
+      "writeBack": null
+    },
+    "mirrorUnreachable": {
+      "repo": "slopcoder-mobile",
+      "sha": "efe5f7dd81905391990e8cb3b6738a2a14b929b7",
+      "verdict": "incomplete",
+      "hosts": [
+        {
+          "host": "git.sand.town",
+          "repo": "sand_head/slopcoder-mobile",
+          "role": "codeHost",
+          "counted": true,
+          "state": "read",
+          "answer": "passing",
+          "detail": null,
+          "runs": [
+            {
+              "id": "1038",
+              "number": "171",
+              "pipeline": "ci.yml",
+              "trigger": "push",
+              "state": "completed",
+              "result": "success",
+              "webUrl": "https://git.sand.town/sand_head/slopcoder-mobile/actions/runs/171"
+            }
+          ],
+          "statuses": [],
+          "checks": [],
+          "deployments": [],
+          "mirror": null
+        },
+        {
+          "host": "github.com",
+          "repo": "sand-head/slopcoder-mobile",
+          "role": "peer",
+          "counted": true,
+          "state": "unavailable",
+          "answer": "unavailable",
+          "detail": "Couldn't reach GitHub: connection refused (scripted)",
+          "runs": [],
+          "statuses": [],
+          "checks": [],
+          "deployments": [],
+          "mirror": null
+        }
+      ],
+      "writeBack": null
+    }
+  }
+}

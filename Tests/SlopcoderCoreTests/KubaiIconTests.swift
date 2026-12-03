@@ -162,6 +162,7 @@ private func read(_ path: String) throws -> Data { try Data(contentsOf: root.app
             used[phase.icon] = "StorageTreeModel.Phase"
         }
         for fullness: StorageWords.Fullness in [.comfortable, .filling, .nearlyFull, .full] { used[StorageWords.icon(fullness)] = "StorageWords" }
+        for tone: LinkedCiTone in [.pass, .fail, .pending, .none] { used[RepoLinkWords.icon(tone)] = "RepoLinkWords" }
         let missing = used.filter { !KubaiIcons.contains($0.key) }.map { "\($0.key) (\($0.value))" }.sorted()
         #expect(missing.isEmpty, "\(missing)")
     }
