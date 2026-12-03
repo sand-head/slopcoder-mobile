@@ -58,7 +58,7 @@ private func stubSeam(_ server: StubServer) -> Seam {
 
     @Test func decodesTheFourCiSamples() throws {
         let ci = try RepoLinksFixture.load().ci
-        #expect(Set(ci.keys) == Set(StubWorld.LinkedCiSample.allCases.map(\.rawValue)))
+        #expect(Set(ci.keys) == Set(StubWorld.LinkedCiSample.allCases.filter { $0 != .noCiOnTheCodeHost }.map(\.rawValue)))
         for status in ci.values {
             #expect(status.repo == "slopcoder-mobile")
             #expect(status.sha == "efe5f7dd81905391990e8cb3b6738a2a14b929b7")
@@ -206,7 +206,7 @@ private func stubSeam(_ server: StubServer) -> Seam {
 
     @Test func wordsEveryVerdict() {
         let words = LinkedCiAnswer.allKnown.map(RepoLinkWords.answerTitle)
-        #expect(words == ["Failing", "Waiting for approval", "Incomplete", "Passing", "No CI ran", "Not mirrored yet", "Unavailable"])
+        #expect(words == ["Failing", "Waiting for approval", "Incomplete", "Passing", "No CI ran", "Not mirrored yet", "Unavailable", "No CI of its own"])
         #expect(RepoLinkWords.answerTitle(LinkedCiAnswer(rawValue: "flaky")) == "Unknown (flaky)")
         #expect(RepoLinkWords.answerTitle(LinkedCiAnswer(rawValue: "")) == "Unknown")
     }
@@ -234,6 +234,30 @@ private func stubSeam(_ server: StubServer) -> Seam {
         #expect(RepoLinkWords.hostAnswer(LinkedCiHost(state: .notMirrored, answer: .passing)) == .notMirrored)
         #expect(RepoLinkWords.hostAnswer(LinkedCiHost(state: .unavailable, answer: .passing)) == .unavailable)
         #expect(RepoLinkWords.hostTone(LinkedCiHost(state: .read, answer: .passing)) == .pass)
+    }
+
+    /// A code host with no CI of its own (`noCi`, never counted) is neutral,
+    /// and leaves the verdict to its peers: a passing mirror is still a pass.
+    @Test func aCodeHostWithNoCiOfItsOwnIsNeutral() {
+        let status = StubWorld.linkedCi(.noCiOnTheCodeHost)
+        let plain = status.hosts[0]
+        #expect((plain.role, plain.counted, plain.state, plain.answer) == (.codeHost, false, .noCi, .noCi))
+        #expect(RepoLinkWords.hostTitle(plain) == "No CI of its own")
+        #expect(RepoLinkWords.hostTone(plain) == .none)
+        #expect(RepoLinkWords.icon(RepoLinkWords.hostTone(plain)) == "info")
+        #expect(RepoLinkWords.hostMeta(plain) == "code host · not counted")
+        #expect(plain.detail == "It is a plain git remote, with no CI of its own.")
+        #expect(RepoLinkWords.shownVerdict(status) == .passing)
+        #expect(RepoLinkWords.countedLine(status) == "Counting github.com only.")
+        // Even marked counted, it doesn't make a pass incomplete; an unread counted host still does.
+        var marked = status
+        marked.hosts[0].counted = true
+        #expect(RepoLinkWords.shownVerdict(marked) == .passing)
+        marked.hosts.append(LinkedCiHost(host: "c", counted: true, state: .unavailable, answer: .passing))
+        #expect(RepoLinkWords.shownVerdict(marked) == .incomplete)
+        // The words decode, and a read host's `noneRan` is still "No CI ran".
+        #expect(LinkedCiAnswer.noCi.isKnown && LinkedCiHostState.noCi.isKnown)
+        #expect(RepoLinkWords.hostTitle(LinkedCiHost(counted: false, state: .read, answer: .noneRan, detail: "x")) == "No CI ran")
     }
 
     /// A `passing` verdict over a counted host that wasn't read is shown as incomplete.
@@ -519,7 +543,8 @@ private func stubSeam(_ server: StubServer) -> Seam {
         for sample in StubWorld.LinkedCiSample.allCases {
             let sha = try #require(StubWorld.linkedCiShas[sample])
             let status = try await seam.linkedCi(StubWorld.idleId, repo: "slopcoder", sha: sha)
-            #expect(status == f.ci[sample.rawValue], "\(sample)")
+            // The stub's own sample is not in the fixture.
+            #expect(status == (sample == .noCiOnTheCodeHost ? StubWorld.linkedCi(sample) : f.ci[sample.rawValue]), "\(sample)")
         }
         #expect(try await seam.linkedCi(StubWorld.idleId, repo: nil) == f.ci["allGreenOnTheMirrorCountedOnly"])
         #expect(try await seam.linkedCi(StubWorld.runningId, repo: nil) == f.ci["mirrorBehind"])
@@ -552,6 +577,13 @@ private func stubSeam(_ server: StubServer) -> Seam {
         #expect(try await confirm("https://codeberg.org/o/r", "https://github.com/o/r").error == "No connection of yours serves codeberg.org.")
         #expect(try await confirm(code, "https://gitlab.com/sand-head/slopcoder-mobile").error
             == "No connection of yours serves gitlab.com; add one under Settings › Connections first.")
+
+        // A plain git remote is never the counterpart, only the code host.
+        #expect(try await confirm(code, "https://git.internal/sand/slopcoder-mobile").error == StubWorld.plainGitPeerRefusal("git.internal"))
+        #expect(StubWorld.plainGitPeerRefusal("h") == "h is a plain git remote with no CI, so it can't be the linked mirror whose CI is read. Link it the other way round: the plain git repository as the code host, a repository with CI as its counterpart.")
+        let fromPlain = try #require(try await confirm("https://git.internal/sand/notes", "https://github.com/sand-head/notes").link)
+        #expect(!fromPlain.writeBackAvailable)
+        #expect(try await seam.deleteRepoLink(fromPlain.id))
 
         let made = try #require(try await confirm(code, "https://github.com/stub-person/slopcoder-mobile").link)
         #expect((made.source, made.ciCounts, made.writeBack, made.writeBackAvailable) == (.gitRemote, .both, false, true))

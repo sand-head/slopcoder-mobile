@@ -1,13 +1,17 @@
-// The Connections page's token form: connect GitHub or a Forgejo with a
-// personal access token, or replace the token of a token connection.
+// The Connections page's token form: connect a git service with a personal
+// access token, or replace the token of a token connection.
 //
 // A port of the web's form (`Connections.razor`, `GitTokenInput` and
-// `ConnectTokenAsync`). The server decides almost everything — whether the
-// token works, whether an unregistered instance is public, whether the account
-// is already connected through OAuth — and says so in a sentence, which is
-// shown as it came. What is decided here is only what needs no server: a token
-// is there, a Forgejo has a URL, a replacement keeps its service and instance,
-// and one submission at a time.
+// `ConnectTokenAsync`), built from the server's descriptors
+// (`GET /git/kinds`, `GitKindSignIn`): which kinds take a token, whether each
+// asks for an instance (fixed, optional with a default, required), what the
+// token needs. A server from before that route gets `GitKindSignIn.fallback`,
+// today's GitHub and Forgejo. The server decides almost everything else —
+// whether the token works, whether an instance is acceptable (GitLab's must be
+// https), whether the account is already connected through OAuth — and says
+// so in a sentence, which is shown as it came. What is decided here is only
+// what needs no server: a token is there, a required instance is, a
+// replacement keeps its service and instance, and one submission at a time.
 //
 // The token lives in `token` and nowhere else: not in an error, not in a
 // description of the form or its request, not on disk. It is emptied the
@@ -30,14 +34,19 @@ public enum GitTokenOutcome: Equatable, Sendable {
 @Observable
 public final class GitTokenForm {
     public private(set) var kind: GitServiceKind
-    /// The Forgejo instance, as typed or picked. Ignored for GitHub.
+    /// The instance, as typed or picked. Not sent where the kind's is fixed,
+    /// nor when left empty where it is optional.
     public var baseUrl: String
     /// The secret. Never logged, never kept: see the file's header.
     public var token = ""
+    /// The username sent with the token, for a kind whose descriptor asks for one (a plain git host).
+    public var username = ""
     /// The token connection whose token this replaces, when opened from one.
     public let replacing: GitConnectionSummary?
-    /// The registered Forgejo instances, offered beside the typed URL.
-    public let instances: [GitAppSummary]
+    /// The kinds a token connects, in the server's order.
+    public let services: [GitKindSignIn]
+    /// The registered apps (`GET /git/apps`): their instances are offered beside the typed URL.
+    public let apps: [GitAppSummary]
     public private(set) var busy = false
     /// The server's sentence, or this form's, about the last submission.
     public private(set) var error: String?
@@ -48,18 +57,37 @@ public final class GitTokenForm {
     /// - Parameters:
     ///   - replacing: the troubled token connection to replace the token of;
     ///     nil for a new connection.
-    ///   - apps: the registered git apps (`GET /git/apps`); only the Forgejo
-    ///     ones are offered.
+    ///   - apps: the registered git apps (`GET /git/apps`).
+    ///   - kinds: `GET /git/kinds`; nil from a server without the route, which
+    ///     connects GitHub and Forgejo only (`GitKindSignIn.fallback`).
     public init(
-        replacing: GitConnectionSummary? = nil, apps: [GitAppSummary] = [],
+        replacing: GitConnectionSummary? = nil, apps: [GitAppSummary] = [], kinds: [GitKindSignIn]? = nil,
         seam: @escaping @MainActor () -> Seam?, feedback: Feedback = .silent
     ) {
         self.replacing = replacing
-        self.kind = replacing?.kind ?? .gitHub
-        self.baseUrl = replacing?.kind == .forgejo ? replacing?.baseUrl ?? "" : ""
-        self.instances = SettingsLogic.gitTokenInstances(apps)
+        self.apps = apps
+        let services = Self.tokenKinds(kinds)
+        self.services = services
+        self.kind = replacing?.kind ?? services.first?.kind ?? .gitHub
         self.seam = seam
         self.feedback = feedback
+        self.baseUrl = ""
+        if let replacing, descriptor.instanceMode != .fixed { baseUrl = replacing.baseUrl ?? "" }
+    }
+
+    /// The kinds a token signs in to; a descriptor without `token` (Tangled) has its own form.
+    public nonisolated static func tokenKinds(_ kinds: [GitKindSignIn]?) -> [GitKindSignIn] {
+        (kinds ?? GitKindSignIn.fallback).filter(\.signsInWithToken)
+    }
+
+    /// The chosen kind's descriptor. A replacement's kind that the list lacks
+    /// (an older server's, or one no longer offered) gets one from what the
+    /// row says: an instance when it has one.
+    public var descriptor: GitKindSignIn {
+        if let found = services.first(where: { $0.kind == kind }) { return found }
+        if let known = GitKindSignIn.fallback.first(where: { $0.kind == kind }) { return known }
+        let typed = replacing?.baseUrl.truthy
+        return GitKindSignIn(kind: kind, label: kind.label ?? "", instance: typed == nil ? .fixed : .required)
     }
 
     /// A replacement is for the same account: its service and instance are fixed.
@@ -74,12 +102,55 @@ public final class GitTokenForm {
         "A personal access token, validated with the service before it is stored. It never comes back to this page."
 
     /// Whether cancelling throws something away.
-    public var dirty: Bool { !token.isEmpty || (!locked && kind == .forgejo && !baseUrl.isEmpty) }
+    public var dirty: Bool {
+        !token.isEmpty || (!locked && asksForInstance && !baseUrl.isEmpty) || (asksForUsername && !username.isEmpty)
+    }
 
     /// The instance URL is asked for.
-    public var asksForInstance: Bool { kind == .forgejo }
+    public var asksForInstance: Bool { descriptor.instanceMode != .fixed }
 
-    public var scopes: String { SettingsLogic.gitTokenScopes(kind) }
+    /// It must be typed: there is no default.
+    public var requiresInstance: Bool { descriptor.instanceMode == .required }
+
+    /// What the empty field means, or an example where it must be typed.
+    public var instancePlaceholder: String {
+        if let example = SettingsLogic.gitTokenInstanceExample(kind) { return example }
+        return descriptor.instanceMode == .optional ? descriptor.defaultInstance ?? "" : "https://git.example.com"
+    }
+
+    /// The instance field's name: what the web calls it for the kind.
+    public var instanceLabel: String { SettingsLogic.gitTokenInstanceLabel(kind) }
+
+    /// A secret that goes with a username is a password as often as a token
+    /// (a plain git host's): it is sent as typed, spaces and all, and called so.
+    public var takesPassword: Bool { asksForUsername }
+
+    /// The secret field's name.
+    public var tokenLabel: String { takesPassword ? "password or token" : "token" }
+
+    /// The instance field's hint, the web form's words made per kind.
+    public var instanceHint: String { SettingsLogic.gitTokenInstanceHint(descriptor) }
+
+    /// The username is asked for (`GitKindSignIn.username` is not `none`).
+    public var asksForUsername: Bool { descriptor.usernameMode != .none }
+
+    /// It must be typed.
+    public var requiresUsername: Bool { descriptor.usernameMode == .required }
+
+    /// What the token needs: the server's sentence.
+    public var scopes: String { descriptor.tokenHint ?? "" }
+
+    /// Where a browser sign-in for this kind is, when the server offers one and an app is registered for it.
+    public func oAuthHint(server: String?) -> String? {
+        guard descriptor.methods.contains(.oAuth), apps.contains(where: { $0.kind == kind }) else { return nil }
+        let page = server.map { "\(trimTrailingSlashes($0))/settings/connections" } ?? "slopcoder's settings"
+        return "Or sign in to \(descriptor.name) instead: that round trip lands in a browser, so open \(page) on a computer and press Connect there."
+    }
+
+    /// The registered instances of the chosen kind, each always allowed, private network or not.
+    public var instances: [GitAppSummary] {
+        asksForInstance ? SettingsLogic.gitTokenInstances(apps, kind: kind) : []
+    }
 
     /// The registered instance the typed URL is, if it is one.
     public var pickedInstance: GitAppSummary? {
@@ -88,18 +159,14 @@ public final class GitTokenForm {
         return instances.first { Self.comparable($0.baseUrl ?? "") == typed }
     }
 
-    /// What a token can connect. Tangled signs in with an app password or
-    /// OAuth instead; the server refuses a token for it.
-    public nonisolated static let services: [GitServiceKind] = [.gitHub, .forgejo]
-
     public func choose(_ kind: GitServiceKind) {
-        guard !locked, !busy, kind != self.kind, Self.services.contains(kind) else { return }
+        guard !locked, !busy, kind != self.kind, services.contains(where: { $0.kind == kind }) else { return }
         self.kind = kind
         error = nil
     }
 
     public func pick(_ instance: GitAppSummary) {
-        guard !locked, !busy, let url = instance.baseUrl else { return }
+        guard !locked, !busy, asksForInstance, instance.kind == kind, let url = instance.baseUrl else { return }
         baseUrl = url
         error = nil
     }
@@ -107,16 +174,29 @@ public final class GitTokenForm {
     /// Why the form can't be sent as it stands, or nil when it can. Only what
     /// needs no server; the wording of the first is the server's own.
     public var problem: String? {
-        if token.jsTrim.isEmpty { return "Paste a token." }
-        if kind == .forgejo, baseUrl.jsTrim.isEmpty { return "Enter the Forgejo instance's URL." }
+        if token.jsTrim.isEmpty { return takesPassword ? "Paste the password or token." : "Paste a token." }
+        if requiresInstance, baseUrl.jsTrim.isEmpty {
+            // The server's sentence where the field is not an instance's.
+            switch kind {
+            case .git: return "Enter the repository's https URL, or a prefix ending in /."
+            // `AzureDevOpsForge.NoOrganization`.
+            case .azureDevOps: return "Enter the organization's URL, such as https://dev.azure.com/your-organization."
+            default: return "Enter the \(descriptor.name) instance's URL."
+            }
+        }
+        // `PlainGitForge.ValidateTokenAsync`'s sentence.
+        if requiresUsername, username.jsTrim.isEmpty { return "Enter the username that goes with the secret." }
         return nil
     }
 
-    /// The body to send: GitHub has no instance, so none is sent.
+    /// The body to send: no instance where it is fixed, or optional and left
+    /// empty (the server reads that as the default); no username unless asked.
     public var request: ConnectGitTokenRequest? {
         guard problem == nil else { return nil }
+        let typed = baseUrl.jsTrim
         return ConnectGitTokenRequest(
-            kind: kind, baseUrl: kind == .forgejo ? baseUrl.jsTrim : nil, token: token.jsTrim
+            kind: kind, baseUrl: asksForInstance && !typed.isEmpty ? typed : nil, token: takesPassword ? token : token.jsTrim,
+            username: asksForUsername && !username.jsTrim.isEmpty ? username.jsTrim : nil
         )
     }
 

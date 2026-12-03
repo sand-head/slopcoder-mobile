@@ -124,7 +124,8 @@ private let password = "abcd-efgh-ijkl-mnop"
 
     @Test func neverOffersTangledForAToken() async {
         let form = await GitTokenForm(seam: { nil })
-        #expect(GitTokenForm.services == [.gitHub, .forgejo])
+        #expect(await form.services.map(\.kind) == [.gitHub, .forgejo])
+        #expect(GitTokenForm.tokenKinds(StubWorld.gitKinds).map(\.kind) == [.gitHub, .forgejo, .gitLab, .azureDevOps, .git])
         await form.choose(.tangled)
         #expect(await form.kind == .gitHub)
     }

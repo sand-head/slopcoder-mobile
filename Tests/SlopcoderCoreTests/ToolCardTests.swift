@@ -230,3 +230,29 @@ func replay(_ file: String, sourceLocation: SourceLocation = #_sourceLocation) t
         }
     }
 }
+
+@Suite struct ForgeRefusalCardTests {
+    /// An issue tool on Azure DevOps answers with the forge's sentence (as a
+    /// result, not a failed call, the way a plain git remote's refusal comes):
+    /// both are shown as the plain result, with nothing drawn as an error.
+    @Test func showsAForgesRefusalAsItsPlainResult() {
+        let azure = "Error: Azure DevOps tracks work items, not issues, and slopcoder does not read or write work items; open Boards in the organization for them."
+        let plain = "Error: git.example is a plain git remote: slopcoder can clone, fetch and push it, but it has no pull requests, issues or CI."
+        for result in [azure, plain] {
+            for (tool, input) in [
+                ("list_issues", #"{"repo":"powershell/PowerShell/PSGallery"}"#), ("get_issue", #"{"repo":"o/r","number":3}"#),
+                ("create_issue", #"{"repo":"o/r","title":"t"}"#), ("add_issue_comment", #"{"repo":"o/r","number":3,"body":"b"}"#),
+            ] {
+                let card = buildToolCard(tool, inputJson: input, result: result, isError: false)
+                let drawnAsError = card.blocks.contains { $0.isErrorText }
+                #expect(!drawnAsError, "\(tool)")
+                let shown = card.blocks.last { $0.label == "result" }
+                switch shown?.content {
+                case .text(let tone, let text)?: #expect(tone == .plain && text == result, "\(tool)")
+                case .list(let entries)?: #expect(entries.map(\.text) == [result], "\(tool)")
+                default: Issue.record("\(tool): no result block")
+                }
+            }
+        }
+    }
+}

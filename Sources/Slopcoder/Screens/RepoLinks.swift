@@ -148,7 +148,7 @@ private struct LinkedCiView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     KubaiIcon(tone.icon, size: 16).foregroundStyle(tone.color)
-                    BodyText(RepoLinkWords.answerTitle(RepoLinkWords.hostAnswer(host)), size: 15, color: tone.color, medium: true)
+                    BodyText(RepoLinkWords.hostTitle(host), size: 15, color: tone.color, medium: true)
                     Spacer(minLength: 0)
                 }
                 .accessibilityElement(children: .combine)

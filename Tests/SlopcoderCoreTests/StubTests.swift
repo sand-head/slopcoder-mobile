@@ -182,7 +182,7 @@ private let never: SessionHub.Sleep = { _ in try await Task.sleep(nanoseconds: 6
         #expect(try await seam.connections().count == 1)
         #expect(try await seam.gitConnections().count == 3)
         #expect(try await seam.tangledSignIn() == StubWorld.tangledOptions)
-        #expect(try await seam.gitApps().count == 2)
+        #expect(try await seam.gitApps().count == 3)
         #expect(try await seam.nodes().isEmpty)
         #expect(try await seam.facets().count == 2)
         #expect(try await seam.skills().isEmpty)

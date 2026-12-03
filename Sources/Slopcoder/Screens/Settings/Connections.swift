@@ -14,6 +14,8 @@ struct ConnectionsPage: View {
     @State private var apps: [GitAppSummary] = []
     /// How Tangled may be connected; nil when this server has no Tangled.
     @State private var tangled: TangledSignInOptions?
+    /// How each kind signs in (`GET /git/kinds`); nil from a server without the route.
+    @State private var kinds: [GitKindSignIn]?
     @State private var tangledSheet: TangledSheet?
     @State private var error: String?
     @State private var problem: String?
@@ -62,7 +64,7 @@ struct ConnectionsPage: View {
             }
             SettingsSection(label: "git services", count: git.count) {
                 if git.isEmpty {
-                    Hint("No git accounts connected. Connect GitHub, a Forgejo instance\(tangled == nil ? "" : " or Tangled") to pick repositories, clone private repos, and let the agent open pull requests — slopcoder never sees your password.")
+                    Hint(SettingsLogic.gitEmptyHint(kinds: kinds, tangled: tangled != nil))
                         .padding(.vertical, 8)
                 }
                 ForEach(git) { account in
@@ -74,10 +76,11 @@ struct ConnectionsPage: View {
                         AppButton("Connect Tangled", variant: .outline, disabled: busy) { openTangled(nil) }
                     }
                     if let gitNote { Note(text: gitNote, ok: true) }
-                    if apps.isEmpty {
+                    let signIns = SettingsLogic.gitOAuthApps(apps, kinds: kinds)
+                    if signIns.isEmpty {
                         Hint("No git service apps are registered yet, so there is nothing to sign in through; a token still works. Ask an administrator to register one.")
                     } else {
-                        Hint("Signing in with \(apps.map(SettingsLogic.gitAppLabel).joined(separator: " or ")) is a round trip that lands in a browser: open \(model.auth.credential.map { "\($0.server)/settings/connections" } ?? "slopcoder") on a computer and press Connect there. The account shows up here once it is linked.")
+                        Hint("Signing in with \(signIns.map(SettingsLogic.gitAppLabel).joined(separator: " or ")) is a round trip that lands in a browser: open \(model.auth.credential.map { "\($0.server)/settings/connections" } ?? "slopcoder") on a computer and press Connect there. The account shows up here once it is linked.")
                     }
                 }
                 .padding(.top, 10)
@@ -112,7 +115,7 @@ struct ConnectionsPage: View {
         }
         .sheet(isPresented: $codex, onDismiss: { Task { await load() } }) { CodexConnect() }
         .sheet(item: $tokenSheet, onDismiss: { Task { await load() } }) { sheet in
-            GitTokenEditor(replacing: sheet.replacing, apps: apps) { outcome in gitNote = outcome.note }
+            GitTokenEditor(replacing: sheet.replacing, apps: apps, kinds: kinds) { outcome in gitNote = outcome.note }
         }
         .sheet(item: $tangledSheet, onDismiss: { Task { await load() } }) { sheet in
             if let tangled {
@@ -187,10 +190,12 @@ struct ConnectionsPage: View {
             async let accounts = try? seam.gitConnections()
             async let registered = try? seam.gitApps()
             async let tangledOptions = try? seam.tangledSignIn()
+            async let signIns = try? seam.gitKinds()
             connections = try await seam.connections()
             git = await accounts ?? []
             apps = await registered ?? []
             tangled = await tangledOptions ?? nil
+            kinds = await signIns ?? nil
             error = nil
         } catch {
             if isCancellation(error) { return }
@@ -549,13 +554,16 @@ private struct ProviderEditor: View {
 
 // MARK: - a git token
 
-/// Connect GitHub or a Forgejo with a personal access token, or replace a token
+/// Connect a git service with a personal access token — the kinds, and what
+/// each asks for, from the server's `/git/kinds` — or replace a token
 /// connection's token. What it decides is `GitTokenForm` in the core; this lays
 /// it out. The token is a secure field's text in that model, which the sheet
 /// owns: it goes when the sheet does, and is emptied as it goes.
 private struct GitTokenEditor: View {
     let replacing: GitConnectionSummary?
     let apps: [GitAppSummary]
+    /// `GET /git/kinds`; nil from an older server (GitHub and Forgejo then).
+    let kinds: [GitKindSignIn]?
     let onDone: (GitTokenOutcome) -> Void
     @Environment(AppModel.self) private var app
     @State private var kept = Kept<GitTokenForm>()
@@ -564,8 +572,9 @@ private struct GitTokenEditor: View {
         let app = self.app
         let replacing = self.replacing
         let apps = self.apps
+        let kinds = self.kinds
         GitTokenEditorView(
-            form: kept.model { GitTokenForm(replacing: replacing, apps: apps, seam: { app.seam }, feedback: .haptics) },
+            form: kept.model { GitTokenForm(replacing: replacing, apps: apps, kinds: kinds, seam: { app.seam }, feedback: .haptics) },
             onDone: onDone
         )
     }
@@ -575,6 +584,7 @@ private struct GitTokenEditorView: View {
     @Bindable var form: GitTokenForm
     let onDone: (GitTokenOutcome) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         EditorSheet(
@@ -595,8 +605,8 @@ private struct GitTokenEditorView: View {
             } else {
                 SheetGroup(
                     label: "service",
-                    options: GitTokenForm.services.map {
-                        SheetOption(key: String($0.rawValue), label: SettingsLogic.gitServiceLabel($0), kind: $0, showsMark: true)
+                    options: form.services.map {
+                        SheetOption(key: String($0.kind.rawValue), label: $0.name, kind: $0.kind, showsMark: true)
                     },
                     selected: String(form.kind.rawValue),
                     onSelect: { key in Int(key).map { form.choose(GitServiceKind(rawValue: $0)) } }
@@ -607,7 +617,7 @@ private struct GitTokenEditorView: View {
                         SheetGroup(
                             label: "registered here",
                             options: form.instances.map {
-                                SheetOption(key: $0.id, label: SettingsLogic.gitAppLabel($0), description: $0.baseUrl, kind: .forgejo, showsMark: true)
+                                SheetOption(key: $0.id, label: SettingsLogic.gitAppLabel($0), description: $0.baseUrl, kind: $0.kind, showsMark: true)
                             },
                             selected: form.pickedInstance?.id ?? "",
                             onSelect: { id in form.instances.first { $0.id == id }.map(form.pick) }
@@ -615,12 +625,17 @@ private struct GitTokenEditorView: View {
                         .disabled(form.busy)
                     }
                     FormField(
-                        label: "instance url", text: $form.baseUrl, placeholder: "https://git.example.com",
-                        hint: SettingsLogic.gitTokenInstanceHint, mono: true, keyboard: .URL, editable: !form.busy
+                        label: form.requiresInstance ? form.instanceLabel : "\(form.instanceLabel) · optional", text: $form.baseUrl,
+                        placeholder: form.instancePlaceholder, hint: form.instanceHint, mono: true, keyboard: .URL,
+                        editable: !form.busy
                     )
                 }
             }
-            FormField(label: "token", text: $form.token, hint: form.scopes, secure: true, mono: true, editable: !form.busy)
+            if form.asksForUsername {
+                FormField(label: form.requiresUsername ? "username" : "username · optional", text: $form.username, mono: true, editable: !form.busy)
+            }
+            FormField(label: form.tokenLabel, text: $form.token, hint: form.scopes.isEmpty ? nil : form.scopes, secure: true, mono: true, editable: !form.busy)
+            if !form.locked, let oAuth = form.oAuthHint(server: app.auth.credential?.server) { Hint(oAuth) }
             if form.busy { BodyText("Validating…", size: 13) }
         }
         .onDisappear { form.forget() }

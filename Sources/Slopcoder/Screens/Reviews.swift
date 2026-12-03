@@ -740,8 +740,10 @@ private struct FindingCard: View {
                         disabled: disabled || busy || !canDecide, action: onPreview
                     )
                 }
-                AppButton("Fix it", variant: .outline, busy: fixing, disabled: disabled || busy || detail == nil) {
-                    Task { await fixIt() }
+                if ReviewFormat.fixRepoUrl(target) != nil {
+                    AppButton("Fix it", variant: .outline, busy: fixing, disabled: disabled || busy || detail == nil) {
+                        Task { await fixIt() }
+                    }
                 }
                 if shown.disposition == .dismissed {
                     AppButton("Reopen", variant: .ghost, busy: busy, disabled: disabled || busy || !canDecide) {
@@ -790,7 +792,7 @@ private struct FindingCard: View {
         fixing = true
         defer { fixing = false }
         do {
-            let request = ReviewFormat.fixRequest(target: target, detail: detail)
+            guard let request = ReviewFormat.fixRequest(target: target, detail: detail) else { return }
             let selection = ModelSelection.autoRoute
             guard let id = try await seam.createSession(
                 CreateSessionRequest(selection: selection, initialPrompt: request.prompt, repoUrls: [request.repoUrl])

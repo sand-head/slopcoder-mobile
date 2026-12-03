@@ -146,10 +146,11 @@ private let secret = "ghp_s3cr3t_never_shown"
         #expect(apps.map(SettingsLogic.gitAppLabel) == ["GitHub", "git.example", "Forgejo"])
     }
 
-    /// The web form's words.
+    /// The web form's words, for a server from before `/git/kinds`.
     @Test func saysWhichScopesEachServiceNeeds() {
-        #expect(SettingsLogic.gitTokenScopes(.gitHub).hasPrefix("A classic token needs repo (and workflow to push changes to workflow files)."))
-        #expect(SettingsLogic.gitTokenScopes(.forgejo) == "Create one under Settings → Applications on the instance, with read and write on repository and issue, and read on user.")
+        let hints = GitKindSignIn.fallback.map(\.tokenHint)
+        #expect(hints[0]?.hasPrefix("A classic token needs repo (and workflow to push changes to workflow files).") == true)
+        #expect(hints[1] == "Create one under Settings → Applications on the instance, with read and write on repository and issue, and read on user.")
     }
 }
 
@@ -174,6 +175,9 @@ private let secret = "ghp_s3cr3t_never_shown"
         #expect(form.title == "Connect with a token")
         #expect(form.confirm == "Validate & connect")
         #expect(!form.dirty)
+        // Registered instances are offered for the kind that asks for one.
+        #expect(form.instances.isEmpty)
+        form.choose(.forgejo)
         #expect(form.instances.map(\.id) == ["fj"])
     }
 
@@ -309,7 +313,7 @@ private let secret = "ghp_s3cr3t_never_shown"
         let git = try await seam.gitConnections()
         #expect(git.map(\.credential) == [.oAuth, .token, .appPassword])
         #expect(git.map { SettingsLogic.gitRowFix($0, tangled: true) } == [.none, .replaceToken, .signInAgain])
-        #expect(try await seam.gitApps().map(\.kind) == [.gitHub, .forgejo])
+        #expect(try await seam.gitApps().map(\.kind) == [.gitHub, .forgejo, .git])
         #expect(server.exchanges.allSatisfy { $0.status < 400 })
     }
 
@@ -389,7 +393,7 @@ private let secret = "ghp_s3cr3t_never_shown"
         #expect(try await connect(.gitHub, nil, "  ").error == "Paste a token.")
         #expect(try await connect(.gitHub, nil, "ghp a").error == "That doesn't look like a token: it has spaces, control or non-ASCII characters in it, or is far too long.")
         #expect(try await connect(.gitHub, nil, String(repeating: "a", count: 4097)).error?.hasPrefix("That doesn't look like a token") == true)
-        #expect(try await connect(GitServiceKind(rawValue: 5), nil, "t").error == "That kind of git service can't be connected.")
+        #expect(try await connect(GitServiceKind(rawValue: 99), nil, "t").error == "That kind of git service can't be connected.")
         #expect(try await connect(.gitHub, nil, "ghp_é").error?.hasPrefix("That doesn't look like a token") == true)
         #expect(try await connect(.tangled, nil, "t").error == "Tangled connects with an app password or by signing in, not with a token.")
         #expect(try await connect(.gitHub, "https://git.example", "t").error == "A GitHub token is for github.com; leave the instance URL empty.")

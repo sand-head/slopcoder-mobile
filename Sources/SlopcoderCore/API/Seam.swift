@@ -795,6 +795,19 @@ public final class Seam: Sendable {
         return value ?? ConnectGitTokenResult(error: Seam.unanswered)
     }
 
+    /// How each kind of git service signs in here (`GET /git/kinds`), or nil
+    /// from a server from before the route (404), which the form meets with
+    /// `GitKindSignIn.fallback`.
+    public func gitKinds() async throws -> [GitKindSignIn]? {
+        let (status, value) = try await request([JSONValue].self, "GET", "api/seam/git/kinds")
+        if status == 404 { return nil }
+        // Entry by entry, so one this build can't read costs only itself.
+        return (value ?? []).compactMap { entry in
+            guard case .object = entry, let data = try? Wire.encode(entry) else { return nil }
+            return try? Wire.decode(GitKindSignIn.self, from: data)
+        }
+    }
+
     /// How Tangled may be connected here, or nil when the server has none: it
     /// answers `null`, or — from before Tangled — 404.
     public func tangledSignIn() async throws -> TangledSignInOptions? {

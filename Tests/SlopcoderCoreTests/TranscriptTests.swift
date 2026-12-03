@@ -814,12 +814,20 @@ private let partner = "0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
         var detail = CodeReviewFindingDetail(trigger: "On a 404", badBehavior: "It crashes", causalChange: "The guard was removed", suggestedRemediation: " ")
         detail.finding = CodeReviewFindingSummary(id: "f", rank: 2, path: "src/a.swift", side: .head, startLine: 3, endLine: 5, title: "Crash on 404")
         let request = ReviewFormat.fixRequest(target: pull, detail: detail)
-        #expect(request.repoUrl == "https://git.sand.town/sand/slop")
-        #expect(request.prompt == "Fix this code review finding and open a PR with the fix.\n\nsand/slop#42 — #2 Crash on 404\nsrc/a.swift:3-5\n\nOn a 404\nIt crashes\nThe guard was removed")
+        #expect(request?.repoUrl == "https://git.sand.town/sand/slop")
+        #expect(request?.prompt == "Fix this code review finding and open a PR with the fix.\n\nsand/slop#42 — #2 Crash on 404\nsrc/a.swift:3-5\n\nOn a 404\nIt crashes\nThe guard was removed")
         var github = pull
         github.forgeKind = .gitHub
         github.canonicalAuthority = "github.com"
-        #expect(ReviewFormat.fixRequest(target: github, detail: detail).repoUrl == "https://github.com/sand/slop.git")
+        #expect(ReviewFormat.fixRequest(target: github, detail: detail)?.repoUrl == "https://github.com/sand/slop.git")
+        // GitLab's identity is a numeric project id and Tangled's a DID: no clone URL can be made, so no fix.
+        // Azure DevOps' reviews are keyed on GUIDs: no fix either.
+        for kind in [GitServiceKind.gitLab, .tangled, .azureDevOps, GitServiceKind(rawValue: 42)] {
+            var other = pull
+            other.forgeKind = kind
+            other.repositoryOwner = "278964"
+            #expect(ReviewFormat.fixRequest(target: other, detail: detail) == nil)
+        }
     }
 }
 

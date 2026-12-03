@@ -85,8 +85,15 @@ Two settings stay web-only for a reason other than effort: the account's profile
 sign-ins are Identity's cookie pages, which a device key cannot reach, and connecting a
 git account through OAuth is a round trip that lands on a cookie session. The phone lists
 and disconnects git accounts, says where to sign one in, and connects one with a personal
-access token instead (Settings → Connections → Add a token): GitHub, a Forgejo an
-administrator registered, or any Forgejo on the public internet. A row says when it is a
+access token instead (Settings → Connections → Add a token): the kinds the server lists in
+`GET /git/kinds` — GitHub, a Forgejo, GitLab (gitlab.com when the instance is left empty,
+any https instance otherwise), a plain git host (a repository URL or a prefix, with a
+username and a password or token), and an Azure DevOps organization (its URL, in any of
+the server's spellings, including the legacy `{org}.visualstudio.com`) —
+with the form built from each kind's descriptor (whether an instance is fixed, optional or
+required, whether a username goes with the token, the token hint). An older server without
+that route gets GitHub and Forgejo, as before. A connection's `capabilities`, when sent,
+say what its forge can do (`GitCapabilities`, falling back on the kind). A row says when it is a
 token connection, and a troubled one offers "replace token", which swaps the token in
 place; a troubled OAuth one says "reconnect", on the web. The token is a secure field's
 text for as long as the sheet is open and nowhere else — not logged, not stored, not in an
@@ -395,7 +402,7 @@ talks to a canned server in process (`Sources/SlopcoderCore/Stub`) through the s
 transport and hub seams the real client uses: two sessions, models, facets, a routine, an
 artifact, and the settings reads — and git accounts of both kinds, with token sign-in held
 to the server's rules (`StubGit.swift`), and repo links: two links, two offers and the
-server's four CI samples (`StubRepoLinks.swift`). It never touches the Keychain or the network and never
+server's four CI samples plus a plain git code host with no CI of its own (`StubRepoLinks.swift`). It never touches the Keychain or the network and never
 registers for push; a release build cannot enter it. The stub is tested on Linux by
 walking the UI tests' path through the real screen models.
 - **`release.yml`**, started by hand: runs the tests, stamps the version (the date), the
@@ -540,6 +547,19 @@ Verified, on Linux, by `swift test`:
   recognised from a URL, the form's checks (the server's handle and app-password
   sentences, before anything is sent), its busy and error states and the password dropped
   either way, and the stub's sign-in rules (in place by account, the refusals).
+- Git kinds: `/git/kinds` decoded (the server's own GitLab line) with unknown instance,
+  method and username words kept, a 404 as an older server; the token form per instance
+  mode (fixed sends none, optional sends none when empty, required insists) and per
+  username mode; the web sign-in pointed at only where an app is registered; capabilities
+  from the server or the kind; gitlab.com recognised; no review "Fix it" where the review's
+  identity is no path (GitLab, Tangled); the stub's GitLab token rules and sentences (its
+  API address refused) and plain git's (`PlainGitScope`'s refusals, a registered origin
+  on a private network); only OAuth kinds' apps offered to sign in through; a code host
+  with no CI of its own (`noCi`) drawn neutral and left out of the verdict, and a plain git
+  counterpart refused; the stub's Azure DevOps organization forms and
+  sentences (`AzureDevOpsForgeTests`' cases), dev.azure.com and *.visualstudio.com
+  recognised, no review "Fix it" for it, and its work-items refusal (like plain git's)
+  shown as a plain tool result.
 - Repo links: the server's output (`Fixtures/repo-links.json`, a copy of the slopcoder repo's
   `tests/fixtures/repo-links.json`) decoded with its values pinned — the links, a refused and
   an accepted update, the suggestions and the four CI samples; words a newer server might
@@ -595,6 +615,9 @@ Not verified:
   its stacked bar, its expanding parts, polling while a measurement runs). The Storage page
   has only met the stub and the server's recorded output: nothing about it has run against a
   live server (the first read measuring, polling to the end, a refresh, `me` deciding the row).
+- The token sheet with GitLab and the descriptor-driven fields at run time (the optional
+  instance field and its placeholder, the username field), and GitLab, Azure DevOps and
+  plain git against a live server.
 - Repo links at run time: the offer over the transcript (and how it shares the top inset
   with the connection banner), the Connections rows' counting menu, write-back switch and
   unlink question, the CI page reached from the session panel, the approval card for

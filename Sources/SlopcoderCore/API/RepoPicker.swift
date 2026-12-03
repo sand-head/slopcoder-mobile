@@ -49,15 +49,19 @@ public func recentToChoice(_ repo: RecentRepo) -> RepoChoice {
 }
 
 /// The mark for a repo the sheet only has a URL for — a recent one the server
-/// has not labeled yet, or a pasted clone URL. github.com and tangled.org are
-/// the hosts a name alone recognizes (a Tangled repository on a knot is the
+/// has not labeled yet, or a pasted clone URL. github.com, tangled.org and
+/// gitlab.com are the hosts a name alone recognizes (a Tangled repository on a knot is the
 /// server's to recognize, from the repository's own document); a bare URL row
 /// keeps the generic Git mark.
 public func kindFromUrl(_ url: String) -> GitServiceKind? {
-    let host = firstMatch(#"^https?://([^/]+)"#, in: url.jsTrim, caseInsensitive: true)?[1]?.lowercased()
+    // The authority without a user (Azure DevOps' clone URLs carry `{org}@`).
+    let host = firstMatch(#"^https?://(?:[^/@]*@)?([^/:]+)"#, in: url.jsTrim, caseInsensitive: true)?[1]?.lowercased()
     switch host {
     case "github.com": return .gitHub
     case "tangled.org": return .tangled
+    case "gitlab.com": return .gitLab
+    case "dev.azure.com": return .azureDevOps
+    case let host? where host.hasSuffix(".visualstudio.com"): return .azureDevOps
     default: return nil
     }
 }

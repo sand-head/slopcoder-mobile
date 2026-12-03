@@ -12,9 +12,11 @@
 //   account serves, so "Link for CI" has something to link.
 // - A directory the session hasn't attached (`unattachedDirectory`) answers as the server does: no code
 //   repository, and a note saying so.
-// - The four `LinkedCiStatus` samples. Without a SHA the idle session reads
+// - The fixture's four `LinkedCiStatus` samples and `noCiOnTheCodeHost` (a plain
+//   git code host with no CI of its own). Without a SHA the idle session reads
 //   `allGreenOnTheMirrorCountedOnly` and the running one `mirrorBehind`; a SHA
-//   from `linkedCiShas` picks any of the four.
+//   from `linkedCiShas` picks any of them. A plain git host (`git.internal`) is
+//   never confirmed as a counterpart (`plainGitPeerRefusal`).
 //
 // Decisions follow `RepoLinkService` with its sentences, as far as a stub can:
 // which hosts a connection of yours serves is the fixed `repoLinkServedHosts`,
@@ -30,7 +32,16 @@ extension StubWorld {
     public static let linkedSha = "efe5f7dd81905391990e8cb3b6738a2a14b929b7"
 
     /// The hosts the stub's connections serve, for deciding a link.
-    public static let repoLinkServedHosts: Set<String> = ["git.sand.town", "github.com"]
+    public static let repoLinkServedHosts: Set<String> = ["git.sand.town", "github.com", "git.internal"]
+    /// Of those, the plain git hosts (the registered `registeredPlainGit`): never a
+    /// link's counterpart, and no commit statuses to write back to.
+    public static let repoLinkPlainGitHosts: Set<String> = ["git.internal"]
+
+    /// `RepoLinkService.PlainGitPeerRefusal`.
+    public static func plainGitPeerRefusal(_ host: String) -> String {
+        "\(host) is a plain git remote with no CI, so it can't be the linked mirror whose CI is read. "
+            + "Link it the other way round: the plain git repository as the code host, a repository with CI as its counterpart."
+    }
 
     public static let repoLinks: [RepoLinkSummary] = [
         RepoLinkSummary(
@@ -103,12 +114,16 @@ extension StubWorld {
             guard let peerHost = host(peer) else {
                 return RepoLinkResult(error: "The counterpart's address is not an https or ssh repository URL.")
             }
-            if canonical(code) == canonical(peer) { return RepoLinkResult(error: "A repository cannot be linked to itself.") }
             guard StubWorld.repoLinkServedHosts.contains(codeHost) else {
                 return RepoLinkResult(error: "No connection of yours serves \(codeHost).")
             }
             guard StubWorld.repoLinkServedHosts.contains(peerHost) else {
                 return RepoLinkResult(error: "No connection of yours serves \(peerHost); add one under Settings › Connections first.")
+            }
+            if canonical(code) == canonical(peer) { return RepoLinkResult(error: "A repository cannot be linked to itself.") }
+            // Dismissing one is still allowed; confirming one never.
+            if confirm, StubWorld.repoLinkPlainGitHosts.contains(peerHost) {
+                return RepoLinkResult(error: StubWorld.plainGitPeerRefusal(peerHost))
             }
             let key = Self.pair(code, peer)
             let existing = links.firstIndex { Self.pair($0.codeRepoUrl, $0.peerRepoUrl) == key }
@@ -127,7 +142,7 @@ extension StubWorld {
                 id: String(format: "019ad000-0000-7000-8000-%012d", 100 + made),
                 codeRepoUrl: canonical(code), codeHost: codeHost, peerRepoUrl: canonical(peer), peerHost: peerHost,
                 kind: .mirror, source: StubWorld.repoLinkSource(code: code, peer: peer),
-                ciCounts: .both, writeBack: false, writeBackAvailable: codeHost != "tangled.org", confirmedAt: at
+                ciCounts: .both, writeBack: false, writeBackAvailable: codeHost != "tangled.org" && !StubWorld.repoLinkPlainGitHosts.contains(codeHost), confirmedAt: at
             )
             links.append(link)
             return RepoLinkResult(link: link)
@@ -184,7 +199,13 @@ extension StubWorld {
 
     public enum LinkedCiSample: String, CaseIterable, Sendable {
         case allGreenOnTheMirrorCountedOnly, mirrorBehind, bothCountedOneFails, mirrorUnreachable
+        /// Not the fixture's: a plain git code host (`noCi`, never counted) whose
+        /// linked GitHub mirror passes, so the verdict is the mirror's.
+        case noCiOnTheCodeHost
     }
+
+    /// `PlainGitForge.NoCiDetail`.
+    public static let plainGitNoCiDetail = "It is a plain git remote, with no CI of its own."
 
     /// The SHA that picks each sample.
     public static let linkedCiShas: [LinkedCiSample: String] = [
@@ -192,6 +213,7 @@ extension StubWorld {
         .mirrorBehind: "be41d0000000000000000000000000000000000b",
         .bothCountedOneFails: "fa11ed0000000000000000000000000000000000",
         .mirrorUnreachable: "0ff11e0000000000000000000000000000000000",
+        .noCiOnTheCodeHost: "00c1000000000000000000000000000000000000",
     ]
 
     /// What `GET …/repo-links/ci` answers: nil for a SHA that picks none.
@@ -217,7 +239,8 @@ extension StubWorld {
         ])
     }
 
-    /// A sample exactly as the fixture has it.
+    /// A sample exactly as the fixture has it (`noCiOnTheCodeHost` excepted: the
+    /// fixture predates it, so it is written from `LinkedCiService`).
     public static func linkedCi(_ sample: LinkedCiSample) -> LinkedCiStatus {
         let codeRun = { (result: LinkedCiRunResult) in
             LinkedCiRun(
@@ -266,6 +289,15 @@ extension StubWorld {
             hosts = [
                 code(true, .passing, .success),
                 peer(.unavailable, .unavailable, "Couldn't reach GitHub: connection refused (scripted)", [], nil),
+            ]
+        case .noCiOnTheCodeHost:
+            verdict = .passing
+            hosts = [
+                LinkedCiHost(
+                    host: "git.internal", repo: "sand/slopcoder-mobile", role: .codeHost, counted: false,
+                    state: .noCi, answer: .noCi, detail: plainGitNoCiDetail
+                ),
+                peer(.read, .passing, nil, [peerRun(.success)], nil),
             ]
         }
         return LinkedCiStatus(repo: "slopcoder-mobile", sha: linkedSha, verdict: verdict, hosts: hosts, writeBack: nil)

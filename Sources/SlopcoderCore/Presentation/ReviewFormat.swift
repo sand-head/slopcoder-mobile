@@ -237,14 +237,28 @@ public enum ReviewFormat {
         return url
     }
 
-    /// The prompt and repository a "Fix it" session starts with.
-    public static func fixRequest(target: CodeReviewTarget, detail: CodeReviewFindingDetail) -> (prompt: String, repoUrl: String) {
+    /// The repository a "Fix it" session clones, from the review's identity.
+    /// Only GitHub's and Forgejo's identity is an owner/name path; GitLab keys a
+    /// review on the project's numeric id and Tangled on the repository's DID,
+    /// neither a path a clone URL can be made of, so those (and any kind this
+    /// build doesn't know) get nil, and the card offers no fix.
+    public static func fixRepoUrl(_ target: CodeReviewTarget) -> String? {
+        let base = "https://\(target.canonicalAuthority)/\(target.repositoryOwner)/\(target.repositoryName)"
+        switch target.forgeKind {
+        case .forgejo: return base
+        case .gitHub: return "\(base).git"
+        default: return nil
+        }
+    }
+
+    /// The prompt and repository a "Fix it" session starts with; nil where the
+    /// repository can't be named (`fixRepoUrl`).
+    public static func fixRequest(target: CodeReviewTarget, detail: CodeReviewFindingDetail) -> (prompt: String, repoUrl: String)? {
+        guard let repoUrl = fixRepoUrl(target) else { return nil }
         let finding = detail.finding
         var parts = [detail.trigger, detail.badBehavior, detail.causalChange]
         if !detail.suggestedRemediation.jsTrim.isEmpty { parts.append("Suggested fix: \(detail.suggestedRemediation)") }
         let claim = parts.filter { !$0.isEmpty }.joined(separator: "\n")
-        let base = "https://\(target.canonicalAuthority)/\(target.repositoryOwner)/\(target.repositoryName)"
-        let repoUrl = target.forgeKind == .forgejo ? base : "\(base).git"
         let prompt = "Fix this code review finding and open a PR with the fix.\n\n\(targetLabel(target)) — #\(finding.rank) \(finding.title)\n\(anchor(path: finding.path, side: finding.side, start: finding.startLine, end: finding.endLine))\n\n\(claim)"
         return (prompt, repoUrl)
     }

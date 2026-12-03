@@ -13,13 +13,14 @@
 
 import Foundation
 
-/// A string-backed wire word: known members are constants, anything else is kept.
-public protocol RepoLinkWord: RawRepresentable, Codable, Hashable, Sendable where RawValue == String {
+/// A string-backed wire word (repo links, git sign-in descriptors): known members
+/// are constants, anything else is kept.
+public protocol WireWord: RawRepresentable, Codable, Hashable, Sendable where RawValue == String {
     init(rawValue: String)
     static var allKnown: [Self] { get }
 }
 
-extension RepoLinkWord {
+extension WireWord {
     public var isKnown: Bool { Self.allKnown.contains(self) }
 
     public init(from decoder: Decoder) throws {
@@ -34,7 +35,7 @@ extension RepoLinkWord {
 }
 
 /// `kind`: only `mirror` so far.
-public struct RepoLinkKind: RepoLinkWord {
+public struct RepoLinkKind: WireWord {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
     public static let mirror = RepoLinkKind(rawValue: "mirror")
@@ -42,7 +43,7 @@ public struct RepoLinkKind: RepoLinkWord {
 }
 
 /// How the counterpart was found. The server reads anything else as `manual`.
-public struct RepoLinkSource: RepoLinkWord {
+public struct RepoLinkSource: WireWord {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
     /// The code host's push mirrors (Forgejo `push_mirrors`).
@@ -54,7 +55,7 @@ public struct RepoLinkSource: RepoLinkWord {
 }
 
 /// Which hosts count toward a commit's combined verdict.
-public struct RepoLinkCiCounts: RepoLinkWord {
+public struct RepoLinkCiCounts: WireWord {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
     public static let both = RepoLinkCiCounts(rawValue: "both")
@@ -64,7 +65,7 @@ public struct RepoLinkCiCounts: RepoLinkWord {
 }
 
 /// A host's answer, and the combined verdict (which takes the first five only).
-public struct LinkedCiAnswer: RepoLinkWord {
+public struct LinkedCiAnswer: WireWord {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
     public static let failing = LinkedCiAnswer(rawValue: "failing")
@@ -76,12 +77,15 @@ public struct LinkedCiAnswer: RepoLinkWord {
     public static let notMirrored = LinkedCiAnswer(rawValue: "notMirrored")
     /// A host's answer only: it could not be read.
     public static let unavailable = LinkedCiAnswer(rawValue: "unavailable")
+    /// A host's answer only: a code host that serves no CI of its own (a plain
+    /// git remote, a Tangled repository without a spindle). Never counted.
+    public static let noCi = LinkedCiAnswer(rawValue: "noCi")
     public static let allKnown: [LinkedCiAnswer] = [
-        .failing, .waitingForApproval, .incomplete, .passing, .noneRan, .notMirrored, .unavailable,
+        .failing, .waitingForApproval, .incomplete, .passing, .noneRan, .notMirrored, .unavailable, .noCi,
     ]
 }
 
-public struct LinkedCiRole: RepoLinkWord {
+public struct LinkedCiRole: WireWord {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
     public static let codeHost = LinkedCiRole(rawValue: "codeHost")
@@ -90,16 +94,18 @@ public struct LinkedCiRole: RepoLinkWord {
 }
 
 /// Whether a host could be read for the commit.
-public struct LinkedCiHostState: RepoLinkWord {
+public struct LinkedCiHostState: WireWord {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
     public static let read = LinkedCiHostState(rawValue: "read")
     public static let notMirrored = LinkedCiHostState(rawValue: "notMirrored")
     public static let unavailable = LinkedCiHostState(rawValue: "unavailable")
-    public static let allKnown: [LinkedCiHostState] = [.read, .notMirrored, .unavailable]
+    /// The code host serves no CI of its own; `detail` says why.
+    public static let noCi = LinkedCiHostState(rawValue: "noCi")
+    public static let allKnown: [LinkedCiHostState] = [.read, .notMirrored, .unavailable, .noCi]
 }
 
-public struct LinkedCiRunState: RepoLinkWord {
+public struct LinkedCiRunState: WireWord {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
     public static let queued = LinkedCiRunState(rawValue: "queued")
@@ -110,7 +116,7 @@ public struct LinkedCiRunState: RepoLinkWord {
     public static let allKnown: [LinkedCiRunState] = [.queued, .waiting, .running, .finalizing, .completed]
 }
 
-public struct LinkedCiRunResult: RepoLinkWord {
+public struct LinkedCiRunResult: WireWord {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
     public static let success = LinkedCiRunResult(rawValue: "success")

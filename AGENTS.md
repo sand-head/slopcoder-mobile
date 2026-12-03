@@ -61,9 +61,22 @@ version of how to build and check things from an agent session.
   stub's `StubWorld.connectTangled` copies them. Its OAuth is a cookie-session form post the app
   cannot make, so the app points at the web page for it. A token is never logged,
   stored or put in an error, and the stub's exchange record redacts it.
+- Git kinds: the token form is built from `GET /git/kinds` (`API/GitKinds.swift`,
+  `GitKindSignIn`; `GitKindSignIn.fallback` for a server without the route), not per kind:
+  a new kind should need only its name in `GitServiceKind`. Capabilities are the server's
+  `GitCapabilityNames`; `GitCapabilities.byKind` is the fallback for rows without them,
+  copied from `RestDialect`, `TangledForge` and `GitLabForge.StaticCapabilities` — change
+  them together. GitLab's token rules (`GitLabForge.CanonicalInstance`, `NamesApi`, its
+  refusals), plain git's (`PlainGitScope.Parse`, `PlainGitForge.ValidateTokenAsync`) and Azure DevOps'
+  (`AzureDevOpsForge.CanonicalOrganization`, `ValidateTokenAsync`) are
+  ported in `StubWorld.connectGitToken`. Still keyed on kind, as the web is: a plain git
+  host's and Azure DevOps' field label, example, hint and empty-field sentence
+  (`SettingsLogic.gitTokenInstance*`, `GitTokenForm.problem`), and `gitHost` showing their path.
+  A kind-5 `GitAppSummary` (empty client id) is a trust registration, not an app: only
+  apps of a kind listing `oauth` are "sign in through" (`SettingsLogic.gitOAuthApps`).
 - Repo links (`docs/repo-links.md` in the slopcoder repo): wire types in
-  `API/RepoLinkContracts.swift` — enumerated fields are **strings** there, unlike the rest of
-  the seam, as `RepoLinkWord` structs that keep an unknown word; words, and the rule that only
+  `API/RepoLinkContracts.swift` — enumerated fields are **strings** there (and in
+  `/git/kinds`), unlike the rest of the seam, as `WireWord` structs that keep an unknown word; words, and the rule that only
   a read `passing` is drawn as a pass, in `Presentation/RepoLinkWords.swift`; models in
   `State/RepoLinksModel.swift`; views in `Screens/RepoLinks.swift` (offer banner over the
   transcript, `LinkedCiPage` from the session panel's workspace rows, `RepoLinksSection` on

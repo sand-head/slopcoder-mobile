@@ -189,16 +189,36 @@ public struct GitServiceKind: RawRepresentable, Codable, Hashable, Sendable {
     /// Tangled (tangled.org), the ATProto forge: public repositories only,
     /// signed in with an app password or ATProto OAuth, never a token.
     public static let tangled = GitServiceKind(rawValue: 2)
+    /// GitLab: gitlab.com or a self-managed instance. Its review identity is
+    /// the project's numeric id, not an owner/name path.
+    public static let gitLab = GitServiceKind(rawValue: 3)
+    /// Azure DevOps (being built on the server; its form comes from `/git/kinds`).
+    public static let azureDevOps = GitServiceKind(rawValue: 4)
+    /// Any git host over plain git (being built on the server; its form comes from `/git/kinds`).
+    public static let git = GitServiceKind(rawValue: 5)
 
-    public static let allKnown: [GitServiceKind] = [.gitHub, .forgejo, .tangled]
+    public static let allKnown: [GitServiceKind] = [.gitHub, .forgejo, .tangled, .gitLab, .azureDevOps, .git]
 
     /// The member's name as the server spells it, or nil for a number this build does not know.
+    /// 4 and 5 are this build's guesses until the server's enum has them.
     public var name: String? {
         switch rawValue {
         case 0: return "GitHub"
         case 1: return "Forgejo"
         case 2: return "Tangled"
+        case 3: return "GitLab"
+        case 4: return "AzureDevOps"
+        case 5: return "Git"
         default: return nil
+        }
+    }
+
+    /// What to call it (`GitServiceKind.Label()`); nil for a number this build
+    /// does not know. A `/git/kinds` descriptor's `label` wins over this.
+    public var label: String? {
+        switch rawValue {
+        case 4: return "Azure DevOps"
+        default: return name
         }
     }
 }
@@ -3613,6 +3633,10 @@ public struct GitConnectionSummary: Codable, Hashable, Sendable {
     /// How it signs in. Missing (an older server) means OAuth, the only kind
     /// there was; an unknown number is kept as it came.
     public var credential: GitCredentialKind
+    /// What the connection's forge can do, as `GitCapability` names; nil from
+    /// an older server, which sends none (then `GitCapabilities` falls back on
+    /// the kind). A name this build doesn't know is kept and ignored.
+    public var capabilities: [String]?
 
     public init(
         id: String = "",
@@ -3623,7 +3647,8 @@ public struct GitConnectionSummary: Codable, Hashable, Sendable {
         createdAt: String = "",
         lastValidatedAt: String? = nil,
         trouble: String? = nil,
-        credential: GitCredentialKind = .oAuth
+        credential: GitCredentialKind = .oAuth,
+        capabilities: [String]? = nil
     ) {
         self.id = id
         self.kind = kind
@@ -3634,6 +3659,7 @@ public struct GitConnectionSummary: Codable, Hashable, Sendable {
         self.lastValidatedAt = lastValidatedAt
         self.trouble = trouble
         self.credential = credential
+        self.capabilities = capabilities
     }
 
     public init(from decoder: Decoder) throws {
@@ -3647,6 +3673,8 @@ public struct GitConnectionSummary: Codable, Hashable, Sendable {
         lastValidatedAt = c.lenient(.lastValidatedAt)
         trouble = c.lenient(.trouble)
         credential = c.lenient(.credential) ?? .oAuth
+        // Element by element, so one odd entry doesn't lose the rest.
+        capabilities = (c.lenient(.capabilities) as [JSONValue]?).map { $0.compactMap(\.string) }
     }
 }
 
@@ -3657,14 +3685,20 @@ public struct GitConnectionSummary: Codable, Hashable, Sendable {
 /// `print`, `dump` or string interpolation cannot show it.
 public struct ConnectGitTokenRequest: Codable, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
     public var kind: GitServiceKind
-    /// The Forgejo instance; nil for GitHub, and then left out of the body.
+    /// The instance; nil for a kind with a fixed or default one (GitHub,
+    /// gitlab.com), and then left out of the body.
     public var baseUrl: String?
     public var token: String
+    /// The username sent with the token, for a kind whose `/git/kinds`
+    /// descriptor asks for one (`username` not `none`: a plain git host);
+    /// nil — and left out of the body — otherwise.
+    public var username: String?
 
-    public init(kind: GitServiceKind = .gitHub, baseUrl: String? = nil, token: String = "") {
+    public init(kind: GitServiceKind = .gitHub, baseUrl: String? = nil, token: String = "", username: String? = nil) {
         self.kind = kind
         self.baseUrl = baseUrl
         self.token = token
+        self.username = username
     }
 
     public init(from decoder: Decoder) throws {
@@ -3672,10 +3706,11 @@ public struct ConnectGitTokenRequest: Codable, Hashable, Sendable, CustomStringC
         kind = c.lenient(.kind) ?? GitServiceKind(rawValue: 0)
         baseUrl = c.lenient(.baseUrl)
         token = c.lenient(.token) ?? ""
+        username = c.lenient(.username)
     }
 
     public var description: String {
-        "ConnectGitTokenRequest(kind: \(kind.rawValue), baseUrl: \(baseUrl ?? "nil"), token: <redacted>)"
+        "ConnectGitTokenRequest(kind: \(kind.rawValue), baseUrl: \(baseUrl ?? "nil"), username: \(username ?? "nil"), token: <redacted>)"
     }
 
     public var debugDescription: String { description }
@@ -3683,7 +3718,10 @@ public struct ConnectGitTokenRequest: Codable, Hashable, Sendable, CustomStringC
     // Reflection (`dump`, a debugger's `po`) walks the stored properties, not
     // the description; this mirror leaves the token out of it too.
     public var customMirror: Mirror {
-        Mirror(self, children: ["kind": kind, "baseUrl": baseUrl as Any, "token": "<redacted>"], displayStyle: .struct)
+        Mirror(
+            self, children: ["kind": kind, "baseUrl": baseUrl as Any, "username": username as Any, "token": "<redacted>"],
+            displayStyle: .struct
+        )
     }
 }
 

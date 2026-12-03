@@ -136,6 +136,7 @@ public enum RepoLinkWords {
         case .noneRan: return "No CI ran"
         case .notMirrored: return "Not mirrored yet"
         case .unavailable: return "Unavailable"
+        case .noCi: return "No CI of its own"
         default: return answer.rawValue.isEmpty ? "Unknown" : "Unknown (\(answer.rawValue))"
         }
     }
@@ -145,7 +146,7 @@ public enum RepoLinkWords {
         switch answer {
         case .passing: return .pass
         case .failing: return .fail
-        case .noneRan: return .none
+        case .noneRan, .noCi: return .none
         default: return .pending
         }
     }
@@ -158,18 +159,25 @@ public enum RepoLinkWords {
         case .read: return host.answer
         case .notMirrored: return .notMirrored
         case .unavailable: return .unavailable
+        case .noCi: return .noCi
         default: return LinkedCiAnswer(rawValue: host.state.rawValue)
         }
     }
 
     public static func hostTone(_ host: LinkedCiHost) -> LinkedCiTone { tone(hostAnswer(host)) }
 
+    /// A host's answer in words; its `detail` (why there is no CI, what was
+    /// missing) shows below.
+    public static func hostTitle(_ host: LinkedCiHost) -> String { answerTitle(hostAnswer(host)) }
+
     /// The verdict as shown. The server's precedence already makes a pass
     /// impossible over a counted host that wasn't read; this holds it here too,
-    /// so a disagreeing answer reads as incomplete rather than as a pass.
+    /// so a disagreeing answer reads as incomplete rather than as a pass. A
+    /// host with no CI of its own is never counted (the verdict is the peers'),
+    /// so it takes no part here even if a server marked it counted.
     public static func shownVerdict(_ status: LinkedCiStatus) -> LinkedCiAnswer {
         guard status.verdict == .passing else { return status.verdict }
-        let counted = status.hosts.filter(\.counted)
+        let counted = status.hosts.filter { $0.counted && hostAnswer($0) != .noCi }
         return counted.allSatisfy({ hostAnswer($0) == .passing }) ? .passing : .incomplete
     }
 
@@ -187,7 +195,7 @@ public enum RepoLinkWords {
 
     /// "Counting github.com" / "Counting git.sand.town and github.com" / "No host is counted".
     public static func countedLine(_ status: LinkedCiStatus) -> String {
-        let counted = status.hosts.filter(\.counted).map(\.host)
+        let counted = status.hosts.filter { $0.counted && hostAnswer($0) != .noCi }.map(\.host)
         switch counted.count {
         case 0: return "No host is counted."
         case 1: return "Counting \(counted[0]) only."
@@ -210,13 +218,16 @@ public enum RepoLinkWords {
         case .read: return "read"
         case .notMirrored: return "not mirrored yet"
         case .unavailable: return "unavailable"
+        case .noCi: return "no CI of its own"
         default: return state.rawValue.isEmpty ? "unknown" : "unknown (\(state.rawValue))"
         }
     }
 
     /// "mirror · counted · read"
     public static func hostMeta(_ host: LinkedCiHost) -> String {
-        [role(host.role), host.counted ? "counted" : "not counted", state(host.state)].joined(separator: " · ")
+        // A host with no CI of its own says so in its title; the state would only repeat it.
+        let parts = [role(host.role), host.counted ? "counted" : "not counted"]
+        return (host.state == .noCi ? parts : parts + [state(host.state)]).joined(separator: " · ")
     }
 
     /// "#138 ci · push · success"

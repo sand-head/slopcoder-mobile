@@ -206,24 +206,34 @@ public enum SettingsLogic {
         tiers.first { $0.tier == tier }?.label ?? "Unrated (medium)"
     }
 
-    /// Where a git account lives: "github.com", or the forge's host.
+    /// Where a git account lives: "github.com", the forge's host, or for
+    /// Azure DevOps and plain git the host and path ("dev.azure.com/org").
     public static func gitHost(_ c: GitConnectionSummary) -> String {
         if c.kind == .gitHub { return "github.com" }
+        // Where the kind has a default instance, a row without a URL is on it.
         if c.kind == .tangled, c.baseUrl.truthy == nil { return "tangled.org" }
+        if c.kind == .gitLab, c.baseUrl.truthy == nil { return "gitlab.com" }
         guard let base = c.baseUrl.truthy else { return "" }
         guard let components = URLComponents(string: base), let scheme = components.scheme?.lowercased(),
               let host = components.host, !host.isEmpty
         else { return base }
         let standard = scheme == "https" ? 443 : scheme == "http" ? 80 : nil
-        if let port = components.port, port != standard { return "\(host.lowercased()):\(port)" }
-        return host.lowercased()
+        var shown = host.lowercased()
+        if let port = components.port, port != standard { shown += ":\(port)" }
+        // An Azure DevOps connection is one organization, a plain git one a
+        // repository or prefix: the server names them with the path.
+        if c.kind == .azureDevOps || c.kind == .git {
+            let path = components.percentEncodedPath.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            if !path.isEmpty { shown += "/\(path)" }
+        }
+        return shown
     }
 
     // MARK: git connections
 
     /// "GitHub", "Forgejo" — `GitServiceKind.Label()`; a kind this build does not know says so.
     public static func gitServiceLabel(_ kind: GitServiceKind) -> String {
-        kind.name ?? "Git service \(kind.rawValue)"
+        kind.label ?? "Git service \(kind.rawValue)"
     }
 
     /// A git account row's line of details: the service, where, how it signs in,
@@ -275,27 +285,82 @@ public enum SettingsLogic {
     }
 
     /// What a registered app is called in a sentence: "GitHub", or the forge's host.
+    /// The registered apps there is something to sign in through: those of a
+    /// kind whose descriptor lists `oauth`. A plain git host's registration
+    /// (empty client id) is trust in its origin, not an app. Without
+    /// descriptors (an older server, or before they load), every app but a
+    /// plain git one, as the web does.
+    public static func gitOAuthApps(_ apps: [GitAppSummary], kinds: [GitKindSignIn]?) -> [GitAppSummary] {
+        guard let kinds, !kinds.isEmpty else { return apps.filter { $0.kind != .git } }
+        return apps.filter { app in kinds.contains { $0.kind == app.kind && $0.methods.contains(.oAuth) } }
+    }
+
     public static func gitAppLabel(_ app: GitAppSummary) -> String {
         if app.kind == .gitHub { return "GitHub" }
         guard let base = app.baseUrl.truthy else { return gitServiceLabel(app.kind) }
         return URLComponents(string: base)?.host ?? base
     }
 
-    /// The Forgejo instances an administrator registered, offered for a token:
-    /// each is always allowed, private network or not.
-    public static func gitTokenInstances(_ apps: [GitAppSummary]) -> [GitAppSummary] {
-        apps.filter { $0.kind == .forgejo && $0.baseUrl.truthy != nil }
+    /// The Connections page's word while no git account is connected: the
+    /// kinds this server connects (`/git/kinds`), or — from an older server —
+    /// GitHub, a Forgejo and, where offered, Tangled.
+    public static func gitEmptyHint(kinds: [GitKindSignIn]?, tangled: Bool) -> String {
+        let names: [String]
+        if let kinds, !kinds.isEmpty {
+            // Tangled is listed where the server offers it (`/git/tangled` not null).
+            // A plain git host's label ("Git") reads as the web's "a plain git host" in a sentence.
+            names = kinds.filter { $0.kind != .tangled || tangled }.map { $0.kind == .git ? "a plain git host" : $0.name }
+        } else {
+            names = ["GitHub", "a Forgejo instance"] + (tangled ? ["Tangled"] : [])
+        }
+        let list = names.count > 1 ? names.dropLast().joined(separator: ", ") + " or " + names.last! : names.first ?? "a git service"
+        return "No git accounts connected. Connect \(list) to pick repositories, clone private repos, and let the agent open pull requests — slopcoder never sees your password."
     }
 
-    /// The token form's word on which instances it may name — the web form's hint.
-    public static let gitTokenInstanceHint =
-        "One of the instances registered here, or any Forgejo on the public internet. An instance on a private network has to be registered by an administrator first."
+    /// The instances of `kind` an administrator registered, offered for a
+    /// token: each is always allowed, private network or not.
+    public static func gitTokenInstances(_ apps: [GitAppSummary], kind: GitServiceKind = .forgejo) -> [GitAppSummary] {
+        apps.filter { $0.kind == kind && $0.baseUrl.truthy != nil }
+    }
 
-    /// What the token must be allowed to do — the web form's hint, per service.
-    public static func gitTokenScopes(_ kind: GitServiceKind) -> String {
-        kind == .gitHub
-            ? "A classic token needs repo (and workflow to push changes to workflow files). A fine-grained token needs contents, pull requests and issues (read and write), and metadata (read), on the repositories you'll use."
-            : "Create one under Settings → Applications on the instance, with read and write on repository and issue, and read on user."
+    /// The token form's word on which instances it may name — the web form's
+    /// hint, made per kind, and what an empty field means where it means one.
+    public static func gitTokenInstanceHint(_ kind: GitKindSignIn) -> String {
+        // What the field names differs where it isn't an instance: the web's words for those kinds.
+        let what: String
+        switch kind.kind {
+        case .git: what = "An https URL: the credential is used for that repository, or every repository under that path."
+        case .azureDevOps: what = "Your organization's URL; the token is used only within it."
+        default: what = "One of the instances registered here, or any \(kind.name) on the public internet."
+        }
+        // Azure DevOps Services is only ever dev.azure.com: there is no private host to register.
+        var hint = what
+        switch kind.kind {
+        case .azureDevOps: break
+        case .git: hint += " A host on a private network has to be registered by an administrator first."
+        default: hint += " An instance on a private network has to be registered by an administrator first."
+        }
+        if kind.instanceMode == .optional, let fallback = kind.defaultInstance.truthy { hint += " Leave it empty for \(fallback)." }
+        return hint
+    }
+
+    /// The instance field's name, as the web form has it per kind: a plain
+    /// git host's field names a repository or a prefix, Azure DevOps' an organization.
+    public static func gitTokenInstanceLabel(_ kind: GitServiceKind) -> String {
+        switch kind {
+        case .git: return "repository url or prefix"
+        case .azureDevOps: return "organization url"
+        default: return "instance url"
+        }
+    }
+
+    /// The web form's example for a kind whose field is not an instance's; nil for the rest.
+    public static func gitTokenInstanceExample(_ kind: GitServiceKind) -> String? {
+        switch kind {
+        case .git: return "https://git.example.com/team/"
+        case .azureDevOps: return "https://dev.azure.com/your-organization"
+        default: return nil
+        }
     }
 
     /// What the Tangled form says about the password — the web form's hint,

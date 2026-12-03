@@ -82,9 +82,9 @@ struct Brain: View {
 }
 
 /// The mark of a git hosting service — GitHub's, a Forgejo's, or the generic
-/// Git one when no connection recognizes the host. Tangled has no mark in the
-/// set the web draws (`GitServiceIcon.razor` falls back to Git's for it), so it
-/// gets the generic one here too until both gain one.
+/// Git one for everything else: a host no connection recognizes, Tangled and
+/// GitLab (no brand mark is drawn for them here, nor guessed), and any kind a
+/// newer server adds.
 struct GitMark: View {
     var kind: GitServiceKind?
     var size: CGFloat = 14
@@ -94,7 +94,6 @@ struct GitMark: View {
         switch kind {
         case .gitHub?: return "github"
         case .forgejo?: return "forgejo"
-        case .tangled?: return "git"
         default: return "git"
         }
     }

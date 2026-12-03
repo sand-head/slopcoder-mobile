@@ -127,6 +127,8 @@ public final class StubServer: HTTPTransport, HubConnecting {
             return json(state.withLock { $0.git })
         case ("GET", "git", 2) where rest[1] == "apps":
             return json(StubWorld.gitApps)
+        case ("GET", "git", 2) where rest[1] == "kinds":
+            return json(StubWorld.gitKinds)
         case ("GET", "git", 2) where rest[1] == "tangled":
             return json(StubWorld.tangledOptions)
         case ("POST", "git", 3) where rest[1] == "connections" && rest[2] == "tangled":
@@ -151,7 +153,7 @@ public final class StubServer: HTTPTransport, HubConnecting {
             // type is its zero value.
             let request = ConnectGitTokenRequest(
                 kind: GitServiceKind(rawValue: body?["kind"].int ?? 0), baseUrl: body?["baseUrl"].string,
-                token: body?["token"].string ?? ""
+                token: body?["token"].string ?? "", username: body?["username"].string
             )
             return json(state.withLock { stored in
                 let (result, after) = StubWorld.connectGitToken(request, to: stored.git) {
