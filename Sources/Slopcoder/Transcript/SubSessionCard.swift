@@ -171,7 +171,7 @@ private struct TailRow: View {
                 Text(error.message).font(AppFont.sans(12.5)).foregroundStyle(Palette.destructive).lineLimit(2)
             }
         case .approval(let approval):
-            Mono("! waiting for approval: \(approval.toolName) — open to decide", color: Status.running).lineLimit(1)
+            Mono("! waiting for approval: \(approval.toolName) — decide it above the composer", color: Status.running).lineLimit(1)
         case .question(let question):
             Mono("? \(question.questions.first?.text ?? "asked a question") — open to answer", color: Status.running).lineLimit(1)
         case .plan(let steps):

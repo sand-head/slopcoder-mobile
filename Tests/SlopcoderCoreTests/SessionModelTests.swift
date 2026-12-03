@@ -481,6 +481,30 @@ private func image(_ key: String) -> PendingImage {
         server.finish(model)
     }
 
+    @Test func aSubSessionsApprovalIsCarriedUpAndAnsweredAgainstTheSubSession() async throws {
+        let server = SessionServer()
+        let model = try await server.model()
+        #expect(model.subSessionApprovals.isEmpty)
+
+        let gate = SubSessionApproval(subSessionId: "child", handle: "brisk-comet-42", requestId: "r9", toolName: "run_bash", inputJson: #"{"command":"git push"}"#, reason: "pushes")
+        model.approveSubSession(gate, true)
+        #expect(server.felt.names == ["confirm"])
+        #expect(await settled { server.calls("/sessions/child/approvals").count == 1 })
+        #expect(server.body("/sessions/child/approvals") == ["requestId": "r9", "approved": true])
+        // Never this session's own endpoint: the wait is not here.
+        #expect(server.calls("/sessions/s1/approvals").isEmpty)
+        server.finish(model)
+    }
+
+    @Test func subSessionApprovalsDecodeAndOlderServersSendNone() throws {
+        let newer = try Wire.decode(SessionState.self, from: Data(#"{"id":"s1","subSessionApprovals":[{"subSessionId":"c1","handle":"brisk-comet-42","color":"violet","requestId":"r1","toolName":"run_bash","inputJson":"{}","reason":"pushes","refused":true,"preview":"the push"}]}"#.utf8))
+        let gate = try #require(newer.subSessionApprovals?.first)
+        #expect(gate.subSessionId == "c1" && gate.handle == "brisk-comet-42" && gate.color == "violet")
+        #expect(gate.item == ApprovalItem(requestId: "r1", toolName: "run_bash", input: "{}", reason: "pushes", refused: true, preview: "the push"))
+        let older = try Wire.decode(SessionState.self, from: Data(#"{"id":"s1"}"#.utf8))
+        #expect(older.subSessionApprovals == nil)
+    }
+
     @Test func aRefusedAnswerSaysWhyAndAnAcceptedOneClearsIt() async throws {
         let server = SessionServer()
         server.answers = [("/questions", 400, #"{"error":"“Which database?” does not offer “Oracle”."}"#)]

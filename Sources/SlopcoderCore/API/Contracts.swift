@@ -746,6 +746,65 @@ public struct SubSessionInfo: Codable, Hashable, Sendable {
     }
 }
 
+/// An approval one of this session's sub-sessions is blocked at, carried up to
+/// the parent so the person can decide it where they are. The wait lives on the
+/// sub-session, so it is answered there: `approve(subSessionId, …)`.
+public struct SubSessionApproval: Codable, Hashable, Sendable {
+    public var subSessionId: String
+    /// Its persona ("brisk-comet-42"), or its task title on a legacy row.
+    public var handle: String
+    /// Its accent (`Tint.color`); empty renders untinted.
+    public var color: String
+    public var requestId: String
+    public var toolName: String
+    public var inputJson: String
+    public var reason: String
+    /// The classifier refused; a human saying yes is an override.
+    public var refused: Bool
+    /// For a tool that always asks: exactly what approving it would post.
+    public var preview: String?
+
+    public init(
+        subSessionId: String = "",
+        handle: String = "",
+        color: String = "",
+        requestId: String = "",
+        toolName: String = "",
+        inputJson: String = "",
+        reason: String = "",
+        refused: Bool = false,
+        preview: String? = nil
+    ) {
+        self.subSessionId = subSessionId
+        self.handle = handle
+        self.color = color
+        self.requestId = requestId
+        self.toolName = toolName
+        self.inputJson = inputJson
+        self.reason = reason
+        self.refused = refused
+        self.preview = preview
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        subSessionId = c.lenient(.subSessionId) ?? ""
+        handle = c.lenient(.handle) ?? ""
+        color = c.lenient(.color) ?? ""
+        requestId = c.lenient(.requestId) ?? ""
+        toolName = c.lenient(.toolName) ?? ""
+        inputJson = c.lenient(.inputJson) ?? ""
+        reason = c.lenient(.reason) ?? ""
+        refused = c.lenient(.refused) ?? false
+        preview = c.lenient(.preview)
+    }
+
+    /// The card's shape: the same one the transcript draws for this session's own gates.
+    public var item: ApprovalItem {
+        ApprovalItem(requestId: requestId, toolName: toolName, input: inputJson, reason: reason, refused: refused, preview: preview)
+    }
+}
+
 /// The cockpit's chrome. Deliberately small — it is pushed on every change at
 /// ~75ms coalescing, and scrollback never rides it.
 public struct SessionState: Codable, Hashable, Sendable {
@@ -795,6 +854,9 @@ public struct SessionState: Codable, Hashable, Sendable {
     /// Surfaces a `render_ui` call is waiting on: only this says a press would
     /// answer a wait. Nil from servers older than surfaces.
     public var pendingSurfaceIds: [String]?
+    /// Approvals this session's sub-sessions are blocked at, oldest first, so the
+    /// person can decide them here. Nil from servers older than this.
+    public var subSessionApprovals: [SubSessionApproval]?
 
     public init(
         id: String = "",
@@ -832,7 +894,8 @@ public struct SessionState: Codable, Hashable, Sendable {
         closed: Bool? = nil,
         chatHandle: String? = nil,
         archivedAt: String? = nil,
-        pendingSurfaceIds: [String]? = nil
+        pendingSurfaceIds: [String]? = nil,
+        subSessionApprovals: [SubSessionApproval]? = nil
     ) {
         self.id = id
         self.title = title
@@ -870,6 +933,7 @@ public struct SessionState: Codable, Hashable, Sendable {
         self.chatHandle = chatHandle
         self.archivedAt = archivedAt
         self.pendingSurfaceIds = pendingSurfaceIds
+        self.subSessionApprovals = subSessionApprovals
     }
 
     public init(from decoder: Decoder) throws {
@@ -910,6 +974,7 @@ public struct SessionState: Codable, Hashable, Sendable {
         chatHandle = c.lenient(.chatHandle)
         archivedAt = c.lenient(.archivedAt)
         pendingSurfaceIds = c.lenient(.pendingSurfaceIds)
+        subSessionApprovals = c.lenient(.subSessionApprovals)
     }
 }
 

@@ -421,3 +421,30 @@ final class ListServer {
         #expect(model.ownedLoaded)
     }
 }
+
+@MainActor
+@Suite struct RecentSessionsTests {
+    /// The first few of the page's own list, in its order; a failed read keeps
+    /// what the sidebar already shows.
+    @Test func keepsTheFirstFewAndHoldsThemThroughAFailure() async {
+        let many = "[" + (0..<20).map { summary("s\($0)", "Session \($0)") }.joined(separator: ",") + "]"
+        let failing = Locked(false)
+        let transport = RoutedTransport { request in
+            if failing.withLock({ $0 }) { return (500, "") }
+            if request.url.hasSuffix("/api/seam/sessions/") { return (200, many) }
+            return (204, "")
+        }
+        let seam = Seam(baseUrl: "https://s", apiKey: "k", transport: transport)
+        let recents = RecentSessions(seam: { seam }, hub: { nil })
+        #expect(recents.sessions == nil)
+        await recents.opened()
+        #expect(recents.sessions?.map(\.id) == (0..<RecentSessions.limit).map { "s\($0)" })
+
+        failing.withLock { $0 = true }
+        await recents.load()
+        #expect(recents.sessions?.count == RecentSessions.limit)
+
+        recents.reset()
+        #expect(recents.sessions == nil)
+    }
+}

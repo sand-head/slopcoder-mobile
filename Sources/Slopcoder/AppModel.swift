@@ -20,6 +20,8 @@ final class AppModel {
     private(set) var hub: SessionHub?
     /// Artifact summaries, kept for the life of the signed-in seam.
     private(set) var artifactInfo: ArtifactInfoCache?
+    /// The sidebar's recent sessions, kept for the life of the signed-in seam.
+    private(set) var recents: RecentSessions?
     /// A link that arrived before the key was read, opened once it has been.
     private var pendingURL: URL?
     /// Running against the stub server, for a UI test: see `StubMode`.
@@ -72,6 +74,7 @@ final class AppModel {
             if hub == nil {
                 hub = hubs.acquire(credential)
                 artifactInfo = ArtifactInfoCache(seam: seam)
+                recents = RecentSessions(seam: { [weak self] in self?.seam }, hub: { [weak self] in self?.hub })
             }
             if let url = pendingURL {
                 pendingURL = nil
@@ -83,6 +86,8 @@ final class AppModel {
             hub = nil
             artifactInfo = nil
             connectorSupport = .unknown
+            recents?.reset()
+            recents = nil
             router.reset()
         }
     }

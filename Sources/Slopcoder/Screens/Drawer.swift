@@ -169,6 +169,7 @@ struct DrawerOverlay: View {
 struct DrawerPanel: View {
     let drawer: Drawer
 
+    @Environment(AppModel.self) private var app
     @Environment(Router.self) private var router
     @Environment(RoutineAlert.self) private var alert
 
@@ -184,11 +185,15 @@ struct DrawerPanel: View {
                     item(.routines, "Routines", .routines, badged: alert.anyFailed)
                     item(.artifacts, "Artifacts", .artifacts)
                     item(.settings, "Settings", .settings)
+                    if let recents = app.recents { RecentList(recents: recents, onOpen: dismissIfOver) }
                 }
                 .padding(.horizontal, 12)
                 .padding(.top, 12)
+                // Room to scroll the last row clear of the new-session button.
+                .padding(.bottom, 72)
             }
-            footer
+            // The button floats over the list's end, as Claude's does.
+            .overlay(alignment: .bottom) { footer }
         }
         .frame(width: Self.width)
         .frame(maxHeight: .infinity)
@@ -284,6 +289,82 @@ struct DrawerPanel: View {
     /// Having gone somewhere: over the page, step out of its way; beside it, stay.
     private func dismissIfOver() {
         if !drawer.docked { close() }
+    }
+}
+
+/// The latest sessions, under the pages: one tap back into whatever you were
+/// just in. Read while the sidebar is on screen, and kept current by the
+/// registry push the sessions page listens for.
+private struct RecentList: View {
+    let recents: RecentSessions
+    let onOpen: () -> Void
+
+    @Environment(Router.self) private var router
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text("Recents")
+                    .font(AppFont.sans(15, relativeTo: .subheadline))
+                    .foregroundStyle(Palette.mutedForeground)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button {
+                    router.startNewSession()
+                    onOpen()
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("View all")
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold))
+                    }
+                    .font(AppFont.sans(15, relativeTo: .subheadline))
+                    .foregroundStyle(Palette.mutedForeground)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("All sessions")
+            }
+            .padding(.horizontal, 14)
+            .padding(.top, 20)
+
+            ForEach(recents.sessions ?? []) { session in
+                row(session)
+            }
+        }
+        .task { await recents.opened() }
+        .onDisappear { recents.close() }
+    }
+
+    private func row(_ session: SessionSummary) -> some View {
+        let open = router.tab == .sessions && router.selection(on: .sessions) == .session(id: session.id)
+        let activity = SessionActivity(session)
+        return Button {
+            router.tab = .sessions
+            router.select(.session(id: session.id))
+            onOpen()
+        } label: {
+            HStack(spacing: 12) {
+                ActivityDot(activity: activity)
+                    .frame(width: 22)
+                Text(session.title)
+                    .font(AppFont.sans(16, relativeTo: .body))
+                    .foregroundStyle(Palette.foreground)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.xl)
+                    .fill(Palette.muted)
+                    .opacity(open ? 1 : 0)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(session.title), \(activity.label.lowercased())")
+        .accessibilityAddTraits(open ? .isSelected : [])
     }
 }
 

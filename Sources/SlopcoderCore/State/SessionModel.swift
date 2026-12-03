@@ -386,6 +386,17 @@ public final class SessionModel {
         Task { _ = try? await seam?.approve(sessionId, ResolveApprovalRequest(requestId: requestId, approved: approved)) }
     }
 
+    /// Approvals a sub-session is blocked at, carried up to this session.
+    public var subSessionApprovals: [SubSessionApproval] { state?.subSessionApprovals ?? [] }
+
+    /// Answer a sub-session's approval from here: against the sub-session,
+    /// where the wait lives. Its card leaves when the next state stops listing it.
+    public func approveSubSession(_ gate: SubSessionApproval, _ approved: Bool) {
+        if approved { feedback.confirm() } else { feedback.refuse() }
+        let seam = seam()
+        Task { _ = try? await seam?.approve(gate.subSessionId, ResolveApprovalRequest(requestId: gate.requestId, approved: approved)) }
+    }
+
     /// Why the last answer to a question did not take, by request id, in words
     /// for the card; the card keeps its draft, and the question stays pending.
     public private(set) var questionProblems: [String: String] = [:]
