@@ -179,8 +179,12 @@ private struct ChannelCard: View {
     }
 }
 
-private struct ChannelEditor: View {
+struct ChannelEditor: View {
     let channel: ChannelSummary?
+    /// On the Connectors page: `POST connectors` for this definition, or
+    /// `PUT connectors/{id}` for the connector `channel` was read from.
+    var destination: SignInDestination = .legacy
+    var onDone: () -> Void = {}
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var form: ChannelForm
@@ -188,13 +192,20 @@ private struct ChannelEditor: View {
     @State private var saving = false
     @State private var error: String?
     @State private var choosingKind = false
+    /// Remove a stored optional secret (an ntfy topic's token).
+    @State private var clearSecret = false
 
-    init(channel: ChannelSummary?) {
+    init(channel: ChannelSummary?, kind: ChannelKind? = nil, destination: SignInDestination = .legacy, onDone: @escaping () -> Void = {}) {
         self.channel = channel
-        let form = channel.map { SettingsLogic.channelFormOf($0) } ?? ChannelForm()
+        self.destination = destination
+        self.onDone = onDone
+        let form = channel.map { SettingsLogic.channelFormOf($0) } ?? ChannelForm(kind: kind ?? .telegram)
         _form = State(initialValue: form)
         _original = State(initialValue: form)
     }
+
+    /// The kind is the directory entry's on the Connectors page.
+    private var kindFixed: Bool { editing || destination != .legacy }
 
     private var editing: Bool { channel != nil }
     private var keep: String { editing ? " Leave empty to keep the stored one." : "" }
@@ -214,10 +225,13 @@ private struct ChannelEditor: View {
                 label: "kind",
                 value: SettingsLogic.channelKinds.first { $0.kind == form.kind }?.label ?? "Channel",
                 hint: editing ? "A channel keeps its kind; connect a new one to change it." : nil,
-                disabled: editing || saving
+                disabled: kindFixed || saving
             ) { choosingKind = true }
             FormField(label: "Name", text: $form.displayName, placeholder: "phone", capitalization: .words, editable: !saving)
             fields
+            if editing, destination != .legacy, form.kind == .ntfy, channel?.hasSecret == true {
+                SwitchRow(label: "Remove the stored access token", isOn: $clearSecret, disabled: saving || !form.secret.isEmpty)
+            }
             if !editing { Hint("Nobody reaches the agent until you pair them: an unknown sender gets a code and nothing else.") }
         }
         .sheet(isPresented: $choosingKind) {
@@ -347,7 +361,20 @@ private struct ChannelEditor: View {
                 settings: SettingsLogic.channelSettingsJson(form), enabled: channel?.enabled ?? true
             )
             let refused: String?
-            if let channel {
+            if case .connector(let key, let replacing) = destination {
+                // A clear goes alone: never with a new secret.
+                let channelDraft = ChannelConnectorDraft(
+                    secret: draft.secret, settings: draft.settings, clearSecret: clearSecret && draft.secret == nil
+                )
+                if let replacing {
+                    refused = try await seam.updateConnector(replacing, UpdateConnectorRequest(displayName: draft.displayName, channel: channelDraft))
+                } else {
+                    let made = try await seam.createConnector(CreateConnectorRequest(
+                        definitionKey: key, displayName: draft.displayName, channel: channelDraft
+                    ))
+                    refused = made.error ?? (made.id == nil ? "The server didn't add it." : nil)
+                }
+            } else if let channel {
                 refused = try await seam.updateChannel(channel.id, draft)
             } else {
                 refused = try await seam.createChannel(draft)
@@ -358,6 +385,7 @@ private struct ChannelEditor: View {
                 return
             }
             Haptics.confirm()
+            onDone()
             dismiss()
         } catch {
             Haptics.error()

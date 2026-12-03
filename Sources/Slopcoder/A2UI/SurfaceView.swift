@@ -34,10 +34,32 @@ private struct InsideToolCardKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct ConnectorSurfaceKey: EnvironmentKey {
+    static let defaultValue: SurfaceOrigin? = nil
+}
+
+private struct SurfaceSessionKey: EnvironmentKey {
+    static let defaultValue: String? = nil
+}
+
 extension EnvironmentValues {
     var insideToolCard: Bool {
         get { self[InsideToolCardKey.self] }
         set { self[InsideToolCardKey.self] = newValue }
+    }
+
+    /// Set inside a connector's surface: its images load only from the
+    /// server's surface-image route, and its other media is blocked.
+    var connectorSurface: SurfaceOrigin? {
+        get { self[ConnectorSurfaceKey.self] }
+        set { self[ConnectorSurfaceKey.self] = newValue }
+    }
+
+    /// The session whose transcript the surface is in: a connector surface's
+    /// images must name it.
+    var surfaceSession: String? {
+        get { self[SurfaceSessionKey.self] }
+        set { self[SurfaceSessionKey.self] = newValue }
     }
 
     var surfaceDriver: SurfaceDriver {
@@ -56,6 +78,8 @@ extension EnvironmentValues {
 struct SurfaceRow: View {
     let rowId: String
     let item: SurfaceItem
+    /// The session whose transcript this is (a sub-session card passes the sub-session's).
+    let sessionId: String?
     /// A `render_ui` call is waiting on this surface.
     var waiting = false
     /// Presses can go anywhere: the session takes them (online is checked here).
@@ -63,6 +87,8 @@ struct SurfaceRow: View {
     var onInput: @MainActor (String, A2UINodeID, JSONValue) -> Void = { _, _, _ in }
     var onPress: @MainActor (String, A2UINodeID) -> Void = { _, _ in }
     var onFocus: @MainActor (String, ClosedRange<Double>?) -> Void = { _, _ in }
+    /// A link in a connector's text was tapped (already checked): ask, then open.
+    var onConnectorLink: (@MainActor (URL, SurfaceOrigin) -> Void)?
 
     nonisolated static let space = "surfaceRow"
 
@@ -106,9 +132,28 @@ struct SurfaceRow: View {
                 }
                 .accessibilityElement(children: .combine)
             }
+            if let origin = item.origin { ConnectorAttribution(origin: origin) }
             A2UINodeView(id: root, tree: tree)
                 .environment(\.surfaceDriver, driver)
+                .environment(\.connectorSurface, item.origin)
+                .environment(\.surfaceSession, sessionId)
+                .environment(\.openURL, OpenURLAction { url in
+                    // A connector's text links: absolute http(s) or mailto, asked about first.
+                    guard let origin = item.origin else { return .systemAction }
+                    guard SurfaceLinks.isAllowedFromConnector(url), let onConnectorLink else { return .discarded }
+                    onConnectorLink(url, origin)
+                    return .handled
+                })
                 .disabled(!canPress)
+                // A connector's surface sits behind a dashed edge, apart from the agent's.
+                .padding(item.origin == nil ? 0 : 10)
+                .overlay {
+                    if item.origin != nil {
+                        RoundedRectangle(cornerRadius: Radius.md)
+                            .strokeBorder(Palette.mutedForeground.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                            .accessibilityHidden(true)
+                    }
+                }
             if let notice = item.press.notice {
                 HStack(spacing: 6) {
                     if item.press.sending { ProgressView().controlSize(.mini).tint(Palette.mutedForeground) }
@@ -126,7 +171,27 @@ struct SurfaceRow: View {
         .padding(.vertical, 6)
         .coordinateSpace(.named(SurfaceRow.space))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Surface \(surfaceId)")
+        .accessibilityLabel(item.origin.map { "Surface \(surfaceId), \(ConnectorWords.attributionLabel($0))" } ?? "Surface \(surfaceId)")
+    }
+}
+
+/// "From Docs · weekly_digest — not the agent", above a connector's surface.
+/// Drawn here, outside the surface's tree, so nothing the connector sends can
+/// style, move or hide it.
+struct ConnectorAttribution: View {
+    let origin: SurfaceOrigin
+
+    var body: some View {
+        HStack(spacing: 6) {
+            KubaiIcon("plug", size: 12)
+            let tool = origin.tool.trimmingCharacters(in: .whitespacesAndNewlines)
+            (Text("From ") + Text(ConnectorWords.attributedName(origin)).bold() + Text("\(tool.isEmpty ? "" : " · \(tool)") — not the agent"))
+                .font(AppFont.sans(12, relativeTo: .caption))
+                .foregroundStyle(Palette.mutedForeground)
+                .lineLimit(2)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(ConnectorWords.attributionLabel(origin))
     }
 }
 

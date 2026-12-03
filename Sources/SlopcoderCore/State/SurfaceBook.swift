@@ -23,6 +23,9 @@ public final class SurfaceBook {
     public private(set) var version = 0
     /// Opens a URL an `openUrl` action names, once the scheme is allowed.
     public var openURL: (@MainActor (URL) -> Void)?
+    /// Opens a link on a connector's surface: http(s) only, shown with its
+    /// host before the system browser opens it.
+    public var openConnectorURL: (@MainActor (URL, SurfaceOrigin) -> Void)?
     /// The clock actions are stamped with.
     public var now: @Sendable () -> Date = { Date() }
 
@@ -38,8 +41,13 @@ public final class SurfaceBook {
         var retry = false
         var press = SurfacePress()
         var outbound: [JSONValue] = []
+        /// The connector and tool that wrote it; nil for the agent's own.
+        var origin: SurfaceOrigin?
 
-        init(processor: A2UIMessageProcessor) { self.processor = processor }
+        init(processor: A2UIMessageProcessor, origin: SurfaceOrigin?) {
+            self.processor = processor
+            self.origin = origin
+        }
     }
 
     private var entries: [String: Entry] = [:]
@@ -85,10 +93,16 @@ public final class SurfaceBook {
         return fetches
     }
 
-    private func makeProcessor() -> A2UIMessageProcessor? {
+    /// A connector's surface gets the basic catalog only: none of the
+    /// transcript's own components (docs/connectors-page.md, "Surfaces from MCP").
+    func catalogs(for origin: SurfaceOrigin?) -> [A2UICatalog] {
+        origin == nil ? catalogs : catalogs.filter { $0.id == A2UIBasicCatalog.catalog.id }
+    }
+
+    private func makeProcessor(origin: SurfaceOrigin?) -> A2UIMessageProcessor? {
         // The server validated these strictly; the client applies them as they are.
         // Cannot throw: the catalogs' ids are distinct.
-        guard let processor = try? A2UIMessageProcessor(catalogs: catalogs) else { return nil }
+        guard let processor = try? A2UIMessageProcessor(catalogs: catalogs(for: origin)) else { return nil }
         processor.now = now
         // What the renderer hits — a failed expression, an integrity problem —
         // is the agent's to hear about, once per (surface, code, path).
@@ -97,6 +111,14 @@ public final class SurfaceBook {
         processor.rpc.reachable = { false }
         processor.onOutbound.subscribe { [weak self] message in
             if message.has("error") { self?.reports.add(message) }
+        }
+        if let origin {
+            processor.openURL = { [weak self] url in
+                guard SurfaceLinks.isAllowedFromConnector(url) else { return false }
+                Task { @MainActor in self?.openConnectorURL?(url, origin) }
+                return true
+            }
+            return processor
         }
         processor.openURL = { [weak self] url in
             guard SurfaceLinks.isAllowed(url) else { return false }
@@ -125,8 +147,9 @@ public final class SurfaceBook {
             apply(entry, ordinal: envelope.ordinal, revision: revision, messages: messages)
             return nil
         }
-        guard let processor = makeProcessor() else { return nil }
-        let entry = Entry(processor: processor)
+        let origin = SurfaceOrigin.of(payload)
+        guard let processor = makeProcessor(origin: origin) else { return nil }
+        let entry = Entry(processor: processor, origin: origin)
         entries[surfaceId] = entry
         let creates = messages.arrayValue.contains { $0.has("createSurface") }
         if creates {
@@ -187,6 +210,7 @@ public final class SurfaceBook {
     public func item(_ surfaceId: String, folded: SurfaceItem) -> SurfaceItem {
         guard let entry = entries[surfaceId] else { return folded }
         var item = folded
+        item.origin = entry.origin ?? folded.origin
         item.revision = entry.revision
         item.status = entry.status
         item.press = entry.press
@@ -346,6 +370,23 @@ public struct QueuedPress: Hashable, Sendable {
 /// The links a surface may open: the server's markdown allow-list
 /// (`SafeLinks.IsAllowed`) without relative links, which mean nothing here.
 public enum SurfaceLinks {
+    /// A connector's link: an absolute http(s) URL with a host, or mailto; nothing else.
+    public static func isAllowedFromConnector(_ url: URL) -> Bool {
+        switch url.scheme?.lowercased() {
+        case "http", "https": return url.host?.isEmpty == false
+        case "mailto": return !url.absoluteString.dropFirst("mailto:".count).isEmpty
+        default: return false
+        }
+    }
+
+    /// Where a connector's link goes, shown before it opens: the host, or a mail address.
+    public static func host(_ url: URL) -> String {
+        if url.scheme?.lowercased() == "mailto" {
+            return String(url.absoluteString.dropFirst("mailto:".count).prefix { $0 != "?" }).removingPercentEncoding ?? url.absoluteString
+        }
+        return url.host?.lowercased() ?? url.absoluteString
+    }
+
     public static func isAllowed(_ url: URL) -> Bool {
         guard let scheme = url.scheme?.lowercased() else { return false }
         switch scheme {

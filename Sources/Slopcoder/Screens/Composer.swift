@@ -531,7 +531,12 @@ private struct SlashMenu: View {
                         ForEach(matches, id: \.name) { command in
                             Button { onPick(command.name) } label: {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Mono("/\(command.name)", size: 14, color: Palette.primary)
+                                    HStack(spacing: 8) {
+                                        Mono("/\(command.name)", size: 14, color: Palette.primary)
+                                        if let arguments = ConnectorWords.slashArguments(command) { Mono(arguments, size: 12) }
+                                        // An MCP prompt says whose it is.
+                                        if let source = ConnectorWords.slashSource(command) { Chip(source) }
+                                    }
                                     if !command.help.isEmpty {
                                         Text(command.help).font(AppFont.sans(12.5)).foregroundStyle(Palette.mutedForeground).lineLimit(1)
                                     }
@@ -542,7 +547,7 @@ private struct SlashMenu: View {
                                 .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
-                            .accessibilityHint(command.help)
+                            .accessibilityHint([command.help, ConnectorWords.slashSource(command)].compactMap { $0 }.joined(separator: ", "))
                         }
                     }
                     .padding(.vertical, 6)

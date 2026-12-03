@@ -96,6 +96,7 @@ struct LinkedCiPage: View {
 
 private struct LinkedCiView: View {
     @Bindable var ci: LinkedCiModel
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         ScrollView {
@@ -112,7 +113,8 @@ private struct LinkedCiView: View {
                             BodyText(writeBack, size: 13, color: Palette.mutedForeground)
                         }
                     }
-                    Hint("Change what counts, or unlink, under Settings › Connections.")
+                    // An older server still keeps repo links on its Connections page.
+                    Hint("Change what counts, or unlink, under Settings › \(app.connectorSupport == .legacy ? "Connections" : "Connectors").")
                 } else if ci.loading {
                     ProgressView().frame(maxWidth: .infinity)
                 }
@@ -193,7 +195,7 @@ private struct LinkedCiView: View {
 
 // MARK: - Connections
 
-/// The confirmed links (Settings › Connections): what each counts toward a
+/// The confirmed links (a git connector's page, or Connections on an older server): what each counts toward a
 /// commit's CI verdict, whether the verdict is written back to the code host,
 /// and unlink — which asks first. Links are made from a session's offer.
 struct RepoLinksSection: View {

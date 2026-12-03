@@ -87,7 +87,7 @@ struct SubSessionCard: View {
                     // "Open activity" below is the way to everything.
                     Capped(.tail, lineHeight: Reading.replyLineHeight, fromEnd: true) {
                         VStack(alignment: .leading, spacing: 4) {
-                            ForEach(tail) { entry in TailRow(item: entry, recipient: who) }
+                            ForEach(tail) { entry in TailRow(item: entry, recipient: who, sessionId: item.subSessionId) }
                         }
                     }
                     .padding(.horizontal, 10)
@@ -148,6 +148,7 @@ struct SubSessionCard: View {
 private struct TailRow: View {
     let item: Item
     let recipient: String
+    let sessionId: String
 
     var body: some View {
         switch item.body {
@@ -177,7 +178,7 @@ private struct TailRow: View {
             Mono("plan · \(steps.filter { $0.status == "done" }.count)/\(steps.count) done").lineLimit(1)
         case .surface(let surface):
             // Read-only: the partner's surfaces are its parent agent's business.
-            SurfaceRow(rowId: item.key, item: surface, canPress: false)
+            SurfaceRow(rowId: item.key, item: surface, sessionId: sessionId, canPress: false)
         case .surfaceAction(let action):
             SurfaceActionRow(action: action)
         default:

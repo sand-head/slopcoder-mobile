@@ -126,10 +126,51 @@ public enum StubWorld {
         ]
     }
 
+    /// A surface an MCP connector's tool showed in the running session: drawn
+    /// under its attribution line, its outside image as the placeholder, its
+    /// link opening only after the host is shown.
+    public static let connectorSurfaceId = "mcp:docs:digest"
+    public static let connectorOrigin = SurfaceOrigin(connectorId: "019ad100-0000-7000-8000-000000000008", connector: "Docs", tool: "weekly_digest")
+    public static let connectorLink = "https://docs.example.com/spaces/eng/digest"
+    /// The kept image the stub serves (`surface-images`).
+    public static let connectorImageId = "5f0c2a9e8b7d4c3a1e6f0b2d4c8a9e7f"
+    /// A 1×1 PNG.
+    public static let connectorImagePng = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")!
+
+    static var connectorSurfaceCreate: JSONValue {
+        ["version": "1.0", "createSurface": [
+            "surfaceId": .string(connectorSurfaceId), "catalogId": .string(A2UISchemas.basicCatalogId),
+            "components": [
+                ["id": "root", "component": "Card", "child": "column"],
+                ["id": "column", "component": "Column", "children": ["title", "chart", "missing", "outside", "open", "mail"]],
+                ["id": "title", "component": "Text", "text": "This week in Engineering: 14 pages changed", "variant": "h4"],
+                // As the server rewrites them: one it kept, one it couldn't fetch.
+                ["id": "chart", "component": "Image", "url": .string("/api/seam/sessions/\(runningId)/surface-images/\(connectorImageId)")],
+                ["id": "missing", "component": "Image",
+                 "url": .string("/api/seam/sessions/\(runningId)/surface-images/p-\(Pkce.base64url(Data("cdn.docs.example.com".utf8)))")],
+                // One a server forgot to rewrite: the app draws it blocked.
+                ["id": "outside", "component": "Image", "url": "https://cdn.docs.example.com/charts/week.png"],
+                ["id": "mail", "component": "Button", "child": "mailLabel", "action": ["functionCall": [
+                    "@call": "openUrl", "args": ["url": "mailto:docs-team@example.com"],
+                ]]],
+                ["id": "mailLabel", "component": "Text", "text": "Mail the docs team"],
+                ["id": "open", "component": "Button", "child": "openLabel", "action": ["functionCall": [
+                    "@call": "openUrl", "args": ["url": .string(connectorLink)],
+                ]]],
+                ["id": "openLabel", "component": "Text", "text": "Open the digest"],
+            ],
+        ]]
+    }
+
     static var runningEvents: [AgentEventEnvelope] {
         [
             event(0, "UserPrompt", ["text": "Move the hub's fallback from SSE to long polling.", "at": .string(morning)]),
-            event(1, "ToolCallStarted", ["toolName": "Read", "inputJson": #"{"file_path":"Sources/SlopcoderCore/API/Hub.swift"}"#]),
+            event(1, "SurfaceMessages", [
+                "surfaceId": .string(connectorSurfaceId), "revision": 1, "source": "connector",
+                "messagesJson": .string(JSONValue.array([connectorSurfaceCreate]).serialized()), "at": .string(morning),
+                "origin": ["connectorId": .string(connectorOrigin.connectorId), "connector": .string(connectorOrigin.connector), "tool": .string(connectorOrigin.tool)],
+            ]),
+            event(2, "ToolCallStarted", ["toolName": "Read", "inputJson": #"{"file_path":"Sources/SlopcoderCore/API/Hub.swift"}"#]),
         ]
     }
 

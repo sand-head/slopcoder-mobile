@@ -133,7 +133,7 @@ public final class Seam: Sendable {
         return (response.status, response.body)
     }
 
-    private func request<T: Decodable>(
+    func request<T: Decodable>(
         _ type: T.Type = T.self,
         _ method: String,
         _ path: String,
@@ -145,7 +145,7 @@ public final class Seam: Sendable {
         return (status, try? Wire.decode(T.self, from: data))
     }
 
-    private func encode<B: Encodable>(_ body: B) throws -> Data {
+    func encode<B: Encodable>(_ body: B) throws -> Data {
         try Wire.encode(body)
     }
 
@@ -713,7 +713,7 @@ public final class Seam: Sendable {
     // update or a command answers `{value}` with null for success; a switch
     // answers 204 or 404. Nothing here ever reads a secret back.
 
-    private static let unanswered = "The server did not answer."
+    static let unanswered = "The server did not answer."
 
     // -- connections --
 

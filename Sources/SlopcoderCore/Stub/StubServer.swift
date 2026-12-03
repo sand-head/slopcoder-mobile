@@ -39,12 +39,17 @@ public final class StubServer: HTTPTransport, HubConnecting {
         /// How many connections a token has made, for their ids.
         var gitMade = 0
         var repoLinks = StubWorld.RepoLinkBook()
+        var connectors = StubConnectorBook(routineId: StubWorld.routineId, sessionId: StubWorld.idleId, runningSessionId: StubWorld.runningId)
     }
 
     private let state: Locked<State>
     private let base: String
+    /// False plays a server from before the Connectors page: every
+    /// `connectors/*` route (and the session and routine ones beside them) is a 404.
+    public let connectorsPage: Bool
 
-    public init(server: String = StubMode.credential.server) {
+    public init(server: String = StubMode.credential.server, connectors: Bool = true) {
+        connectorsPage = connectors
         base = trimTrailingSlashes(server) + "/"
         var sessions: [String: Session] = [:]
         for summary in StubWorld.sessions {
@@ -74,16 +79,39 @@ public final class StubServer: HTTPTransport, HubConnecting {
         return HTTPResponse(status: status, body: answer ?? Data())
     }
 
-    /// A request's body as the record keeps it: a pasted git token is never
+    /// A request's body as the record keeps it: a pasted token, app
+    /// password, channel secret, MCP secret value or sign-in verifier is never
     /// kept, by the stub any more than by the app. The route read it already.
-    private static func withoutSecrets(_ body: JSONValue?) -> JSONValue? {
+    static func withoutSecrets(_ body: JSONValue?) -> JSONValue? {
         guard case .object(var fields)? = body else { return body }
         var changed = false
-        for key in ["token", "appPassword"] where fields[key] != nil {
+        for key in ["token", "appPassword", "appVerifier"] where fields[key] != nil && fields[key] != .null {
             fields[key] = "<redacted>"
             changed = true
         }
+        if case .object(var channel)? = fields["channel"], channel["secret"] != nil, channel["secret"] != .null {
+            channel["secret"] = "<redacted>"
+            fields["channel"] = .object(channel)
+            changed = true
+        }
+        if case .object(var mcp)? = fields["mcp"], case .object(var secrets)? = mcp["secrets"] {
+            for name in secrets.keys { secrets[name] = "<redacted>" }
+            mcp["secrets"] = .object(secrets)
+            fields["mcp"] = .object(mcp)
+            changed = true
+        }
         return changed ? .object(fields) : body
+    }
+
+    /// What the sign-in page does with a begin URL (`StubWebAuthenticator`).
+    func browse(_ url: URL) -> StubConnectorBook.Browse {
+        let result = state.withLock { $0.connectors.browse(url) }
+        let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        // Recorded as the browser's request, ticket and all: a page load, not the seam.
+        state.withLock {
+            $0.exchanges.append(StubExchange(method: "GET", path: String((parts?.path ?? "").dropFirst()), query: [:], status: 200, body: nil))
+        }
+        return result
     }
 
     private func json<T: Encodable>(_ value: T) -> (Int, Data?, Delta?) {
@@ -112,6 +140,25 @@ public final class StubServer: HTTPTransport, HubConnecting {
             return json([RecentRepo]())
         case (_, "sessions", _) where rest.count >= 2:
             return session(method, rest[1], Array(rest.dropFirst(2)), query, body)
+
+        case (_, "connectors", _):
+            return connectorsPage ? connectors(method, Array(rest.dropFirst()), body) : Self.missing
+        case ("GET", "automations", 3) where rest[2] == "connector-check":
+            guard connectorsPage else { return Self.missing }
+            return state.withLock { stored in
+                stored.connectors.grants[rest[1]].map { stored.connectors.check($0) }
+            }.map(json) ?? Self.missing
+        case ("POST", "automations", 2) where rest[1] == "connector-check":
+            guard connectorsPage else { return Self.missing }
+            let grants = (body?["grants"].arrayValue ?? []).compactMap { $0.decoded(RoutineConnectorGrant.self) }
+            return json(state.withLock { $0.connectors.check(grants) })
+        case ("PUT", "automations", 2) where rest[1] == StubWorld.routineId:
+            // Only the grants are kept; the rest of the stub's routine is fixed.
+            if connectorsPage, let sent = body?["connectorGrants"], sent != .null,
+               let refusal = state.withLock({ $0.connectors.saveGrants(rest[1], sent) }) {
+                return json(AutomationSaveResult(error: refusal))
+            }
+            return json(AutomationSaveResult())
 
         case ("GET", "connections", 2) where rest[1] == "candidates":
             return json(StubWorld.models)
@@ -206,7 +253,9 @@ public final class StubServer: HTTPTransport, HubConnecting {
         case ("GET", "automations", 1):
             return json([StubWorld.routine])
         case ("GET", "automations", 3) where rest[1] == StubWorld.routineId && rest[2] == "detail":
-            return json(RoutineDetail(routine: StubWorld.routine, scheduleSentence: "every weekday at 7am", notifiesLabel: "this phone"))
+            var routine = StubWorld.routine
+            if connectorsPage { routine.connectorGrants = state.withLock { $0.connectors.grants[StubWorld.routineId] } }
+            return json(RoutineDetail(routine: routine, scheduleSentence: "every weekday at 7am", notifiesLabel: "this phone"))
 
         case ("GET", "usage", 2) where rest[1] == "analytics":
             return json(StubWorld.usage(UsageRange.allKnown.first { $0.name == query["range"] } ?? .days30))
@@ -262,6 +311,49 @@ public final class StubServer: HTTPTransport, HubConnecting {
         }
     }
 
+    /// `connectors/*`, with `rest` after `connectors`.
+    private func connectors(_ method: String, _ rest: [String], _ body: JSONValue?) -> (Int, Data?, Delta?) {
+        let base = self.base
+        func answer<T: Encodable>(_ value: T?) -> (Int, Data?, Delta?) { value.map(json) ?? Self.missing }
+        switch (method, rest.first, rest.count) {
+        case ("GET", nil, 0):
+            return json(state.withLock { $0.connectors.connectors })
+        case ("POST", nil, 0):
+            return json(state.withLock { $0.connectors.create(body) })
+        case ("GET", "directory", 1):
+            return json(state.withLock { $0.connectors.directory })
+        case ("POST", "oauth", 2) where rest[1] == "start":
+            return json(state.withLock { $0.connectors.start(body, base: base) })
+        case ("POST", "oauth", 2) where rest[1] == "complete":
+            return json(state.withLock { $0.connectors.complete(body) })
+        case ("GET", "oauth", 2):
+            return answer(state.withLock { $0.connectors.status(rest[1]) })
+        case ("GET", _, 1):
+            return answer(state.withLock { $0.connectors.detail(rest[0]) })
+        case ("PUT", _, 1):
+            return answer(state.withLock { $0.connectors.update(rest[0], body) })
+        case ("PATCH", _, 1):
+            return answer(state.withLock { $0.connectors.patch(rest[0], body) })
+        case ("DELETE", _, 1):
+            return state.withLock { $0.connectors.delete(rest[0]) } ? Self.none : Self.missing
+        case ("POST", _, 2) where rest[1] == "test":
+            return answer(state.withLock { $0.connectors.test(rest[0]) })
+        case ("POST", _, 3) where rest[1] == "tools" && rest[2] == "reviewed":
+            return answer(state.withLock { $0.connectors.markReviewed(rest[0]) })
+        case ("POST", _, 3) where rest[1] == "tools" && rest[2] == "preset":
+            return answer(state.withLock { $0.connectors.preset(rest[0], body) })
+        case ("PATCH", _, 3) where rest[1] == "tools":
+            let name = rest[2].removingPercentEncoding ?? rest[2]
+            return answer(state.withLock { $0.connectors.setTool(rest[0], name, body) })
+        case ("POST", _, 2) where rest[1] == "pair":
+            return answer(state.withLock { $0.connectors.pair(rest[0], body?["code"].string ?? "") })
+        case ("POST", _, 2) where rest[1] == "unpair":
+            return answer(state.withLock { $0.connectors.unpair(rest[0], body?["peerId"].string ?? "") })
+        default:
+            return Self.missing
+        }
+    }
+
     private func session(_ method: String, _ id: String, _ rest: [String], _ query: [String: String], _ body: JSONValue?) -> (Int, Data?, Delta?) {
         guard let current = state.withLock({ $0.sessions[id] }) else { return Self.missing }
         switch (method, rest.first, rest.count) {
@@ -275,7 +367,22 @@ public final class StubServer: HTTPTransport, HubConnecting {
         case ("POST", "presence", 1), ("POST", "stop", 1):
             return Self.none
         case ("GET", "slash", 1):
-            return json([SlashCommandInfo]())
+            // The connectors fixture's commands, an MCP prompt among them.
+            guard connectorsPage else { return json([SlashCommandInfo]()) }
+            return json(StubConnectorBook.fixture("slash")["commands"].arrayValue.compactMap { $0.decoded(SlashCommandInfo.self) })
+        case ("POST", "slash", 1):
+            if body?["input"].string?.jsTrim == "/refresh" { state.withLock { $0.connectors.refresh(id) } }
+            return Self.none
+        case ("GET", "surface-images", 2):
+            // The kept image of the connector surface; any other id is unknown here.
+            guard connectorsPage, rest[1] == StubWorld.connectorImageId else { return Self.missing }
+            return (200, StubWorld.connectorImagePng, nil)
+        case ("GET", "connectors", 1):
+            guard connectorsPage else { return Self.missing }
+            return state.withLock { $0.connectors.sessions[id] }.map(json) ?? Self.missing
+        case ("PATCH", "connectors", 2):
+            guard connectorsPage else { return Self.missing }
+            return state.withLock { $0.connectors.setSession(id, rest[1], body) }.map(json) ?? Self.missing
         case ("GET", "workspace", 2) where rest[1] == "changes":
             return json([SessionModel.WorkspaceRepo(repo: "slopcoder", branch: "fix-upload-race")])
         case ("GET", "repo-links", 2) where rest[1] == "suggestions":

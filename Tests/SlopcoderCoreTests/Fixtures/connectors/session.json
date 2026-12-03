@@ -1,0 +1,88 @@
+{
+  "connectors": {
+    "connectors": [
+      {
+        "connectorId": "019ad100-0000-7000-8000-000000000001",
+        "definitionKey": "github",
+        "displayName": "GitHub",
+        "on": true,
+        "toolsOff": [],
+        "toolsPending": [],
+        "health": {
+          "state": "ok",
+          "severity": "info",
+          "message": "Working · checked 4 min ago",
+          "checkedAt": "2026-12-02T09:56:00+00:00",
+          "needsReconnectAt": null
+        },
+        "sessionSwitch": "tools"
+      },
+      {
+        "connectorId": "019ad100-0000-7000-8000-000000000008",
+        "definitionKey": "mcp",
+        "displayName": "Docs",
+        "on": true,
+        "toolsOff": [
+          "purge_space",
+          "old_lookup"
+        ],
+        "toolsPending": [
+          "summarize_page"
+        ],
+        "health": {
+          "state": "ok",
+          "severity": "info",
+          "message": "Working · checked 1 min ago",
+          "checkedAt": "2026-12-02T09:59:00+00:00",
+          "needsReconnectAt": null
+        },
+        "sessionSwitch": "tools"
+      },
+      {
+        "connectorId": "019ad100-0000-7000-8000-000000000009",
+        "definitionKey": "mcp",
+        "displayName": "Local files",
+        "on": false,
+        "toolsOff": [],
+        "toolsPending": [],
+        "health": {
+          "state": "stdio",
+          "severity": "info",
+          "message": "Runs inside each session's sandbox · last started 2 h ago",
+          "checkedAt": "2026-12-02T08:00:00+00:00",
+          "needsReconnectAt": null
+        },
+        "sessionSwitch": "tools"
+      }
+    ],
+    "toolsOn": 20,
+    "toolsWarnAbove": 40,
+    "legacy": false
+  },
+  "turnOff": {
+    "on": false,
+    "toolsOff": null
+  },
+  "toolsOff": {
+    "on": null,
+    "toolsOff": [
+      "purge_space"
+    ]
+  },
+  "everyToolOn": {
+    "on": null,
+    "toolsOff": []
+  },
+  "createChoice": [
+    {
+      "id": "019ad100-0000-7000-8000-000000000001",
+      "toolsOff": null
+    },
+    {
+      "id": "019ad100-0000-7000-8000-000000000008",
+      "toolsOff": [
+        "purge_space"
+      ]
+    }
+  ]
+}

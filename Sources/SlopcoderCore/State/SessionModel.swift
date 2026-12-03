@@ -83,6 +83,9 @@ public final class SessionModel {
     @ObservationIgnored public var openLink: (@MainActor (URL) -> Void)? {
         didSet { store?.surfaces.openURL = openLink }
     }
+    /// A link pressed on a connector's surface, waiting for the person to see
+    /// where it goes before the system browser opens it.
+    public var connectorLink: ConnectorLink?
     @ObservationIgnored private let seam: @MainActor () -> Seam?
     @ObservationIgnored private let hub: @MainActor () -> SessionHub?
     @ObservationIgnored private let isActive: @MainActor () -> Bool
@@ -164,6 +167,7 @@ public final class SessionModel {
         let opened = storeSleep.map { SessionStore(seam: seam, hub: hub, id: sessionId, sleep: $0, isActive: isActive) }
             ?? SessionStore(seam: seam, hub: hub, id: sessionId, isActive: isActive)
         opened.surfaces.openURL = openLink
+        opened.surfaces.openConnectorURL = { [weak self] url, origin in self?.connectorLink = ConnectorLink(url: url, origin: origin) }
         opened.onSurfaceErrors = { [weak self] messages in self?.reportSurfaceErrors(messages) }
         opened.onPublished = { [weak self] in self?.settleQueuedPresses() }
         store = opened
@@ -613,5 +617,24 @@ public final class SessionModel {
         } catch {
             directoryError = describe(error)
         }
+    }
+}
+
+/// A connector surface's link, shown with its host before it opens.
+public struct ConnectorLink: Identifiable, Hashable, Sendable {
+    public var url: URL
+    public var origin: SurfaceOrigin
+    public var id: String { url.absoluteString }
+
+    public init(url: URL, origin: SurfaceOrigin) {
+        self.url = url
+        self.origin = origin
+    }
+
+    /// "Open docs.example.com?"
+    public var title: String { url.scheme?.lowercased() == "mailto" ? "Write to \(SurfaceLinks.host(url))?" : "Open \(SurfaceLinks.host(url))?" }
+
+    public var message: String {
+        "This link is on a surface from \(origin.connector) (\(origin.tool)), not the agent. It opens outside slopcoder:\n\(url.absoluteString)"
     }
 }

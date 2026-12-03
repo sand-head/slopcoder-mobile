@@ -1,0 +1,182 @@
+{
+  "startWebRequest": {
+    "definitionKey": "github",
+    "channel": "web",
+    "clientRegistrationId": "019ad100-0000-7000-8000-000000000030",
+    "instance": null,
+    "mcpUrl": null,
+    "handle": null,
+    "connectorId": null,
+    "publishedId": null,
+    "appChallenge": null,
+    "allowPrivateNetwork": false
+  },
+  "startAppRequest": {
+    "definitionKey": "mcp",
+    "channel": "app",
+    "clientRegistrationId": null,
+    "instance": null,
+    "mcpUrl": "https://docs.example.com/mcp",
+    "handle": null,
+    "connectorId": null,
+    "publishedId": null,
+    "appChallenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "allowPrivateNetwork": false
+  },
+  "startReconnectRequest": {
+    "definitionKey": "gitlab",
+    "channel": "app",
+    "clientRegistrationId": "019ad100-0000-7000-8000-000000000031",
+    "instance": null,
+    "mcpUrl": null,
+    "handle": null,
+    "connectorId": "019ad100-0000-7000-8000-000000000002",
+    "publishedId": null,
+    "appChallenge": "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+    "allowPrivateNetwork": false
+  },
+  "startWeb": {
+    "flowId": "019ad100-0000-7000-8000-000000000060",
+    "beginUrl": "https://slopcoder.example.com/connect/begin?flow=019ad100-0000-7000-8000-000000000060",
+    "expiresAt": "2026-12-02T10:10:00+00:00",
+    "error": null,
+    "message": null
+  },
+  "startApp": {
+    "flowId": "019ad100-0000-7000-8000-000000000061",
+    "beginUrl": "https://slopcoder.example.com/connect/begin?ticket=q7Hc0n2T9mWbVY4kZf1xJr8sPaDuLeGi3oNtMhK6wQE",
+    "expiresAt": "2026-12-02T10:02:00+00:00",
+    "error": null,
+    "message": null
+  },
+  "startUnsupported": {
+    "flowId": null,
+    "beginUrl": null,
+    "expiresAt": null,
+    "error": "unsupported",
+    "message": "This server doesn't offer signing in to Azure DevOps in a browser; paste a token instead."
+  },
+  "startNoClient": {
+    "flowId": null,
+    "beginUrl": null,
+    "expiresAt": null,
+    "error": "noClient",
+    "message": "Your admin hasn't set up Forgejo sign-in for git.example.net."
+  },
+  "startInvalidTarget": {
+    "flowId": null,
+    "beginUrl": null,
+    "expiresAt": null,
+    "error": "invalidTarget",
+    "message": "'10.0.0.5' resolves to a private or internal address. If this MCP server lives on your own network, turn on \"Allow private network\" for it on the Connectors page."
+  },
+  "startSignInNotRequired": {
+    "flowId": null,
+    "beginUrl": null,
+    "expiresAt": null,
+    "error": "signInNotRequired",
+    "message": "This server doesn't ask for sign-in; add it directly."
+  },
+  "completeRequest": {
+    "flowId": "019ad100-0000-7000-8000-000000000061",
+    "appVerifier": "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+  },
+  "completed": {
+    "connectorId": "019ad100-0000-7000-8000-000000000008",
+    "accountName": "@alice",
+    "error": null,
+    "message": null
+  },
+  "completeVerifierMismatch": {
+    "connectorId": null,
+    "accountName": null,
+    "error": "verifierMismatch",
+    "message": "This sign-in was started somewhere else, so it can't be finished here."
+  },
+  "completeWrongUser": {
+    "connectorId": null,
+    "accountName": null,
+    "error": "wrongUser",
+    "message": "This sign-in was started by another slopcoder user."
+  },
+  "completeExpired": {
+    "connectorId": null,
+    "accountName": null,
+    "error": "expired",
+    "message": "This sign-in took too long; start again."
+  },
+  "completeAlreadyCompleted": {
+    "connectorId": null,
+    "accountName": null,
+    "error": "alreadyCompleted",
+    "message": "This sign-in was already finished."
+  },
+  "completeUnknownFlow": {
+    "connectorId": null,
+    "accountName": null,
+    "error": "unknownFlow",
+    "message": "There is no such sign-in."
+  },
+  "completeAccountMismatch": {
+    "connectorId": null,
+    "accountName": null,
+    "error": "accountMismatch",
+    "message": "You signed in as @bob, but this connector is @alice's account. Sign in as @alice, or add @bob as a new connector."
+  },
+  "statusPending": {
+    "flowId": "019ad100-0000-7000-8000-000000000061",
+    "state": "pending",
+    "connectorId": null,
+    "error": null,
+    "message": null
+  },
+  "statusAwaitingApp": {
+    "flowId": "019ad100-0000-7000-8000-000000000061",
+    "state": "awaitingApp",
+    "connectorId": null,
+    "error": null,
+    "message": null
+  },
+  "statusDone": {
+    "flowId": "019ad100-0000-7000-8000-000000000061",
+    "state": "done",
+    "connectorId": "019ad100-0000-7000-8000-000000000008",
+    "error": null,
+    "message": null
+  },
+  "statusDenied": {
+    "flowId": "019ad100-0000-7000-8000-000000000060",
+    "state": "failed",
+    "connectorId": null,
+    "error": "denied",
+    "message": "GitHub sign-in was declined."
+  },
+  "statusProviderError": {
+    "flowId": "019ad100-0000-7000-8000-000000000060",
+    "state": "failed",
+    "connectorId": null,
+    "error": "providerError",
+    "message": "GitHub refused the sign-in: the code has expired."
+  },
+  "statusNetwork": {
+    "flowId": "019ad100-0000-7000-8000-000000000060",
+    "state": "failed",
+    "connectorId": null,
+    "error": "network",
+    "message": "docs.example.com could not be reached."
+  },
+  "statusTicketUsed": {
+    "flowId": "019ad100-0000-7000-8000-000000000061",
+    "state": "failed",
+    "connectorId": null,
+    "error": "ticketUsed",
+    "message": "That sign-in link was already used; start again."
+  },
+  "statusStateMismatch": {
+    "flowId": "019ad100-0000-7000-8000-000000000060",
+    "state": "failed",
+    "connectorId": null,
+    "error": "stateMismatch",
+    "message": "The sign-in came back without the browser that started it; start again."
+  }
+}

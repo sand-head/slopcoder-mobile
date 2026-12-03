@@ -48,7 +48,7 @@ public enum RepoLinkWords {
         // Without a connection to the peer there is nothing to link with: the
         // server's note says which one to add.
         let note = suggestion.note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let why = note.isEmpty ? "Connect \(suggestion.peerHost.isEmpty ? "its host" : suggestion.peerHost) under Settings › Connections to link it." : note
+        let why = note.isEmpty ? "Connect \(suggestion.peerHost.isEmpty ? "its host" : suggestion.peerHost) under Settings › Connectors to link it." : note
         return "\(peer) looks like a mirror of \(of). \(why)"
     }
 
@@ -61,7 +61,7 @@ public enum RepoLinkWords {
     }
 
     public static func linked(_ suggestion: RepoLinkSuggestion) -> String {
-        "Linked \(short(suggestion.peerRepoUrl)). The agent's CI reads now include it; change what counts under Settings › Connections."
+        "Linked \(short(suggestion.peerRepoUrl)). The agent's CI reads now include it; change what counts under Settings › Connectors."
     }
 
     // MARK: Connections rows

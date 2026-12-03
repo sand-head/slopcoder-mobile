@@ -20,7 +20,7 @@ struct SettingsScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 account
-                ForEach(SettingsHub.groups(isAdmin: SettingsHub.showsStorage(me)), id: \.title) { group in
+                ForEach(SettingsHub.groups(isAdmin: SettingsHub.showsStorage(me), connectors: model.connectorSupport), id: \.title) { group in
                     PanelSection(label: group.title, style: .grouped) {
                         ForEach(Array(group.pages.enumerated()), id: \.element) { index, page in
                             if index > 0 { PanelDivider() }
@@ -127,6 +127,8 @@ struct SettingsScreen: View {
         async let facets = try? seam.facets()
         async let skills = try? seam.skills()
         async let channels = try? seam.channels()
+        // Whether the Connectors page is here: a 404 is an older server, which gets the old rows.
+        async let connectors = Result { try await seam.connectorList() }
 
         serverVersion = await version
         // A failed ask keeps what an earlier one said rather than hiding a row.
@@ -139,6 +141,16 @@ struct SettingsScreen: View {
         if let facets = await facets { counts[.facets] = String(facets.count) }
         if let skills = await skills { counts[.skills] = String(skills.count) }
         if let channels = await channels { counts[.channels] = String(channels.count) }
+        switch await connectors {
+        case .success(let list?):
+            model.connectorSupport = .connectors
+            counts[.connectors] = String(list.count)
+            if let models = await connections { counts[.models] = String(models.count) }
+        case .success(nil):
+            model.connectorSupport = .legacy
+        case .failure:
+            break
+        }
     }
 }
 
@@ -231,6 +243,8 @@ struct SettingsPageView: View {
         switch page {
         case .usage: UsageScreen()
         case .storage: StoragePage()
+        case .connectors: ConnectorsScreen()
+        case .models: ConnectionsPage(gitPart: false)
         case .connections: ConnectionsPage()
         case .mcp: McpServersPage()
         case .nodes: RemoteNodesPage()

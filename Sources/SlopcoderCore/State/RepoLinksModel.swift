@@ -165,7 +165,7 @@ public final class RepoLinkOffers {
     }
 }
 
-/// The confirmed links, as Settings › Connections manages them.
+/// The confirmed links, as a git connector's page (Connections on an older server) manages them.
 @MainActor
 @Observable
 public final class RepoLinksList {

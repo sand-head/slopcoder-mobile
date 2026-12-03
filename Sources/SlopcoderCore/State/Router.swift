@@ -24,6 +24,11 @@ public enum AppTab: Hashable, Sendable {
 public enum SettingsPage: String, Hashable, CaseIterable, Sendable {
     case usage
     case storage
+    /// The Connectors page: git services, channels and MCP servers in one list.
+    case connectors
+    /// Model providers: what was Connections before the Connectors page.
+    case models
+    /// The pages the Connectors page replaced, kept for a server without it.
     case connections
     case mcp
     case nodes
@@ -47,6 +52,8 @@ public enum Route: Hashable, Sendable {
     case routine(id: String, run: String?)
     case artifact(id: String, version: Int?)
     case settings(SettingsPage)
+    /// One connector of the Connectors page.
+    case connector(id: String)
     /// A directory of a browsable workspace on the Storage page: the root the
     /// report named, and the names walked through to get here.
     case storageTree(rootId: String, path: StoragePath)
@@ -264,6 +271,10 @@ public final class Router {
             // the page, with the Settings hub underneath so back goes somewhere.
             tab = .settings
             settings = [.settings(.usage)]
+        case ("settings", "connectors") where segments.count > 2:
+            // The web's `/settings/connectors/<id>`.
+            tab = .settings
+            settings = [.settings(.connectors), .connector(id: segments[2])]
         case ("settings", let page):
             tab = .settings
             settings = page.flatMap(SettingsPage.init(rawValue:)).map { [.settings($0)] } ?? []

@@ -1,0 +1,386 @@
+{
+  "detail": {
+    "connector": {
+      "id": "019ad100-0000-7000-8000-000000000001",
+      "definitionKey": "github",
+      "family": "git",
+      "legacyKind": 0,
+      "displayName": "GitHub",
+      "accountName": "@alice",
+      "baseUrl": "https://github.com",
+      "enabled": true,
+      "onByDefault": true,
+      "credential": "oauth",
+      "capabilities": [
+        {
+          "key": "workspaceSources",
+          "available": true,
+          "count": null,
+          "summary": "Repositories · clone and push"
+        },
+        {
+          "key": "tools",
+          "available": true,
+          "count": 15,
+          "summary": "Tools · 15"
+        }
+      ],
+      "health": {
+        "state": "ok",
+        "severity": "info",
+        "message": "Working · checked 4 min ago",
+        "checkedAt": "2026-12-02T09:56:00+00:00",
+        "needsReconnectAt": null
+      },
+      "attention": [],
+      "toolNamespace": null,
+      "publishedId": null,
+      "createdAt": "2026-12-02T08:00:00+00:00",
+      "sessionSwitch": "tools"
+    },
+    "tools": [
+      {
+        "name": "list_issues",
+        "title": null,
+        "description": "List a repository's issues.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "screened",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "get_issue",
+        "title": null,
+        "description": "Read one issue and its comments.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "screened",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "create_issue",
+        "title": null,
+        "description": "Open an issue.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "write",
+        "kindSource": "builtin",
+        "permission": "ask",
+        "permissionScope": "global",
+        "behaviour": "asksEveryTime",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "update_issue",
+        "title": null,
+        "description": "Edit or close an issue.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "write",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "asksInDangerous",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "add_issue_comment",
+        "title": null,
+        "description": "Comment on an issue.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "write",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "asksInDangerous",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "list_pull_requests",
+        "title": null,
+        "description": "List a repository's pull requests.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "screened",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "get_pull_request",
+        "title": null,
+        "description": "Read one pull request.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "screened",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "get_pull_request_diff",
+        "title": null,
+        "description": "Read a pull request's diff.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "screened",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "get_pull_request_ci_status",
+        "title": null,
+        "description": "Whether a pull request's checks pass.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "screened",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "get_ci_status",
+        "title": null,
+        "description": "Whether a commit is green.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "screened",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "get_ci_logs",
+        "title": null,
+        "description": "Read a CI job's log.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "screened",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "create_pull_request",
+        "title": null,
+        "description": "Open a pull request.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "write",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "asksInDangerous",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "add_pull_request_round",
+        "title": null,
+        "description": "Push a new round to a pull request.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "write",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "asksInDangerous",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "sync_repo_mirror",
+        "title": null,
+        "description": "Sync a mirror with its upstream.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "write",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "asksInDangerous",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "dispatch_ci_workflow",
+        "title": null,
+        "description": "Start a CI workflow.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "write",
+        "kindSource": "builtin",
+        "permission": "automatic",
+        "permissionScope": "global",
+        "behaviour": "asksInDangerous",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:00:00+00:00",
+        "new": false,
+        "removed": false
+      }
+    ],
+    "prompts": [],
+    "resourceCount": null,
+    "settings": {
+      "git": {
+        "forgeCapabilities": [
+          "repos.search",
+          "repos.private",
+          "changes",
+          "changes.lineComments",
+          "issues",
+          "ci.runs",
+          "ci.logs"
+        ],
+        "repoLinks": 1
+      },
+      "channel": null,
+      "mcp": null
+    },
+    "usedBy": [],
+    "suggestedPreset": null
+  },
+  "createWithToken": {
+    "definitionKey": "git",
+    "displayName": null,
+    "publishedId": null,
+    "instance": "https://code.example.org/team/",
+    "token": "<the token>",
+    "username": "deploy",
+    "handle": null,
+    "appPassword": null,
+    "channel": null,
+    "mcp": null
+  },
+  "created": {
+    "id": "019ad100-0000-7000-8000-000000000004",
+    "error": null,
+    "signInRequired": false
+  },
+  "refused": {
+    "id": null,
+    "error": "That token was refused by code.example.org (401).",
+    "signInRequired": false
+  }
+}

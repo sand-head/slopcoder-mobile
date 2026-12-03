@@ -292,10 +292,17 @@ public struct SurfaceItem: Hashable, Sendable {
     public var tree: A2UIResolvedSurface?
     public var status: Status
     public var press: SurfacePress
+    /// The connector and tool that wrote it, when the agent didn't: drawn as
+    /// an attribution line the surface can't style or hide.
+    public var origin: SurfaceOrigin?
 
     public var deleted: Bool { revision == -1 }
 
-    public init(surfaceId: String, revision: Int, tree: A2UIResolvedSurface? = nil, status: Status = .loading, press: SurfacePress = SurfacePress()) {
+    public init(
+        surfaceId: String, revision: Int, tree: A2UIResolvedSurface? = nil, status: Status = .loading,
+        press: SurfacePress = SurfacePress(), origin: SurfaceOrigin? = nil
+    ) {
+        self.origin = origin
         self.surfaceId = surfaceId
         self.revision = revision
         self.tree = tree
@@ -350,12 +357,15 @@ public struct SurfaceActionItem: Hashable, Sendable {
     public var steered: Bool
     /// The context the press carried, as the server resolved it.
     public var context: JSONValue?
+    /// The connector whose surface it was, when not the agent's.
+    public var origin: SurfaceOrigin?
 
     public init(
         surfaceId: String, revision: Int, sourceComponentId: String, actionName: String, label: String, userMessage: String?,
         entered: [SurfaceEnteredValue], leftAsFilled: Int, answeredWait: Bool, steered: Bool,
-        context: JSONValue? = nil
+        context: JSONValue? = nil, origin: SurfaceOrigin? = nil
     ) {
+        self.origin = origin
         self.surfaceId = surfaceId
         self.revision = revision
         self.sourceComponentId = sourceComponentId
@@ -791,7 +801,7 @@ public struct TranscriptFolder: Sendable {
                 replace(slot, replaced)
             } else {
                 let made = Item(key: "surface:\(surfaceId)", ordinal: envelope.ordinal, at: rawAt, sub: nil, body: .surface(SurfaceItem(
-                    surfaceId: surfaceId, revision: revision
+                    surfaceId: surfaceId, revision: revision, origin: SurfaceOrigin.of(payload)
                 )))
                 surfaces[surfaceId] = add(made)
             }
@@ -812,7 +822,8 @@ public struct TranscriptFolder: Sendable {
                 leftAsFilled: payload["leftAsFilled"].intValue,
                 answeredWait: payload["answeredWait"] == .bool(true),
                 steered: payload["steered"] == .bool(true),
-                context: JSONValue.parse(payload["contextJson"].stringValue)
+                context: JSONValue.parse(payload["contextJson"].stringValue),
+                origin: SurfaceOrigin.of(payload)
             ))))
 
         // Like a reply: nobody typed it, so it is never drawn as a prompt.

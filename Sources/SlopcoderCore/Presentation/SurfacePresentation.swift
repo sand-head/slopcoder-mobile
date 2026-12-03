@@ -44,6 +44,16 @@ public enum SurfaceIcons {
 
 // MARK: - media
 
+/// What a connector surface's image draws as.
+public enum ConnectorImage: Equatable, Sendable {
+    /// Fetched from the server's own route, with the key.
+    case load(MediaSource)
+    /// The server couldn't fetch it: a local placeholder naming the host.
+    case placeholder(host: String?)
+    /// Not the server's route: drawn as blocked, never fetched.
+    case blocked
+}
+
 public enum SurfaceMedia {
     /// The basic catalog's media URL rules (implementation guide, "Media
     /// URLs"): trimmed, then only `http:`/`https:` with `//` and a host,
@@ -76,6 +86,51 @@ public enum SurfaceMedia {
     public static func source(_ raw: String, baseUrl: String?) -> MediaSource? {
         guard let url = allowed(raw) else { return nil }
         return Media.resolve(url, baseUrl: baseUrl)
+    }
+
+    /// An image on a connector's surface. Only the server's own route,
+    /// exactly `/api/seam/sessions/{guid}/surface-images/{id}` relative to the
+    /// server (and, when the session is known, this session's), is fetched,
+    /// with the key. A `p-` id is the server's placeholder for an image it
+    /// couldn't fetch: drawn here, naming the host, rather than fetched as
+    /// the SVG the route serves. Anything else is blocked, drawn locally.
+    /// `sessionId` is the session whose transcript holds the surface: an image
+    /// naming any other session, or a surface whose session isn't known, is blocked.
+    public static func connectorImage(_ raw: String, baseUrl: String?, sessionId: String?) -> ConnectorImage {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = text.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        // "", "api", "seam", "sessions", guid, "surface-images", id
+        guard text.hasPrefix(ConnectorRoutes.surfaceImagePrefix), parts.count == 7, parts[0].isEmpty,
+              parts[1] == "api", parts[2] == "seam", parts[3] == "sessions", parts[5] == ConnectorRoutes.surfaceImageSegment,
+              isGuid(parts[4]), isImageId(parts[6]), let base = baseUrl.truthy.map(trimTrailingSlashes),
+              let sessionId, parts[4].lowercased() == sessionId.lowercased()
+        else { return .blocked }
+        let id = parts[6]
+        if id.hasPrefix("p-") { return .placeholder(host: placeholderHost(String(id.dropFirst(2)))) }
+        return .load(MediaSource(uri: "\(base)\(text)", authed: true))
+    }
+
+    static func isImageId(_ id: String) -> Bool {
+        (1...128).contains(id.count) && id.unicodeScalars.allSatisfy {
+            ("a"..."z").contains($0) || ("A"..."Z").contains($0) || ("0"..."9").contains($0) || $0 == "-" || $0 == "_"
+        }
+    }
+
+    static func isGuid(_ text: String) -> Bool {
+        let groups = text.split(separator: "-", omittingEmptySubsequences: false)
+        guard groups.map(\.count) == [8, 4, 4, 4, 12] else { return false }
+        return groups.allSatisfy { $0.unicodeScalars.allSatisfy { CharacterSet(charactersIn: "0123456789abcdefABCDEF").contains($0) } }
+    }
+
+    /// The host a `p-` id names (base64url), when it decodes to something host-like.
+    static func placeholderHost(_ encoded: String) -> String? {
+        var base64 = encoded.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        while base64.count % 4 != 0 { base64 += "=" }
+        guard let data = Data(base64Encoded: base64), let host = String(data: data, encoding: .utf8),
+              !host.isEmpty, host.count <= 253,
+              host.unicodeScalars.allSatisfy({ CharacterSet.alphanumerics.contains($0) || ".-:[]".unicodeScalars.contains($0) })
+        else { return nil }
+        return host.lowercased()
     }
 
     /// A video or a sound's address: http or https, the key only to our server.

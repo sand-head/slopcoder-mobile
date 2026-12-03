@@ -1,0 +1,356 @@
+{
+  "directory": [
+    {
+      "key": "github",
+      "family": "git",
+      "legacyKind": 0,
+      "label": "GitHub",
+      "description": "Clone and push repositories; pull requests, issues and CI.",
+      "capabilities": [
+        "workspaceSources",
+        "tools"
+      ],
+      "signIn": {
+        "methods": [
+          {
+            "method": "oauth",
+            "available": true,
+            "unavailable": null
+          },
+          {
+            "method": "token",
+            "available": true,
+            "unavailable": null
+          }
+        ],
+        "instance": "fixed",
+        "defaultInstance": "https://github.com",
+        "instances": [
+          {
+            "clientRegistrationId": "019ad100-0000-7000-8000-000000000030",
+            "baseUrl": "https://github.com",
+            "label": "GitHub"
+          }
+        ],
+        "tokenHint": "A fine-grained token with Contents and Pull requests read and write.",
+        "username": "none"
+      },
+      "publishedId": null
+    },
+    {
+      "key": "forgejo",
+      "family": "git",
+      "legacyKind": 1,
+      "label": "Forgejo",
+      "description": "Clone and push repositories on a Forgejo instance; pull requests, issues and Actions.",
+      "capabilities": [
+        "workspaceSources",
+        "tools"
+      ],
+      "signIn": {
+        "methods": [
+          {
+            "method": "oauth",
+            "available": false,
+            "unavailable": "Your admin hasn't set up Forgejo sign-in — paste a token instead."
+          },
+          {
+            "method": "token",
+            "available": true,
+            "unavailable": null
+          }
+        ],
+        "instance": "required",
+        "defaultInstance": null,
+        "instances": [],
+        "tokenHint": "An access token with the repository and issue scopes, read and write.",
+        "username": "none"
+      },
+      "publishedId": null
+    },
+    {
+      "key": "tangled",
+      "family": "git",
+      "legacyKind": 2,
+      "label": "Tangled",
+      "description": "Repositories, pulls with rounds, and spindle CI on Tangled.",
+      "capabilities": [
+        "workspaceSources",
+        "tools"
+      ],
+      "signIn": {
+        "methods": [
+          {
+            "method": "atprotoOAuth",
+            "available": false,
+            "unavailable": "This server has no public address, so it can't sign in to Tangled through your account's server; use an app password."
+          },
+          {
+            "method": "appPassword",
+            "available": true,
+            "unavailable": null
+          }
+        ],
+        "instance": "fixed",
+        "defaultInstance": "https://tangled.org",
+        "instances": [],
+        "tokenHint": null,
+        "username": "none"
+      },
+      "publishedId": null
+    },
+    {
+      "key": "gitlab",
+      "family": "git",
+      "legacyKind": 3,
+      "label": "GitLab",
+      "description": "Repositories, merge requests, issues and pipelines on GitLab.",
+      "capabilities": [
+        "workspaceSources",
+        "tools"
+      ],
+      "signIn": {
+        "methods": [
+          {
+            "method": "oauth",
+            "available": true,
+            "unavailable": null
+          },
+          {
+            "method": "token",
+            "available": true,
+            "unavailable": null
+          }
+        ],
+        "instance": "optional",
+        "defaultInstance": "https://gitlab.com",
+        "instances": [
+          {
+            "clientRegistrationId": "019ad100-0000-7000-8000-000000000031",
+            "baseUrl": "https://gitlab.com",
+            "label": "gitlab.com"
+          }
+        ],
+        "tokenHint": "A personal access token with the api scope.",
+        "username": "none"
+      },
+      "publishedId": null
+    },
+    {
+      "key": "azure-devops",
+      "family": "git",
+      "legacyKind": 4,
+      "label": "Azure DevOps",
+      "description": "Repositories, pull requests and pipelines in an Azure DevOps organization.",
+      "capabilities": [
+        "workspaceSources",
+        "tools"
+      ],
+      "signIn": {
+        "methods": [
+          {
+            "method": "oauth",
+            "available": false,
+            "unavailable": "Azure DevOps signs in with a personal access token only."
+          },
+          {
+            "method": "token",
+            "available": true,
+            "unavailable": null
+          }
+        ],
+        "instance": "required",
+        "defaultInstance": null,
+        "instances": [],
+        "tokenHint": "A personal access token with Code (read and write) and Build (read).",
+        "username": "none"
+      },
+      "publishedId": null
+    },
+    {
+      "key": "git",
+      "family": "git",
+      "legacyKind": 5,
+      "label": "Git",
+      "description": "Any git host over HTTPS, with a token or password. Clone and push only.",
+      "capabilities": [
+        "workspaceSources"
+      ],
+      "signIn": {
+        "methods": [
+          {
+            "method": "token",
+            "available": true,
+            "unavailable": null
+          }
+        ],
+        "instance": "required",
+        "defaultInstance": null,
+        "instances": [],
+        "tokenHint": "The password or token git asks for on this host.",
+        "username": "optional"
+      },
+      "publishedId": null
+    },
+    {
+      "key": "telegram",
+      "family": "channel",
+      "legacyKind": 0,
+      "label": "Telegram",
+      "description": "A bot paired people talk to the assistant through; routines can answer its commands.",
+      "capabilities": [
+        "messaging",
+        "events"
+      ],
+      "signIn": {
+        "methods": [
+          {
+            "method": "channelForm",
+            "available": true,
+            "unavailable": null
+          }
+        ],
+        "instance": "none",
+        "defaultInstance": null,
+        "instances": [],
+        "tokenHint": null,
+        "username": "none"
+      },
+      "publishedId": null
+    },
+    {
+      "key": "ntfy",
+      "family": "channel",
+      "legacyKind": 1,
+      "label": "ntfy",
+      "description": "Push routine results to an ntfy topic.",
+      "capabilities": [
+        "messaging"
+      ],
+      "signIn": {
+        "methods": [
+          {
+            "method": "channelForm",
+            "available": true,
+            "unavailable": null
+          }
+        ],
+        "instance": "none",
+        "defaultInstance": null,
+        "instances": [],
+        "tokenHint": null,
+        "username": "none"
+      },
+      "publishedId": null
+    },
+    {
+      "key": "fluxer",
+      "family": "channel",
+      "legacyKind": 3,
+      "label": "Fluxer",
+      "description": "A Fluxer bot: direct messages and commands.",
+      "capabilities": [
+        "messaging",
+        "events"
+      ],
+      "signIn": {
+        "methods": [
+          {
+            "method": "channelForm",
+            "available": true,
+            "unavailable": null
+          }
+        ],
+        "instance": "none",
+        "defaultInstance": null,
+        "instances": [],
+        "tokenHint": null,
+        "username": "none"
+      },
+      "publishedId": null
+    },
+    {
+      "key": "email",
+      "family": "channel",
+      "legacyKind": 4,
+      "label": "Email",
+      "description": "Send routine results from a mailbox you own.",
+      "capabilities": [
+        "messaging"
+      ],
+      "signIn": {
+        "methods": [
+          {
+            "method": "channelForm",
+            "available": true,
+            "unavailable": null
+          }
+        ],
+        "instance": "none",
+        "defaultInstance": null,
+        "instances": [],
+        "tokenHint": null,
+        "username": "none"
+      },
+      "publishedId": null
+    },
+    {
+      "key": "mcp",
+      "family": "mcp",
+      "legacyKind": null,
+      "label": "Company docs",
+      "description": "Search and edit the company handbook. Published by your admin.",
+      "capabilities": [
+        "tools",
+        "guidance"
+      ],
+      "signIn": {
+        "methods": [
+          {
+            "method": "oauth",
+            "available": true,
+            "unavailable": null
+          }
+        ],
+        "instance": "fixed",
+        "defaultInstance": "https://docs.example.com/mcp",
+        "instances": [],
+        "tokenHint": null,
+        "username": "none"
+      },
+      "publishedId": "019ad100-0000-7000-8000-000000000020"
+    },
+    {
+      "key": "mcp",
+      "family": "mcp",
+      "legacyKind": null,
+      "label": "Custom connector (MCP)",
+      "description": "Any MCP server: by URL, or as a command inside each session's sandbox.",
+      "capabilities": [
+        "tools",
+        "content",
+        "guidance"
+      ],
+      "signIn": {
+        "methods": [
+          {
+            "method": "mcpUrl",
+            "available": true,
+            "unavailable": null
+          },
+          {
+            "method": "stdio",
+            "available": true,
+            "unavailable": null
+          }
+        ],
+        "instance": "required",
+        "defaultInstance": null,
+        "instances": [],
+        "tokenHint": null,
+        "username": "none"
+      },
+      "publishedId": null
+    }
+  ]
+}

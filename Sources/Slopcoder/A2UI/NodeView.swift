@@ -190,23 +190,33 @@ extension A2UINode {
 struct SurfaceText: View {
     let node: A2UINode
     @Environment(\.surfaceInline) private var inline
+    @Environment(\.connectorSurface) private var connector
 
     var body: some View {
         let text = node.text("text")
         let caption = node.string("variant") == "caption"
+        let fromConnector = connector != nil
         if node.failed("text") {
             Placeholder(text: "—", label: "Text that could not be worked out")
         } else if inline {
             // Inside a button: one run, in the colour the button gives it.
-            Text(Self.inlineMarkdown(text)).font(AppFont.sansMedium(caption ? 12 : 14))
+            Text(Self.inlineMarkdown(text, connector: fromConnector, font: AppFont.sansMedium(caption ? 12 : 14)))
+                .font(AppFont.sansMedium(caption ? 12 : 14))
         } else if caption {
-            Text(Self.inlineMarkdown(text))
+            Text(Self.inlineMarkdown(text, connector: fromConnector, font: AppFont.sans(Reading.captionSize, relativeTo: .caption)))
                 .font(AppFont.sans(Reading.captionSize, relativeTo: .caption))
                 .foregroundStyle(Palette.mutedForeground)
                 .fixedSize(horizontal: false, vertical: true)
         } else if !text.isEmpty {
-            Prose(text, size: .small)
+            Prose(text, size: .small, connector: fromConnector)
         }
+    }
+
+    /// One run. A connector's text is parsed by our own parser and restricted
+    /// (`ConnectorMarkdown`); the system's markdown would make any link a link.
+    static func inlineMarkdown(_ text: String, connector: Bool, font: Font) -> AttributedString {
+        guard connector else { return inlineMarkdown(text) }
+        return Inlines.attributed(ConnectorMarkdown.inlines(text), font: font, mono: 12, mentions: [])
     }
 
     static func inlineMarkdown(_ text: String) -> AttributedString {

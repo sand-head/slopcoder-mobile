@@ -1,0 +1,129 @@
+{
+  "grants": [
+    {
+      "connectorId": "019ad100-0000-7000-8000-000000000008",
+      "tools": {
+        "search_docs": "allow",
+        "get_page": "allow",
+        "create_page": "never",
+        "delete_page": "never",
+        "list_spaces": "allow",
+        "legacy_sync": "never"
+      },
+      "grantedBy": "agent",
+      "needsReview": true
+    },
+    {
+      "connectorId": "019ad100-0000-7000-8000-000000000002",
+      "tools": {
+        "list_pull_requests": "allow",
+        "create_issue": "allow"
+      },
+      "grantedBy": "person",
+      "needsReview": false
+    }
+  ],
+  "checkRequest": {
+    "grants": [
+      {
+        "connectorId": "019ad100-0000-7000-8000-000000000008",
+        "tools": {
+          "search_docs": "allow",
+          "get_page": "allow",
+          "create_page": "never",
+          "delete_page": "never",
+          "list_spaces": "allow",
+          "legacy_sync": "never"
+        },
+        "grantedBy": "agent",
+        "needsReview": true
+      },
+      {
+        "connectorId": "019ad100-0000-7000-8000-000000000002",
+        "tools": {
+          "list_pull_requests": "allow",
+          "create_issue": "allow"
+        },
+        "grantedBy": "person",
+        "needsReview": false
+      }
+    ]
+  },
+  "check": {
+    "ready": false,
+    "connectors": [
+      {
+        "connectorId": "019ad100-0000-7000-8000-000000000008",
+        "displayName": "Docs",
+        "health": {
+          "state": "ok",
+          "severity": "info",
+          "message": "Working · checked 1 min ago",
+          "checkedAt": "2026-12-02T09:59:00+00:00",
+          "needsReconnectAt": null
+        },
+        "unresolved": [
+          "export_space",
+          "old_lookup",
+          "update_page",
+          "purge_space",
+          "summarize_page"
+        ],
+        "removed": [
+          "legacy_sync"
+        ],
+        "problem": "5 tools of Docs are undecided.",
+        "needsReview": true
+      },
+      {
+        "connectorId": "019ad100-0000-7000-8000-000000000002",
+        "displayName": "GitLab",
+        "health": {
+          "state": "needsSignIn",
+          "severity": "error",
+          "message": "Sign-in expired on 1 Dec — reconnect to keep using it.",
+          "checkedAt": "2026-12-02T06:00:00+00:00",
+          "needsReconnectAt": "2026-12-01T06:00:00+00:00"
+        },
+        "unresolved": [
+          "list_issues",
+          "get_issue",
+          "update_issue",
+          "add_issue_comment",
+          "get_pull_request",
+          "get_pull_request_diff",
+          "get_pull_request_ci_status",
+          "get_ci_status",
+          "get_ci_logs",
+          "create_pull_request",
+          "add_pull_request_round",
+          "sync_repo_mirror",
+          "dispatch_ci_workflow"
+        ],
+        "removed": [],
+        "problem": "13 tools of GitLab are undecided.",
+        "needsReview": false
+      }
+    ]
+  },
+  "checkReady": {
+    "ready": true,
+    "connectors": [
+      {
+        "connectorId": "019ad100-0000-7000-8000-000000000001",
+        "displayName": "GitHub",
+        "health": {
+          "state": "ok",
+          "severity": "info",
+          "message": "Working · checked 4 min ago",
+          "checkedAt": "2026-12-02T09:56:00+00:00",
+          "needsReconnectAt": null
+        },
+        "unresolved": [],
+        "removed": [],
+        "problem": null,
+        "needsReview": false
+      }
+    ]
+  }
+}

@@ -85,6 +85,23 @@ version of how to build and check things from an agent session.
   byte-for-byte copy of that repo's `tests/fixtures/repo-links.json` (regenerated there by
   its `RepoLinkTests`; re-copy, check with `cmp`, never edit here); `StubRepoLinks.swift`
   writes the same values out and a test holds them equal.
+- Connectors (slopcoder repo's `docs/connectors-page.md`, `IConnectorsApi.cs`): contract in
+  `API/ConnectorContracts.swift` + `API/SeamConnectors.swift`; wording and rules in
+  `Presentation/ConnectorWords.swift`; models in `State/ConnectorsModel.swift`,
+  `State/ConnectorOAuthFlow.swift` (phone sign-in: `oauth/start` with an appChallenge,
+  `ASWebAuthenticationSession` on `slopcoder://connectors/oauth`, `oauth/complete` with the
+  verifier — which lives only in a local, never logged or stored), grants in
+  `RoutineEditorModel`; views in `Screens/Settings/Connectors.swift`.
+  `Fixtures/connectors/*.json` are byte-for-byte copies of that repo's
+  `tests/fixtures/connectors/` (re-copy, `cmp`, never edit); then run
+  `python3 -I scripts/embed-connector-fixtures.py`, which writes the stub's copy
+  (`Stub/StubConnectorFixtures.swift`). Older servers: `GET connectors` 404 →
+  `ConnectorSupport.legacy` and the old Connections/MCP/Channels pages; session
+  `connectors` 404 hides the session section; `oauth/start` 404 → "sign in on the web" hint;
+  no connector list in the routine editor → no grants section, `connectorGrants` never sent.
+  The stub's sign-in stand-ins are keyed on words in the target (see `StubConnectors.swift`).
+  Its directory adds two published connectors to the fixture's (Team wiki: no sign-in; Status
+  board: didn't answer the probe), so all three published ways in are reachable.
 - Transcript rows that cut long content use `Transcript/Capped.swift` (caps in lines, in
   `TranscriptCap`), never a nested vertical scroll view; the row's own `onGeometryChange` is
   how its new height reaches the list.

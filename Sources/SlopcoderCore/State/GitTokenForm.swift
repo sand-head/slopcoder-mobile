@@ -21,6 +21,19 @@
 import Foundation
 import Observation
 
+/// Where a sign-in form sends what was typed: the old Connections routes, or
+/// the Connectors page's (`POST connectors`, or `PUT connectors/{id}` to
+/// replace a connector's secret).
+public enum SignInDestination: Equatable, Sendable {
+    case legacy
+    case connector(definitionKey: String, replacing: String?)
+
+    public var replacingConnector: String? {
+        if case .connector(_, let id) = self { return id }
+        return nil
+    }
+}
+
 /// What a token submission did, said in the page's note.
 public enum GitTokenOutcome: Equatable, Sendable {
     case connected
@@ -50,6 +63,8 @@ public final class GitTokenForm {
     public private(set) var busy = false
     /// The server's sentence, or this form's, about the last submission.
     public private(set) var error: String?
+    /// Where it is sent.
+    public let destination: SignInDestination
 
     @ObservationIgnored private let seam: @MainActor () -> Seam?
     @ObservationIgnored private let feedback: Feedback
@@ -66,6 +81,7 @@ public final class GitTokenForm {
     ) {
         self.replacing = replacing
         self.apps = apps
+        destination = .legacy
         let services = Self.tokenKinds(kinds)
         self.services = services
         self.kind = replacing?.kind ?? services.first?.kind ?? .gitHub
@@ -73,6 +89,24 @@ public final class GitTokenForm {
         self.feedback = feedback
         self.baseUrl = ""
         if let replacing, descriptor.instanceMode != .fixed { baseUrl = replacing.baseUrl ?? "" }
+    }
+
+    /// The Connectors page's form for one directory entry; `connector` is the
+    /// one whose token it replaces (`replaceToken`, a reconnect without a browser).
+    public init(
+        entry: ConnectorDirectoryEntry, replacing connector: ConnectorSummary? = nil,
+        seam: @escaping @MainActor () -> Seam?, feedback: Feedback = .silent
+    ) {
+        replacing = nil
+        apps = []
+        let descriptor = ConnectorWords.gitKind(entry)
+        services = descriptor.map { [$0] } ?? []
+        kind = descriptor?.kind ?? .gitHub
+        destination = .connector(definitionKey: entry.key, replacing: connector?.id)
+        self.seam = seam
+        self.feedback = feedback
+        baseUrl = ""
+        if connector != nil, self.descriptor.instanceMode != .fixed { baseUrl = connector?.baseUrl ?? "" }
     }
 
     /// The kinds a token signs in to; a descriptor without `token` (Tangled) has its own form.
@@ -91,7 +125,7 @@ public final class GitTokenForm {
     }
 
     /// A replacement is for the same account: its service and instance are fixed.
-    public var locked: Bool { replacing != nil }
+    public var locked: Bool { replacing != nil || destination.replacingConnector != nil }
 
     public var title: String { locked ? "Replace the token" : "Connect with a token" }
 
@@ -142,7 +176,8 @@ public final class GitTokenForm {
 
     /// Where a browser sign-in for this kind is, when the server offers one and an app is registered for it.
     public func oAuthHint(server: String?) -> String? {
-        guard descriptor.methods.contains(.oAuth), apps.contains(where: { $0.kind == kind }) else { return nil }
+        // The Connectors page offers the sign-in itself.
+        guard destination == .legacy, descriptor.methods.contains(.oAuth), apps.contains(where: { $0.kind == kind }) else { return nil }
         let page = server.map { "\(trimTrailingSlashes($0))/settings/connections" } ?? "slopcoder's settings"
         return "Or sign in to \(descriptor.name) instead: that round trip lands in a browser, so open \(page) on a computer and press Connect there."
     }
@@ -215,6 +250,9 @@ public final class GitTokenForm {
         error = nil
         defer { busy = false }
         do {
+            if case .connector(let key, let replacingId) = destination {
+                return try await sendToConnectors(seam, request, key: key, replacing: replacingId)
+            }
             let result = try await seam.connectGitToken(request)
             guard let id = result.id, result.error == nil else {
                 feedback.error()
@@ -235,6 +273,26 @@ public final class GitTokenForm {
             self.error = describe(error)
             return nil
         }
+    }
+
+    private func sendToConnectors(_ seam: Seam, _ request: ConnectGitTokenRequest, key: String, replacing: String?) async throws -> GitTokenOutcome? {
+        let why: String?
+        if let replacing {
+            why = try await seam.updateConnector(replacing, UpdateConnectorRequest(token: request.token))
+        } else {
+            let made = try await seam.createConnector(CreateConnectorRequest(
+                definitionKey: key, instance: request.baseUrl, token: request.token, username: request.username
+            ))
+            why = made.error ?? (made.id == nil ? "The server didn't add it." : nil)
+        }
+        if let why {
+            feedback.error()
+            error = why
+            return nil
+        }
+        token = ""
+        feedback.success()
+        return replacing == nil ? .connected : .replaced
     }
 
     /// Drop the secret: the sheet is going.

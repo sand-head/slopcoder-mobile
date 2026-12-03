@@ -45,7 +45,7 @@
         "peerHost": "gitlab.com",
         "source": "gitRemote",
         "connectionAvailable": false,
-        "note": "Connect gitlab.com under Settings › Connections to link it."
+        "note": "Connect gitlab.com under Settings › Connectors to link it."
       }
     ],
     "notes": [

@@ -1016,6 +1016,9 @@ public struct CreateSessionRequest: Codable, Hashable, Sendable {
     /// session runs in the server's Docker sandbox rather than on a laptop — and
     /// a phone has no filesystem to offer as one.
     public var clientWorkspace: JSONValue?
+    /// The connectors on in the new session, each with its tools turned off.
+    /// Nil takes the owner's defaults; an empty list starts with every connector off.
+    public var connectors: [SessionConnectorChoice]?
 
     public init(
         selection: ModelSelection = ModelSelection(),
@@ -1024,8 +1027,10 @@ public struct CreateSessionRequest: Codable, Hashable, Sendable {
         thinkingLevel: ThinkingLevel? = nil,
         facet: String? = nil,
         nodeIds: [String]? = nil,
-        clientWorkspace: JSONValue? = nil
+        clientWorkspace: JSONValue? = nil,
+        connectors: [SessionConnectorChoice]? = nil
     ) {
+        self.connectors = connectors
         self.selection = selection
         self.initialPrompt = initialPrompt
         self.repoUrls = repoUrls
@@ -1044,6 +1049,7 @@ public struct CreateSessionRequest: Codable, Hashable, Sendable {
         facet = c.lenient(.facet)
         nodeIds = c.lenient(.nodeIds)
         clientWorkspace = c.lenient(.clientWorkspace)
+        connectors = (c.lenient(.connectors) as [JSONValue]?)?.compactMap { $0.decoded(SessionConnectorChoice.self) }
     }
 }
 
@@ -2380,6 +2386,8 @@ public struct AutomationSummary: Codable, Hashable, Sendable {
     public var lastStatus: String?
     public var createdAt: String
     public var updatedAt: String
+    /// The routine's connector grants; nil from a server that predates them.
+    public var connectorGrants: [RoutineConnectorGrant]?
 
     public init(
         id: String = "",
@@ -2406,8 +2414,10 @@ public struct AutomationSummary: Codable, Hashable, Sendable {
         lastRunAt: String? = nil,
         lastStatus: String? = nil,
         createdAt: String = "",
-        updatedAt: String = ""
+        updatedAt: String = "",
+        connectorGrants: [RoutineConnectorGrant]? = nil
     ) {
+        self.connectorGrants = connectorGrants
         self.id = id
         self.name = name
         self.kind = kind
@@ -2460,6 +2470,7 @@ public struct AutomationSummary: Codable, Hashable, Sendable {
         nextRunAt = c.lenient(.nextRunAt)
         lastRunAt = c.lenient(.lastRunAt)
         lastStatus = c.lenient(.lastStatus)
+        connectorGrants = (c.lenient(.connectorGrants) as [JSONValue]?)?.compactMap { $0.decoded(RoutineConnectorGrant.self) }
         createdAt = c.lenient(.createdAt) ?? ""
         updatedAt = c.lenient(.updatedAt) ?? ""
     }
@@ -3044,6 +3055,11 @@ public struct AutomationDraft: Codable, Hashable, Sendable {
     public var triggers: [AutomationTrigger]
     public var scheduleEnabled: Bool
     public var nodeIds: [String]
+    /// The connectors (and per tool, allow or never) the routine's unattended
+    /// turns may use. **Nil leaves the stored grants unchanged** (and is omitted
+    /// on the wire), so saving without touching them can't drop them; an empty
+    /// list removes every grant.
+    public var connectorGrants: [RoutineConnectorGrant]?
 
     public init(
         name: String = "",
@@ -3061,8 +3077,10 @@ public struct AutomationDraft: Codable, Hashable, Sendable {
         deliveryTargetId: String? = nil,
         triggers: [AutomationTrigger] = [],
         scheduleEnabled: Bool = false,
-        nodeIds: [String] = []
+        nodeIds: [String] = [],
+        connectorGrants: [RoutineConnectorGrant]? = nil
     ) {
+        self.connectorGrants = connectorGrants
         self.name = name
         self.prompt = prompt
         self.cronExpression = cronExpression
@@ -3099,6 +3117,7 @@ public struct AutomationDraft: Codable, Hashable, Sendable {
         triggers = c.lenient(.triggers) ?? []
         scheduleEnabled = c.lenient(.scheduleEnabled) ?? false
         nodeIds = c.lenient(.nodeIds) ?? []
+        connectorGrants = (c.lenient(.connectorGrants) as [JSONValue]?)?.compactMap { $0.decoded(RoutineConnectorGrant.self) }
     }
 }
 
@@ -4578,19 +4597,30 @@ public struct DevicePairingCode: Codable, Hashable, Sendable {
 public struct SlashCommandInfo: Codable, Hashable, Sendable {
     public var name: String
     public var help: String
+    /// The connector an MCP prompt command comes from (`/docs:summarize`); nil
+    /// for built-ins and repo templates. Shown beside the command.
+    public var source: SlashCommandSource?
+    /// An MCP prompt's arguments; nil for other commands.
+    public var arguments: [ConnectorPromptArgument]?
 
     public init(
         name: String = "",
-        help: String = ""
+        help: String = "",
+        source: SlashCommandSource? = nil,
+        arguments: [ConnectorPromptArgument]? = nil
     ) {
         self.name = name
         self.help = help
+        self.source = source
+        self.arguments = arguments
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         name = c.lenient(.name) ?? ""
         help = c.lenient(.help) ?? ""
+        source = c.lenient(.source)
+        arguments = (c.lenient(.arguments) as [JSONValue]?)?.compactMap { $0.decoded(ConnectorPromptArgument.self) }
     }
 }
 

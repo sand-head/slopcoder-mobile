@@ -24,6 +24,12 @@ final class AppModel {
     private var pendingURL: URL?
     /// Running against the stub server, for a UI test: see `StubMode`.
     let stubbed: Bool
+    /// Opens a connector's sign-in page: `ASWebAuthenticationSession`, or the
+    /// stub's stand-in when running against it.
+    let webAuthenticator: any WebAuthenticator
+    /// Whether this server has the Connectors page, as last asked
+    /// (`connectors` answering 404 makes it `.legacy`).
+    var connectorSupport: ConnectorSupport = .unknown
 
     private init() {
         // Only a debug build can be asked for the stub, and only by a launch
@@ -35,6 +41,7 @@ final class AppModel {
         let stub: StubServer? = nil
         #endif
         stubbed = stub != nil
+        webAuthenticator = stub.map { StubWebAuthenticator(server: $0) as any WebAuthenticator } ?? SystemWebAuthenticator()
 
         if let stub {
             // Signed in from memory, talking to the stub in process, and never
@@ -75,6 +82,7 @@ final class AppModel {
             hubs.teardown()
             hub = nil
             artifactInfo = nil
+            connectorSupport = .unknown
             router.reset()
         }
     }

@@ -12,6 +12,8 @@ struct SurfaceImage: View {
     let node: A2UINode
     @Environment(AppModel.self) private var model
     @Environment(AuthStore.self) private var auth
+    @Environment(\.connectorSurface) private var connector
+    @Environment(\.surfaceSession) private var surfaceSession
     @State private var image: UIImage?
     @State private var failed = false
 
@@ -35,10 +37,21 @@ struct SurfaceImage: View {
 
     var body: some View {
         let label = node.text("description")
-        let source = SurfaceMedia.source(node.text("url"), baseUrl: auth.credential?.server)
+        let server = auth.credential?.server
+        // A connector's surface: only the server's own route, never a remote URL.
+        let decided: ConnectorImage? = connector.map { _ in SurfaceMedia.connectorImage(node.text("url"), baseUrl: server, sessionId: surfaceSession) }
+        let source: MediaSource? = if let decided {
+            if case .load(let source) = decided { source } else { nil }
+        } else {
+            SurfaceMedia.source(node.text("url"), baseUrl: server)
+        }
         let size = self.size
         Group {
-            if let image {
+            if let decided, source == nil {
+                ConnectorImagePlaceholder(image: decided, height: min(size.height ?? 120, 120))
+                    .frame(width: size.width ?? nil)
+                    .frame(maxWidth: size.width == nil ? .infinity : nil)
+            } else if let image {
                 Image(uiImage: image)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
@@ -59,7 +72,7 @@ struct SurfaceImage: View {
                     }
             }
         }
-        .accessibilityElement()
+        .accessibilityElement(children: .combine)
         .accessibilityLabel(label.isEmpty ? "Image" : label)
         .accessibilityAddTraits(.isImage)
         .task(id: source?.uri) {
@@ -77,15 +90,42 @@ struct SurfaceImage: View {
     }
 }
 
+/// What a connector surface's image is drawn as when it isn't fetched: the
+/// server's placeholder (naming the host it couldn't fetch), or blocked.
+struct ConnectorImagePlaceholder: View {
+    let image: ConnectorImage
+    let height: CGFloat
+
+    var body: some View {
+        let words: String = switch image {
+        case .placeholder(let host?): "Image from \(host) not shown"
+        case .placeholder(nil): "Image not shown"
+        default: "Image blocked: not from this server"
+        }
+        RoundedRectangle(cornerRadius: Radius.md)
+            .strokeBorder(Palette.border, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+            .frame(height: height)
+            .overlay {
+                VStack(spacing: 4) {
+                    Image(systemName: "photo").foregroundStyle(Palette.mutedForeground)
+                    Mono(words, size: 11)
+                }
+                .padding(8)
+            }
+            .accessibilityLabel(words)
+    }
+}
+
 /// A video: its poster, and the system player once asked for.
 struct SurfaceVideo: View {
     let node: A2UINode
     @Environment(AppModel.self) private var model
     @Environment(AuthStore.self) private var auth
+    @Environment(\.connectorSurface) private var connector
     @State private var player: AVPlayer?
 
     var body: some View {
-        let source = SurfaceMedia.stream(node.text("url"), baseUrl: auth.credential?.server)
+        let source = connector == nil ? SurfaceMedia.stream(node.text("url"), baseUrl: auth.credential?.server) : nil
         Group {
             if let player {
                 VideoPlayer(player: player)
@@ -122,9 +162,10 @@ struct SurfaceAudio: View {
     let node: A2UINode
     @Environment(AppModel.self) private var model
     @Environment(AuthStore.self) private var auth
+    @Environment(\.connectorSurface) private var connector
 
     var body: some View {
-        if let source = SurfaceMedia.stream(node.text("url"), baseUrl: auth.credential?.server) {
+        if connector == nil, let source = SurfaceMedia.stream(node.text("url"), baseUrl: auth.credential?.server) {
             InlineAudio(
                 url: source.uri,
                 headers: source.authed ? (model.seam?.authHeaders ?? [:]) : [:],

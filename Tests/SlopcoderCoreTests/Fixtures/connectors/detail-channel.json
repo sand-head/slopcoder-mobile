@@ -1,0 +1,104 @@
+{
+  "detail": {
+    "connector": {
+      "id": "019ad100-0000-7000-8000-000000000005",
+      "definitionKey": "telegram",
+      "family": "channel",
+      "legacyKind": 0,
+      "displayName": "Assistant bot",
+      "accountName": "bot @slopbot",
+      "baseUrl": null,
+      "enabled": true,
+      "onByDefault": false,
+      "credential": "secret",
+      "capabilities": [
+        {
+          "key": "messaging",
+          "available": true,
+          "count": 2,
+          "summary": "Messaging · 2 people paired"
+        },
+        {
+          "key": "events",
+          "available": true,
+          "count": null,
+          "summary": "Events · routines can answer its commands"
+        }
+      ],
+      "health": {
+        "state": "listening",
+        "severity": "info",
+        "message": "Listening · last message 1 h ago",
+        "checkedAt": "2026-12-02T09:00:00+00:00",
+        "needsReconnectAt": null
+      },
+      "attention": [],
+      "toolNamespace": null,
+      "publishedId": null,
+      "createdAt": "2026-12-02T08:04:00+00:00",
+      "sessionSwitch": "none"
+    },
+    "tools": [],
+    "prompts": [],
+    "resourceCount": null,
+    "settings": {
+      "git": null,
+      "channel": {
+        "hasSecret": true,
+        "settings": "{\"allowGroups\":false}",
+        "pairedPeers": [
+          "tg:1001",
+          "tg:1002"
+        ],
+        "pendingPairings": [
+          {
+            "peerId": "tg:2001",
+            "code": "482913",
+            "issuedAt": "2026-12-02T09:40:00+00:00"
+          }
+        ],
+        "mainSessionId": "019ad100-0000-7000-8000-000000000070",
+        "lastSeenAt": "2026-12-02T09:00:00+00:00"
+      },
+      "mcp": null
+    },
+    "usedBy": [
+      {
+        "routineId": "019ad100-0000-7000-8000-000000000040",
+        "name": "Nightly triage"
+      }
+    ],
+    "suggestedPreset": null
+  },
+  "pair": {
+    "code": "482913"
+  },
+  "paired": {
+    "error": null
+  },
+  "pairRefused": {
+    "error": "That code is not pending on this bot."
+  },
+  "clearSecret": {
+    "displayName": null,
+    "token": null,
+    "appPassword": null,
+    "channel": {
+      "secret": null,
+      "settings": null,
+      "clearSecret": true
+    },
+    "mcp": null
+  },
+  "update": {
+    "displayName": "Assistant",
+    "token": null,
+    "appPassword": null,
+    "channel": {
+      "secret": null,
+      "settings": "{\"allowGroups\":true}",
+      "clearSecret": false
+    },
+    "mcp": null
+  }
+}

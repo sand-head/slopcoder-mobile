@@ -74,6 +74,22 @@ public final class RoutineEditorModel {
     /// not. Said beside the secret, which cannot wait for it.
     public private(set) var runProblem: String?
 
+    // Connector grants (docs/connectors-page.md, "Routine editor"). A server
+    // without the Connectors page (404 on `connectors`) has no grants: the
+    // section is hidden and `connectorGrants` is never sent.
+    public private(set) var grantsSupported = false
+    /// The routine's grants as edited.
+    public private(set) var grants: [RoutineConnectorGrant] = []
+    /// Whether to send `grants`: nil (unchanged) otherwise, so a save that
+    /// didn't touch them leaves them as they were.
+    public private(set) var grantsChanged = false
+    /// The connectors a grant can be made on (`sessionSwitch` is `tools`).
+    public private(set) var grantable: [ConnectorSummary] = []
+    /// Each granted connector's tools, as its detail lists them.
+    public private(set) var grantTools: [String: [ConnectorTool]] = [:]
+    /// The server's reading of the grants: saved ones on opening, the draft after each change.
+    public private(set) var grantCheck: RoutineConnectorCheck?
+
     @ObservationIgnored private var parses: [String: Task<Void, Never>] = [:]
     /// A stored schedule to read back as English once the form is on screen.
     @ObservationIgnored private var storedSchedule: (key: String, cron: String)?
@@ -144,6 +160,10 @@ public final class RoutineEditorModel {
         channels = await channelList ?? []
         nodes = await nodeList ?? []
         recent = await recentList ?? []
+        if let connectors = try? await seam.connectorList() {
+            grantsSupported = true
+            grantable = connectors.filter { $0.sessionSwitch.offersSwitch }
+        }
 
         Task {
             if let listing = try? await seam.repos() {
@@ -177,6 +197,11 @@ public final class RoutineEditorModel {
         }
         loadedName = routine.name
         loadedEnabled = routine.enabled
+        if grantsSupported {
+            grants = routine.connectorGrants ?? []
+            grantCheck = try? await seam.routineConnectorCheck(routineId)
+            for grant in grants { await loadGrantTools(grant.connectorId) }
+        }
         form = filled
         loaded = true
         dirty = addTrigger
@@ -370,6 +395,98 @@ public final class RoutineEditorModel {
         return task
     }
 
+    // MARK: connector grants
+
+    public func grant(_ connectorId: String) -> RoutineConnectorGrant? { grants.first { $0.connectorId == connectorId } }
+
+    /// Connectors with no grant yet.
+    public var ungranted: [ConnectorSummary] { grantable.filter { grant($0.id) == nil } }
+
+    public func checkItem(_ connectorId: String) -> RoutineConnectorCheckItem? {
+        grantCheck?.connectors.first { $0.connectorId == connectorId }
+    }
+
+    /// The name to show for a granted connector, even one no longer listed.
+    public func grantName(_ connectorId: String) -> String {
+        grantable.first { $0.id == connectorId }?.displayName ?? checkItem(connectorId)?.displayName ?? "Connector"
+    }
+
+    /// Tools the grant decides nothing about, from the tools this editor has read.
+    public func undecided(_ connectorId: String) -> [String] {
+        let decided = grant(connectorId)?.tools ?? [:]
+        return grantToolList(connectorId).filter { decided[$0.name] == nil }.map(\.name)
+    }
+
+    /// The tools a grant decides: the connector's listed ones, then any the
+    /// server's check names as unresolved that the listing lacks (a git
+    /// connector's whole forge set, an MCP catalog the detail didn't show), so
+    /// every tool that blocks saving can be decided here. Those have no kind.
+    public func grantToolList(_ connectorId: String) -> [ConnectorTool] {
+        let listed = (grantTools[connectorId] ?? []).filter { !$0.removed }
+        let names = Set(listed.map(\.name))
+        let extra = (checkItem(connectorId)?.unresolved ?? []).filter { !names.contains($0) }.map {
+            ConnectorTool(name: $0, kind: ConnectorToolKind(rawValue: ""), kindSource: ConnectorKindSource(rawValue: ""))
+        }
+        return listed + extra
+    }
+
+    /// What saving would be refused for, in the server's words: only when the grants are being sent.
+    public var grantBlock: String? { grantsChanged ? ConnectorWords.saveBlock(grantCheck) : nil }
+
+    public func loadGrantTools(_ connectorId: String) async {
+        guard grantTools[connectorId] == nil, let seam = seam() else { return }
+        if let detail = try? await seam.connector(connectorId) { grantTools[connectorId] = detail.tools }
+    }
+
+    /// A new grant decides nothing, so every tool is unresolved until decided.
+    public func addGrant(_ connectorId: String) async {
+        guard grantsSupported, grant(connectorId) == nil else { return }
+        grants.append(RoutineConnectorGrant(connectorId: connectorId))
+        grantsEdited()
+        await loadGrantTools(connectorId)
+        await recheckGrants()
+    }
+
+    public func removeGrant(_ connectorId: String) async {
+        grants.removeAll { $0.connectorId == connectorId }
+        grantsEdited()
+        await recheckGrants()
+    }
+
+    public func decide(_ connectorId: String, tool: String, _ decision: RoutineToolDecision) async {
+        guard let index = grants.firstIndex(where: { $0.connectorId == connectorId }) else { return }
+        grants[index].tools[tool] = decision
+        grantsEdited()
+        await recheckGrants()
+    }
+
+    /// Every undecided tool at once: reads allowed, the rest not.
+    public func decideRest(_ connectorId: String) async {
+        guard let index = grants.firstIndex(where: { $0.connectorId == connectorId }) else { return }
+        for tool in grantToolList(connectorId) where grants[index].tools[tool.name] == nil {
+            grants[index].tools[tool.name] = tool.kind == .read ? .allow : .never
+        }
+        grantsEdited()
+        await recheckGrants()
+    }
+
+    /// Sends the grants back as they are, which clears their Review badge on save.
+    public func markReviewed() {
+        guard grants.contains(where: \.needsReview) else { return }
+        grantsEdited()
+    }
+
+    private func grantsEdited() {
+        grantsChanged = true
+        dirty = true
+    }
+
+    /// The server's reading of the draft grants.
+    public func recheckGrants() async {
+        guard grantsSupported, let seam = seam() else { return }
+        if let read = try? await seam.checkConnectorGrants(grants) { grantCheck = read }
+    }
+
     // MARK: drafting
 
     public func draft() async {
@@ -456,17 +573,24 @@ public final class RoutineEditorModel {
         error = nil
         defer { saving = false }
         do {
+            if grantsChanged {
+                // Unresolved tools refuse the save, in the server's words.
+                if let read = try await seam.checkConnectorGrants(grants) { grantCheck = read }
+                if let block = ConnectorWords.saveBlock(grantCheck) { return refused(block) }
+            }
             if let routineId {
-                let updated = try await seam.updateRoutine(routineId, RoutineEditor.toDraft(form, enabled: loadedEnabled))
+                let updated = try await seam.updateRoutine(routineId, draft(enabled: loadedEnabled))
                 if let problem = updated.error { return refused(problem) }
                 minted = updated.webhooks
                 dirty = false
+                savedGrants()
                 return routineId
             }
-            let created = try await seam.createRoutine(RoutineEditor.toDraft(form, enabled: true))
+            let created = try await seam.createRoutine(draft(enabled: true))
             if let problem = created.error { return refused(problem) }
             minted = created.webhooks
             dirty = false
+            savedGrants()
             if let first = created.webhooks.first { return first.automationId }
             // A create answers with secrets, not with the row. Without a webhook
             // there is no id in the answer, so the newest routine of this name is it.
@@ -476,6 +600,24 @@ public final class RoutineEditorModel {
         } catch {
             return refused("The server could not be reached. Nothing was saved.")
         }
+    }
+
+    /// The person saved the grants: they are theirs now, and unchanged again.
+    private func savedGrants() {
+        guard grantsChanged else { return }
+        grantsChanged = false
+        // A person's save is the review: an agent-written grant is theirs from now on.
+        for index in grants.indices {
+            grants[index].needsReview = false
+            grants[index].grantedBy = .person
+        }
+    }
+
+    /// The form as a draft, with the grants only when they changed.
+    private func draft(enabled: Bool) -> AutomationDraft {
+        var draft = RoutineEditor.toDraft(form, enabled: enabled)
+        draft.connectorGrants = grantsChanged ? grants : nil
+        return draft
     }
 
     private func refused(_ why: String) -> String? {

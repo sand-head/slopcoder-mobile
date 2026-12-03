@@ -1,0 +1,73 @@
+{
+  "clients": [
+    {
+      "id": "019ad100-0000-7000-8000-000000000030",
+      "definitionKey": "github",
+      "baseUrl": null,
+      "clientId": "Iv1.8a61f9b3a7aba766",
+      "issuer": null,
+      "dynamic": false,
+      "trustedHostOnly": false,
+      "createdAt": "2026-12-02T07:00:00+00:00"
+    },
+    {
+      "id": "019ad100-0000-7000-8000-000000000032",
+      "definitionKey": "mcp",
+      "baseUrl": null,
+      "clientId": "dcr-5c1f0e",
+      "issuer": "https://auth.example.com",
+      "dynamic": true,
+      "trustedHostOnly": false,
+      "createdAt": "2026-12-02T08:10:00+00:00"
+    },
+    {
+      "id": "019ad100-0000-7000-8000-000000000033",
+      "definitionKey": "git",
+      "baseUrl": "https://code.example.org/",
+      "clientId": null,
+      "issuer": null,
+      "dynamic": false,
+      "trustedHostOnly": true,
+      "createdAt": "2026-12-02T07:30:00+00:00"
+    }
+  ],
+  "createClient": {
+    "definitionKey": "gitlab",
+    "baseUrl": "https://gitlab.com",
+    "clientId": "app-id",
+    "clientSecret": "<the secret>"
+  },
+  "published": [
+    {
+      "id": "019ad100-0000-7000-8000-000000000020",
+      "displayName": "Company docs",
+      "description": "Search and edit the company handbook.",
+      "url": "https://docs.example.com/mcp",
+      "allowPrivateNetwork": false,
+      "clientRegistrationId": null,
+      "defaultPreset": "askBeforeChanges",
+      "users": 3,
+      "updatedAt": "2026-12-02T07:45:00+00:00"
+    }
+  ],
+  "updatePublished": {
+    "displayName": null,
+    "description": "The handbook, searchable.",
+    "url": null,
+    "allowPrivateNetwork": null,
+    "clientRegistrationId": null,
+    "defaultPreset": null,
+    "clearClientRegistration": false,
+    "clearDefaultPreset": false
+  },
+  "clearPublished": {
+    "displayName": null,
+    "description": null,
+    "url": null,
+    "allowPrivateNetwork": null,
+    "clientRegistrationId": null,
+    "defaultPreset": null,
+    "clearClientRegistration": true,
+    "clearDefaultPreset": true
+  }
+}

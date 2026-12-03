@@ -8,6 +8,9 @@ import SwiftUI
 /// with an app password; through OAuth only on the web, since that round trip
 /// lands on a cookie session.
 struct ConnectionsPage: View {
+    /// False on a server with the Connectors page: this is then the Models
+    /// page, providers only, and git services live on Connectors.
+    var gitPart = true
     @Environment(AppModel.self) private var model
     @State private var connections: [ConnectionSummary]?
     @State private var git: [GitConnectionSummary] = []
@@ -62,37 +65,9 @@ struct ConnectionsPage: View {
                     )
                 }
             }
-            SettingsSection(label: "git services", count: git.count) {
-                if git.isEmpty {
-                    Hint(SettingsLogic.gitEmptyHint(kinds: kinds, tangled: tangled != nil))
-                        .padding(.vertical, 8)
-                }
-                ForEach(git) { account in
-                    gitRow(account)
-                }
-                VStack(alignment: .leading, spacing: 10) {
-                    AppButton("Add a token", variant: .outline, disabled: busy) { openToken(nil) }
-                    if tangled != nil {
-                        AppButton("Connect Tangled", variant: .outline, disabled: busy) { openTangled(nil) }
-                    }
-                    if let gitNote { Note(text: gitNote, ok: true) }
-                    let signIns = SettingsLogic.gitOAuthApps(apps, kinds: kinds)
-                    if signIns.isEmpty {
-                        Hint("No git service apps are registered yet, so there is nothing to sign in through; a token still works. Ask an administrator to register one.")
-                    } else {
-                        Hint("Signing in with \(signIns.map(SettingsLogic.gitAppLabel).joined(separator: " or ")) is a round trip that lands in a browser: open \(model.auth.credential.map { "\($0.server)/settings/connections" } ?? "slopcoder") on a computer and press Connect there. The account shows up here once it is linked.")
-                    }
-                }
-                .padding(.top, 10)
-            }
-            // As on the web, only once a git account is connected: a link
-            // joins two of them.
-            if !git.isEmpty {
-                let app = model
-                RepoLinksSection(list: repoLinks.model { RepoLinksList(seam: { app.seam }, feedback: .haptics) })
-            }
+            if gitPart { gitServices }
         }
-        .navigationTitle("Connections")
+        .navigationTitle(gitPart ? "Connections" : "Models")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -125,6 +100,39 @@ struct ConnectionsPage: View {
         .sheet(item: $models, onDismiss: { Task { await load() } }) { connection in
             ModelsSheet(connection: connection)
         }
+    }
+
+    /// The git half: on a server without the Connectors page only.
+    @ViewBuilder private var gitServices: some View {
+            SettingsSection(label: "git services", count: git.count) {
+                if git.isEmpty {
+                    Hint(SettingsLogic.gitEmptyHint(kinds: kinds, tangled: tangled != nil))
+                        .padding(.vertical, 8)
+                }
+                ForEach(git) { account in
+                    gitRow(account)
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    AppButton("Add a token", variant: .outline, disabled: busy) { openToken(nil) }
+                    if tangled != nil {
+                        AppButton("Connect Tangled", variant: .outline, disabled: busy) { openTangled(nil) }
+                    }
+                    if let gitNote { Note(text: gitNote, ok: true) }
+                    let signIns = SettingsLogic.gitOAuthApps(apps, kinds: kinds)
+                    if signIns.isEmpty {
+                        Hint("No git service apps are registered yet, so there is nothing to sign in through; a token still works. Ask an administrator to register one.")
+                    } else {
+                        Hint("Signing in with \(signIns.map(SettingsLogic.gitAppLabel).joined(separator: " or ")) is a round trip that lands in a browser: open \(model.auth.credential.map { "\($0.server)/settings/connections" } ?? "slopcoder") on a computer and press Connect there. The account shows up here once it is linked.")
+                    }
+                }
+                .padding(.top, 10)
+            }
+            // As on the web, only once a git account is connected: a link
+            // joins two of them.
+            if !git.isEmpty {
+                let app = model
+                RepoLinksSection(list: repoLinks.model { RepoLinksList(seam: { app.seam }, feedback: .haptics) })
+            }
     }
 
     /// A git account: what it is and, when something is wrong, what fixes it.
@@ -559,11 +567,15 @@ private struct ProviderEditor: View {
 /// connection's token. What it decides is `GitTokenForm` in the core; this lays
 /// it out. The token is a secure field's text in that model, which the sheet
 /// owns: it goes when the sheet does, and is emptied as it goes.
-private struct GitTokenEditor: View {
-    let replacing: GitConnectionSummary?
-    let apps: [GitAppSummary]
+struct GitTokenEditor: View {
+    var replacing: GitConnectionSummary?
+    var apps: [GitAppSummary] = []
     /// `GET /git/kinds`; nil from an older server (GitHub and Forgejo then).
-    let kinds: [GitKindSignIn]?
+    var kinds: [GitKindSignIn]?
+    /// On the Connectors page: the directory entry it adds, and the connector
+    /// whose token it replaces. Sent to `connectors` rather than `git/connections`.
+    var entry: ConnectorDirectoryEntry?
+    var connector: ConnectorSummary?
     let onDone: (GitTokenOutcome) -> Void
     @Environment(AppModel.self) private var app
     @State private var kept = Kept<GitTokenForm>()
@@ -573,8 +585,14 @@ private struct GitTokenEditor: View {
         let replacing = self.replacing
         let apps = self.apps
         let kinds = self.kinds
+        let entry = self.entry
+        let connector = self.connector
         GitTokenEditorView(
-            form: kept.model { GitTokenForm(replacing: replacing, apps: apps, kinds: kinds, seam: { app.seam }, feedback: .haptics) },
+            form: kept.model {
+                if let entry { return GitTokenForm(entry: entry, replacing: connector, seam: { app.seam }, feedback: .haptics) }
+                return GitTokenForm(replacing: replacing, apps: apps, kinds: kinds, seam: { app.seam }, feedback: .haptics)
+            },
+            connector: connector,
             onDone: onDone
         )
     }
@@ -582,6 +600,7 @@ private struct GitTokenEditor: View {
 
 private struct GitTokenEditorView: View {
     @Bindable var form: GitTokenForm
+    var connector: ConnectorSummary?
     let onDone: (GitTokenOutcome) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(AppModel.self) private var app
@@ -592,7 +611,13 @@ private struct GitTokenEditorView: View {
             onConfirm: { Task { await submit() } }
         ) {
             Hint(GitTokenForm.description)
-            if let replacing = form.replacing {
+            if let connector {
+                VStack(alignment: .leading, spacing: 6) {
+                    Meta("connector")
+                    BodyText([connector.displayName, connector.accountName].compactMap { $0 }.joined(separator: " · ")).lineLimit(1)
+                    Hint("A token for another account is refused: add that account as a new connector.")
+                }
+            } else if let replacing = form.replacing {
                 VStack(alignment: .leading, spacing: 6) {
                     Meta("account")
                     HStack(spacing: 8) {
@@ -601,6 +626,14 @@ private struct GitTokenEditorView: View {
                             .lineLimit(1)
                     }
                     Hint("A token for another account connects that account instead.")
+                }
+            } else if form.services.count <= 1, form.destination != .legacy {
+                if form.asksForInstance {
+                    FormField(
+                        label: form.requiresInstance ? form.instanceLabel : "\(form.instanceLabel) · optional", text: $form.baseUrl,
+                        placeholder: form.instancePlaceholder, hint: form.instanceHint, mono: true, keyboard: .URL,
+                        editable: !form.busy
+                    )
                 }
             } else {
                 SheetGroup(
@@ -652,9 +685,12 @@ private struct GitTokenEditorView: View {
 
 /// Sign in to Tangled with a handle and an app password, or sign a troubled
 /// connection in again. What it decides is `TangledSignInForm` in the core.
-private struct TangledEditor: View {
-    let again: GitConnectionSummary?
-    let options: TangledSignInOptions
+struct TangledEditor: View {
+    var again: GitConnectionSummary?
+    var options = TangledSignInOptions()
+    /// On the Connectors page: Tangled's directory entry, and the connector signed in again.
+    var entry: ConnectorDirectoryEntry?
+    var connector: ConnectorSummary?
     let onDone: (String) -> Void
     @Environment(AppModel.self) private var app
     @State private var kept = Kept<TangledSignInForm>()
@@ -663,8 +699,13 @@ private struct TangledEditor: View {
         let app = self.app
         let again = self.again
         let options = self.options
+        let entry = self.entry
+        let connector = self.connector
         TangledEditorView(
-            form: kept.model { TangledSignInForm(again: again, options: options, seam: { app.seam }, feedback: .haptics) },
+            form: kept.model {
+                if let entry { return TangledSignInForm(entry: entry, again: connector, seam: { app.seam }, feedback: .haptics) }
+                return TangledSignInForm(again: again, options: options, seam: { app.seam }, feedback: .haptics)
+            },
             server: app.auth.credential?.server,
             onDone: onDone
         )
@@ -685,7 +726,7 @@ private struct TangledEditorView: View {
             Hint(SettingsLogic.tangledDescription)
             FormField(
                 label: "handle", text: $form.handle, placeholder: "alice.bsky.social", mono: true,
-                editable: !form.busy && form.again == nil
+                editable: !form.busy && form.again == nil && form.destination.replacingConnector == nil
             )
             FormField(
                 label: "app password", text: $form.appPassword, placeholder: "xxxx-xxxx-xxxx-xxxx",

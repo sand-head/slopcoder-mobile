@@ -1,0 +1,415 @@
+{
+  "connectors": [
+    {
+      "id": "019ad100-0000-7000-8000-000000000001",
+      "definitionKey": "github",
+      "family": "git",
+      "legacyKind": 0,
+      "displayName": "GitHub",
+      "accountName": "@alice",
+      "baseUrl": "https://github.com",
+      "enabled": true,
+      "onByDefault": true,
+      "credential": "oauth",
+      "capabilities": [
+        {
+          "key": "workspaceSources",
+          "available": true,
+          "count": null,
+          "summary": "Repositories · clone and push"
+        },
+        {
+          "key": "tools",
+          "available": true,
+          "count": 15,
+          "summary": "Tools · 15"
+        }
+      ],
+      "health": {
+        "state": "ok",
+        "severity": "info",
+        "message": "Working · checked 4 min ago",
+        "checkedAt": "2026-12-02T09:56:00+00:00",
+        "needsReconnectAt": null
+      },
+      "attention": [],
+      "toolNamespace": null,
+      "publishedId": null,
+      "createdAt": "2026-12-02T08:00:00+00:00",
+      "sessionSwitch": "tools"
+    },
+    {
+      "id": "019ad100-0000-7000-8000-000000000002",
+      "definitionKey": "gitlab",
+      "family": "git",
+      "legacyKind": 3,
+      "displayName": "GitLab",
+      "accountName": "@alice",
+      "baseUrl": "https://gitlab.com",
+      "enabled": true,
+      "onByDefault": true,
+      "credential": "oauth",
+      "capabilities": [
+        {
+          "key": "workspaceSources",
+          "available": true,
+          "count": null,
+          "summary": "Repositories · clone and push"
+        },
+        {
+          "key": "tools",
+          "available": true,
+          "count": 15,
+          "summary": "Tools · 15"
+        }
+      ],
+      "health": {
+        "state": "needsSignIn",
+        "severity": "error",
+        "message": "Sign-in expired on 1 Dec — reconnect to keep using it.",
+        "checkedAt": "2026-12-02T06:00:00+00:00",
+        "needsReconnectAt": "2026-12-01T06:00:00+00:00"
+      },
+      "attention": [
+        {
+          "kind": "needsSignIn",
+          "severity": "error",
+          "message": "GitLab (@alice) — sign-in expired 1 Dec.",
+          "action": "reconnect",
+          "routineId": null
+        }
+      ],
+      "toolNamespace": null,
+      "publishedId": null,
+      "createdAt": "2026-12-02T08:01:00+00:00",
+      "sessionSwitch": "tools"
+    },
+    {
+      "id": "019ad100-0000-7000-8000-000000000003",
+      "definitionKey": "forgejo",
+      "family": "git",
+      "legacyKind": 1,
+      "displayName": "git.sand.town",
+      "accountName": "@sand_head",
+      "baseUrl": "https://git.sand.town",
+      "enabled": true,
+      "onByDefault": true,
+      "credential": "oauth",
+      "capabilities": [
+        {
+          "key": "workspaceSources",
+          "available": true,
+          "count": null,
+          "summary": "Repositories · clone and push"
+        },
+        {
+          "key": "tools",
+          "available": true,
+          "count": 15,
+          "summary": "Tools · 15"
+        }
+      ],
+      "health": {
+        "state": "noRenewal",
+        "severity": "warning",
+        "message": "The sign-in app was removed by an admin; this keeps working until its token expires.",
+        "checkedAt": "2026-12-02T09:00:00+00:00",
+        "needsReconnectAt": null
+      },
+      "attention": [
+        {
+          "kind": "noRenewal",
+          "severity": "warning",
+          "message": "git.sand.town can't renew its sign-in; reconnect once an admin registers the app again.",
+          "action": "reconnect",
+          "routineId": null
+        }
+      ],
+      "toolNamespace": null,
+      "publishedId": null,
+      "createdAt": "2026-12-02T08:02:00+00:00",
+      "sessionSwitch": "tools"
+    },
+    {
+      "id": "019ad100-0000-7000-8000-000000000004",
+      "definitionKey": "git",
+      "family": "git",
+      "legacyKind": 5,
+      "displayName": "code.example.org",
+      "accountName": "deploy",
+      "baseUrl": "https://code.example.org/team/",
+      "enabled": true,
+      "onByDefault": true,
+      "credential": "token",
+      "capabilities": [
+        {
+          "key": "workspaceSources",
+          "available": true,
+          "count": null,
+          "summary": "Repositories · clone and push"
+        }
+      ],
+      "health": {
+        "state": "ok",
+        "severity": "info",
+        "message": "Working · checked 2 h ago",
+        "checkedAt": "2026-12-02T08:00:00+00:00",
+        "needsReconnectAt": null
+      },
+      "attention": [
+        {
+          "kind": "unverifiedSecret",
+          "severity": "info",
+          "message": "The host answered without checking the secret, so slopcoder could not confirm it; a push will show whether it works.",
+          "action": null,
+          "routineId": null
+        }
+      ],
+      "toolNamespace": null,
+      "publishedId": null,
+      "createdAt": "2026-12-02T08:03:00+00:00",
+      "sessionSwitch": "tools"
+    },
+    {
+      "id": "019ad100-0000-7000-8000-000000000005",
+      "definitionKey": "telegram",
+      "family": "channel",
+      "legacyKind": 0,
+      "displayName": "Assistant bot",
+      "accountName": "bot @slopbot",
+      "baseUrl": null,
+      "enabled": true,
+      "onByDefault": false,
+      "credential": "secret",
+      "capabilities": [
+        {
+          "key": "messaging",
+          "available": true,
+          "count": 2,
+          "summary": "Messaging · 2 people paired"
+        },
+        {
+          "key": "events",
+          "available": true,
+          "count": null,
+          "summary": "Events · routines can answer its commands"
+        }
+      ],
+      "health": {
+        "state": "listening",
+        "severity": "info",
+        "message": "Listening · last message 1 h ago",
+        "checkedAt": "2026-12-02T09:00:00+00:00",
+        "needsReconnectAt": null
+      },
+      "attention": [],
+      "toolNamespace": null,
+      "publishedId": null,
+      "createdAt": "2026-12-02T08:04:00+00:00",
+      "sessionSwitch": "none"
+    },
+    {
+      "id": "019ad100-0000-7000-8000-000000000006",
+      "definitionKey": "ntfy",
+      "family": "channel",
+      "legacyKind": 1,
+      "displayName": "Phone alerts",
+      "accountName": "ntfy.sh/alice-alerts",
+      "baseUrl": "https://ntfy.sh",
+      "enabled": true,
+      "onByDefault": false,
+      "credential": "none",
+      "capabilities": [
+        {
+          "key": "messaging",
+          "available": true,
+          "count": null,
+          "summary": "Messaging · deliveries"
+        }
+      ],
+      "health": {
+        "state": "error",
+        "severity": "error",
+        "message": "Last attempt failed: 429 Too Many Requests",
+        "checkedAt": "2026-12-02T09:30:00+00:00",
+        "needsReconnectAt": null
+      },
+      "attention": [
+        {
+          "kind": "error",
+          "severity": "error",
+          "message": "Phone alerts: last delivery failed (429 Too Many Requests).",
+          "action": "test",
+          "routineId": null
+        }
+      ],
+      "toolNamespace": null,
+      "publishedId": null,
+      "createdAt": "2026-12-02T08:05:00+00:00",
+      "sessionSwitch": "none"
+    },
+    {
+      "id": "019ad100-0000-7000-8000-000000000007",
+      "definitionKey": "email",
+      "family": "channel",
+      "legacyKind": 4,
+      "displayName": "Work mail",
+      "accountName": "alice@example.com",
+      "baseUrl": null,
+      "enabled": false,
+      "onByDefault": false,
+      "credential": "secret",
+      "capabilities": [
+        {
+          "key": "messaging",
+          "available": true,
+          "count": null,
+          "summary": "Messaging · deliveries"
+        }
+      ],
+      "health": {
+        "state": "off",
+        "severity": "info",
+        "message": "Off — no session or routine can use it.",
+        "checkedAt": null,
+        "needsReconnectAt": null
+      },
+      "attention": [],
+      "toolNamespace": null,
+      "publishedId": null,
+      "createdAt": "2026-12-02T08:06:00+00:00",
+      "sessionSwitch": "none"
+    },
+    {
+      "id": "019ad100-0000-7000-8000-000000000008",
+      "definitionKey": "mcp",
+      "family": "mcp",
+      "legacyKind": null,
+      "displayName": "Docs",
+      "accountName": "docs.example.com",
+      "baseUrl": "https://docs.example.com/mcp",
+      "enabled": true,
+      "onByDefault": true,
+      "credential": "oauth",
+      "capabilities": [
+        {
+          "key": "tools",
+          "available": true,
+          "count": 10,
+          "summary": "Tools · 10 (2 ask, 2 never)"
+        },
+        {
+          "key": "guidance",
+          "available": true,
+          "count": 2,
+          "summary": "Prompts · 2 slash commands"
+        },
+        {
+          "key": "content",
+          "available": false,
+          "count": 12,
+          "summary": "Content · 12 resources — mentioning arrives in a later update"
+        }
+      ],
+      "health": {
+        "state": "ok",
+        "severity": "info",
+        "message": "Working · checked 1 min ago",
+        "checkedAt": "2026-12-02T09:59:00+00:00",
+        "needsReconnectAt": null
+      },
+      "attention": [
+        {
+          "kind": "newTools",
+          "severity": "warning",
+          "message": "1 new tool needs a decision.",
+          "action": "reviewTools",
+          "routineId": null
+        },
+        {
+          "kind": "routineBlocked",
+          "severity": "warning",
+          "message": "Nightly triage can't run: 1 tool of Docs is undecided.",
+          "action": "openRoutine",
+          "routineId": "019ad100-0000-7000-8000-000000000040"
+        }
+      ],
+      "toolNamespace": "docs",
+      "publishedId": null,
+      "createdAt": "2026-12-02T08:10:00+00:00",
+      "sessionSwitch": "tools"
+    },
+    {
+      "id": "019ad100-0000-7000-8000-000000000009",
+      "definitionKey": "mcp",
+      "family": "mcp",
+      "legacyKind": null,
+      "displayName": "Local files",
+      "accountName": null,
+      "baseUrl": null,
+      "enabled": true,
+      "onByDefault": false,
+      "credential": "none",
+      "capabilities": [
+        {
+          "key": "tools",
+          "available": true,
+          "count": 3,
+          "summary": "Tools · 3"
+        }
+      ],
+      "health": {
+        "state": "stdio",
+        "severity": "info",
+        "message": "Runs inside each session's sandbox · last started 2 h ago",
+        "checkedAt": "2026-12-02T08:00:00+00:00",
+        "needsReconnectAt": null
+      },
+      "attention": [],
+      "toolNamespace": "local_files",
+      "publishedId": null,
+      "createdAt": "2026-12-02T08:07:00+00:00",
+      "sessionSwitch": "tools"
+    },
+    {
+      "id": "019ad100-0000-7000-8000-000000000010",
+      "definitionKey": "mcp",
+      "family": "mcp",
+      "legacyKind": null,
+      "displayName": "Company docs",
+      "accountName": "@alice",
+      "baseUrl": "https://docs.example.com/mcp",
+      "enabled": true,
+      "onByDefault": true,
+      "credential": "oauth",
+      "capabilities": [
+        {
+          "key": "tools",
+          "available": true,
+          "count": 0,
+          "summary": "Tools · not listed yet"
+        }
+      ],
+      "health": {
+        "state": "unchecked",
+        "severity": "info",
+        "message": "Not used yet",
+        "checkedAt": null,
+        "needsReconnectAt": null
+      },
+      "attention": [
+        {
+          "kind": "suggestedPreset",
+          "severity": "info",
+          "message": "Your admin suggests: Ask before changes.",
+          "action": "applyPreset",
+          "routineId": null
+        }
+      ],
+      "toolNamespace": "company_docs",
+      "publishedId": "019ad100-0000-7000-8000-000000000020",
+      "createdAt": "2026-12-02T09:50:00+00:00",
+      "sessionSwitch": "tools"
+    }
+  ]
+}

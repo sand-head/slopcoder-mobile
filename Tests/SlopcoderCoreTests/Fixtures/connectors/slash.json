@@ -1,0 +1,45 @@
+{
+  "commands": [
+    {
+      "name": "help",
+      "help": "Show the commands available here.",
+      "source": null,
+      "arguments": null
+    },
+    {
+      "name": "review",
+      "help": "Run the repo's review template (.slopcoder/commands/review.md).",
+      "source": null,
+      "arguments": null
+    },
+    {
+      "name": "docs:summarize",
+      "help": "Summarize a handbook page for a given audience.",
+      "source": {
+        "connectorId": "019ad100-0000-7000-8000-000000000008",
+        "connectorName": "Docs"
+      },
+      "arguments": [
+        {
+          "name": "page",
+          "required": true,
+          "description": "The page's path or title."
+        },
+        {
+          "name": "audience",
+          "required": false,
+          "description": "Who it is for; defaults to engineers."
+        }
+      ]
+    },
+    {
+      "name": "docs:weekly-digest",
+      "help": "What changed in the handbook this week.",
+      "source": {
+        "connectorId": "019ad100-0000-7000-8000-000000000008",
+        "connectorName": "Docs"
+      },
+      "arguments": []
+    }
+  ]
+}

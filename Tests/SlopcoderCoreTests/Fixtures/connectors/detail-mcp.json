@@ -1,0 +1,478 @@
+{
+  "detail": {
+    "connector": {
+      "id": "019ad100-0000-7000-8000-000000000008",
+      "definitionKey": "mcp",
+      "family": "mcp",
+      "legacyKind": null,
+      "displayName": "Docs",
+      "accountName": "docs.example.com",
+      "baseUrl": "https://docs.example.com/mcp",
+      "enabled": true,
+      "onByDefault": true,
+      "credential": "oauth",
+      "capabilities": [
+        {
+          "key": "tools",
+          "available": true,
+          "count": 10,
+          "summary": "Tools · 10 (2 ask, 2 never)"
+        },
+        {
+          "key": "guidance",
+          "available": true,
+          "count": 2,
+          "summary": "Prompts · 2 slash commands"
+        },
+        {
+          "key": "content",
+          "available": false,
+          "count": 12,
+          "summary": "Content · 12 resources — mentioning arrives in a later update"
+        }
+      ],
+      "health": {
+        "state": "ok",
+        "severity": "info",
+        "message": "Working · checked 1 min ago",
+        "checkedAt": "2026-12-02T09:59:00+00:00",
+        "needsReconnectAt": null
+      },
+      "attention": [
+        {
+          "kind": "newTools",
+          "severity": "warning",
+          "message": "1 new tool needs a decision.",
+          "action": "reviewTools",
+          "routineId": null
+        },
+        {
+          "kind": "routineBlocked",
+          "severity": "warning",
+          "message": "Nightly triage can't run: 1 tool of Docs is undecided.",
+          "action": "openRoutine",
+          "routineId": "019ad100-0000-7000-8000-000000000040"
+        }
+      ],
+      "toolNamespace": "docs",
+      "publishedId": null,
+      "createdAt": "2026-12-02T08:10:00+00:00",
+      "sessionSwitch": "tools"
+    },
+    "tools": [
+      {
+        "name": "search_docs",
+        "title": null,
+        "description": "Search the handbook.",
+        "hints": {
+          "readOnly": true,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "server",
+        "permission": "automatic",
+        "permissionScope": "connector",
+        "behaviour": "screened",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:10:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "get_page",
+        "title": null,
+        "description": "Read one page.",
+        "hints": {
+          "readOnly": true,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "owner",
+        "permission": "automatic",
+        "permissionScope": "connector",
+        "behaviour": "unscreened",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:10:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "list_spaces",
+        "title": null,
+        "description": "List spaces.",
+        "hints": {
+          "readOnly": true,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "server",
+        "permission": "allow",
+        "permissionScope": "connector",
+        "behaviour": "runsUnasked",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:10:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "export_space",
+        "title": null,
+        "description": "Export a whole space as a zip.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "owner",
+        "permission": "ask",
+        "permissionScope": "connector",
+        "behaviour": "asksEveryTime",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:10:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "old_lookup",
+        "title": null,
+        "description": "Deprecated lookup.",
+        "hints": {
+          "readOnly": true,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "server",
+        "permission": "never",
+        "permissionScope": "connector",
+        "behaviour": "never",
+        "onByDefault": false,
+        "firstSeenAt": "2026-12-02T08:10:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "create_page",
+        "title": null,
+        "description": "Create a page.",
+        "hints": {
+          "readOnly": false,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "write",
+        "kindSource": "server",
+        "permission": "automatic",
+        "permissionScope": "connector",
+        "behaviour": "asksInDangerous",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:10:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "update_page",
+        "title": null,
+        "description": "Edit a page.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "write",
+        "kindSource": "server",
+        "permission": "allow",
+        "permissionScope": "connector",
+        "behaviour": "runsUnasked",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:10:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "delete_page",
+        "title": null,
+        "description": "Delete a page.",
+        "hints": {
+          "readOnly": true,
+          "destructive": true,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "write",
+        "kindSource": "owner",
+        "permission": "ask",
+        "permissionScope": "connector",
+        "behaviour": "asksEveryTime",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:10:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "purge_space",
+        "title": null,
+        "description": "Delete a space and its history.",
+        "hints": {
+          "readOnly": false,
+          "destructive": true,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "write",
+        "kindSource": "server",
+        "permission": "never",
+        "permissionScope": "connector",
+        "behaviour": "never",
+        "onByDefault": false,
+        "firstSeenAt": "2026-12-02T08:10:00+00:00",
+        "new": false,
+        "removed": false
+      },
+      {
+        "name": "legacy_sync",
+        "title": null,
+        "description": "Sync from the old wiki.",
+        "hints": {
+          "readOnly": null,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "write",
+        "kindSource": "server",
+        "permission": "automatic",
+        "permissionScope": "connector",
+        "behaviour": "asksInDangerous",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T08:10:00+00:00",
+        "new": false,
+        "removed": true
+      },
+      {
+        "name": "summarize_page",
+        "title": null,
+        "description": "Summarize a page.",
+        "hints": {
+          "readOnly": true,
+          "destructive": null,
+          "idempotent": null,
+          "openWorld": null
+        },
+        "kind": "read",
+        "kindSource": "server",
+        "permission": "automatic",
+        "permissionScope": "connector",
+        "behaviour": "screened",
+        "onByDefault": true,
+        "firstSeenAt": "2026-12-02T09:58:00+00:00",
+        "new": true,
+        "removed": false
+      }
+    ],
+    "prompts": [
+      {
+        "name": "summarize",
+        "command": "/docs:summarize",
+        "title": "Summarize a page",
+        "description": "Summarize a handbook page for a given audience.",
+        "arguments": [
+          {
+            "name": "page",
+            "required": true,
+            "description": "The page's path or title."
+          },
+          {
+            "name": "audience",
+            "required": false,
+            "description": "Who it is for; defaults to engineers."
+          }
+        ]
+      },
+      {
+        "name": "weekly-digest",
+        "command": "/docs:weekly-digest",
+        "title": null,
+        "description": "What changed in the handbook this week.",
+        "arguments": []
+      }
+    ],
+    "resourceCount": 12,
+    "settings": {
+      "git": null,
+      "channel": null,
+      "mcp": {
+        "transport": "http",
+        "url": "https://docs.example.com/mcp",
+        "command": null,
+        "args": [],
+        "allowPrivateNetwork": false,
+        "secretNames": [],
+        "showSurfaces": true
+      }
+    },
+    "usedBy": [
+      {
+        "routineId": "019ad100-0000-7000-8000-000000000040",
+        "name": "Nightly triage"
+      }
+    ],
+    "suggestedPreset": null
+  },
+  "setTool": {
+    "permission": "ask",
+    "kind": null,
+    "onByDefault": null
+  },
+  "confirmRead": {
+    "permission": null,
+    "kind": "read",
+    "onByDefault": null
+  },
+  "backToServerKind": {
+    "permission": null,
+    "kind": "server",
+    "onByDefault": true
+  },
+  "preset": {
+    "preset": "allowReadsAskChanges"
+  },
+  "published": {
+    "connector": {
+      "id": "019ad100-0000-7000-8000-000000000010",
+      "definitionKey": "mcp",
+      "family": "mcp",
+      "legacyKind": null,
+      "displayName": "Company docs",
+      "accountName": "@alice",
+      "baseUrl": "https://docs.example.com/mcp",
+      "enabled": true,
+      "onByDefault": true,
+      "credential": "oauth",
+      "capabilities": [
+        {
+          "key": "tools",
+          "available": true,
+          "count": 0,
+          "summary": "Tools · not listed yet"
+        }
+      ],
+      "health": {
+        "state": "unchecked",
+        "severity": "info",
+        "message": "Not used yet",
+        "checkedAt": null,
+        "needsReconnectAt": null
+      },
+      "attention": [
+        {
+          "kind": "suggestedPreset",
+          "severity": "info",
+          "message": "Your admin suggests: Ask before changes.",
+          "action": "applyPreset",
+          "routineId": null
+        }
+      ],
+      "toolNamespace": "company_docs",
+      "publishedId": "019ad100-0000-7000-8000-000000000020",
+      "createdAt": "2026-12-02T09:50:00+00:00",
+      "sessionSwitch": "tools"
+    },
+    "tools": [],
+    "prompts": [],
+    "resourceCount": null,
+    "settings": {
+      "git": null,
+      "channel": null,
+      "mcp": {
+        "transport": "http",
+        "url": "https://docs.example.com/mcp",
+        "command": null,
+        "args": [],
+        "allowPrivateNetwork": false,
+        "secretNames": [],
+        "showSurfaces": true
+      }
+    },
+    "usedBy": [],
+    "suggestedPreset": "askBeforeChanges"
+  },
+  "applySuggestion": {
+    "preset": "askBeforeChanges"
+  },
+  "dismissSuggestion": {
+    "enabled": null,
+    "onByDefault": null,
+    "showSurfaces": null,
+    "dismissSuggestedPreset": true
+  },
+  "patch": {
+    "enabled": null,
+    "onByDefault": null,
+    "showSurfaces": false,
+    "dismissSuggestedPreset": null
+  },
+  "create": {
+    "definitionKey": "mcp",
+    "displayName": "Docs",
+    "publishedId": null,
+    "instance": null,
+    "token": null,
+    "username": null,
+    "handle": null,
+    "appPassword": null,
+    "channel": null,
+    "mcp": {
+      "transport": "http",
+      "url": "https://docs.example.com/mcp",
+      "command": null,
+      "args": null,
+      "secrets": null,
+      "allowPrivateNetwork": false,
+      "removeSecrets": null
+    }
+  },
+  "createNeedsSignIn": {
+    "id": null,
+    "error": null,
+    "signInRequired": true
+  },
+  "removeSecret": {
+    "displayName": null,
+    "token": null,
+    "appPassword": null,
+    "channel": null,
+    "mcp": {
+      "transport": null,
+      "url": null,
+      "command": null,
+      "args": null,
+      "secrets": null,
+      "allowPrivateNetwork": null,
+      "removeSecrets": [
+        "X-Api-Key"
+      ]
+    }
+  },
+  "test": {
+    "health": {
+      "state": "ok",
+      "severity": "info",
+      "message": "Working · checked 1 min ago",
+      "checkedAt": "2026-12-02T09:59:00+00:00",
+      "needsReconnectAt": null
+    },
+    "toolCount": 10
+  }
+}

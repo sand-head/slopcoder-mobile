@@ -7,6 +7,8 @@ import SwiftUI
 /// Sendable, so that a row can be compared with the last one wherever SwiftUI
 /// does it: the callbacks are the main actor's, which is where rows call them.
 struct RowContext: Sendable {
+    /// The session this transcript is.
+    var sessionId: String?
     /// A sub-session: its prompts come from the parent's agent, not from you.
     var parentDriven = false
     var roster: [SubSessionInfo] = []
@@ -32,6 +34,8 @@ struct RowContext: Sendable {
     var onSurfacePress: @MainActor (String, A2UINodeID) -> Void = { _, _ in }
     /// A surface field took or gave up the keyboard: (row, its span in the row).
     var onSurfaceFocus: @MainActor (String, ClosedRange<Double>?) -> Void = { _, _ in }
+    /// A link in a connector's surface text: the screen asks before opening it.
+    var onConnectorLink: (@MainActor (URL, SurfaceOrigin) -> Void)?
 }
 
 /// ⑂ — a sub-session or subagent.
@@ -277,10 +281,11 @@ struct TranscriptRow: View {
             )
         case .surface(let surface):
             SurfaceRow(
-                rowId: item.key, item: surface,
+                rowId: item.key, item: surface, sessionId: context.sessionId,
                 waiting: context.pendingSurfaces.contains(surface.surfaceId),
                 canPress: context.canPress && !context.parentDriven,
-                onInput: context.onSurfaceInput, onPress: context.onSurfacePress, onFocus: context.onSurfaceFocus
+                onInput: context.onSurfaceInput, onPress: context.onSurfacePress, onFocus: context.onSurfaceFocus,
+                onConnectorLink: context.onConnectorLink
             )
         case .surfaceAction(let action):
             SurfaceActionRow(action: action)

@@ -63,7 +63,7 @@ extension StubWorld {
         RepoLinkSuggestion(
             codeRepoUrl: linkedCodeRepo, peerRepoUrl: "https://gitlab.com/sand-head/slopcoder-mobile", peerHost: "gitlab.com",
             source: .gitRemote, connectionAvailable: false,
-            note: "Connect gitlab.com under Settings › Connections to link it."
+            note: "Connect gitlab.com under Settings › Connectors to link it."
         ),
         RepoLinkSuggestion(
             codeRepoUrl: linkedCodeRepo, peerRepoUrl: "https://github.com/stub-person/slopcoder-mobile", peerHost: "github.com",
@@ -118,7 +118,7 @@ extension StubWorld {
                 return RepoLinkResult(error: "No connection of yours serves \(codeHost).")
             }
             guard StubWorld.repoLinkServedHosts.contains(peerHost) else {
-                return RepoLinkResult(error: "No connection of yours serves \(peerHost); add one under Settings › Connections first.")
+                return RepoLinkResult(error: "No connection of yours serves \(peerHost); add one under Settings › Connectors first.")
             }
             if canonical(code) == canonical(peer) { return RepoLinkResult(error: "A repository cannot be linked to itself.") }
             // Dismissing one is still allowed; confirming one never.

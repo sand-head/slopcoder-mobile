@@ -51,7 +51,7 @@ private func stubSeam(_ server: StubServer) -> Seam {
             codeRepoUrl: "https://git.sand.town/sand_head/slopcoder-mobile",
             peerRepoUrl: "https://gitlab.com/sand-head/slopcoder-mobile", peerHost: "gitlab.com",
             source: .gitRemote, connectionAvailable: false,
-            note: "Connect gitlab.com under Settings › Connections to link it."
+            note: "Connect gitlab.com under Settings › Connectors to link it."
         )])
         #expect(s.notes == ["Forgejo lists a repository's push mirrors only to its administrators; only the checkout's remotes were looked at."])
     }
@@ -326,7 +326,7 @@ private func stubSeam(_ server: StubServer) -> Seam {
     @Test func wordsTheOfferAsTheWebDoes() throws {
         let unavailable = try RepoLinksFixture.load().suggestions.suggestions[0]
         #expect(RepoLinkWords.offer(unavailable, repo: "slopcoder-mobile")
-            == "gitlab.com/sand-head/slopcoder-mobile looks like a mirror of slopcoder-mobile. Connect gitlab.com under Settings › Connections to link it.")
+            == "gitlab.com/sand-head/slopcoder-mobile looks like a mirror of slopcoder-mobile. Connect gitlab.com under Settings › Connectors to link it.")
         var available = unavailable
         available.connectionAvailable = true
         available.note = nil
@@ -338,9 +338,9 @@ private func stubSeam(_ server: StubServer) -> Seam {
         #expect(RepoLinkWords.offer(available, repo: "r").contains("of r. Link it"))
         var noNote = unavailable
         noNote.note = nil
-        #expect(RepoLinkWords.offer(noNote, repo: "r").hasSuffix("of r. Connect gitlab.com under Settings › Connections to link it."))
+        #expect(RepoLinkWords.offer(noNote, repo: "r").hasSuffix("of r. Connect gitlab.com under Settings › Connectors to link it."))
         #expect(RepoLinkWords.linked(unavailable)
-            == "Linked gitlab.com/sand-head/slopcoder-mobile. The agent's CI reads now include it; change what counts under Settings › Connections.")
+            == "Linked gitlab.com/sand-head/slopcoder-mobile. The agent's CI reads now include it; change what counts under Settings › Connectors.")
     }
 
     @Test func wordsARowAsTheWebDoes() throws {
@@ -576,7 +576,7 @@ private func stubSeam(_ server: StubServer) -> Seam {
         #expect(try await confirm(code, code + "/").error == "A repository cannot be linked to itself.")
         #expect(try await confirm("https://codeberg.org/o/r", "https://github.com/o/r").error == "No connection of yours serves codeberg.org.")
         #expect(try await confirm(code, "https://gitlab.com/sand-head/slopcoder-mobile").error
-            == "No connection of yours serves gitlab.com; add one under Settings › Connections first.")
+            == "No connection of yours serves gitlab.com; add one under Settings › Connectors first.")
 
         // A plain git remote is never the counterpart, only the code host.
         #expect(try await confirm(code, "https://git.internal/sand/slopcoder-mobile").error == StubWorld.plainGitPeerRefusal("git.internal"))
@@ -598,7 +598,7 @@ private func stubSeam(_ server: StubServer) -> Seam {
 
         // As on the server, a dismissal needs both connections too.
         #expect(try await seam.dismissRepoLink(DismissRepoLinkRequest(codeRepoUrl: code, peerRepoUrl: "https://gitlab.com/sand-head/slopcoder-mobile")).error
-            == "No connection of yours serves gitlab.com; add one under Settings › Connections first.")
+            == "No connection of yours serves gitlab.com; add one under Settings › Connectors first.")
         // "Never" on a linked pair unlinks it and keeps it from being offered.
         let dismissed = try await seam.dismissRepoLink(DismissRepoLinkRequest(codeRepoUrl: code, peerRepoUrl: made.peerRepoUrl))
         #expect(dismissed == RepoLinkResult())

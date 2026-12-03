@@ -27,21 +27,30 @@ struct Prose: View {
     /// Partners whose names are tinted wherever the prose says them.
     var mentions: [SubSessionMention] = []
 
+    /// A connector's surface: `ConnectorMarkdown` (no images, absolute links only),
+    /// and links open as the surface's own `openURL` says, never through the app's router.
+    var connector = false
+
     @Environment(AppModel.self) private var model
 
-    init(_ text: String, size: ProseSize = .body, mentions: [SubSessionMention] = []) {
+    init(_ text: String, size: ProseSize = .body, mentions: [SubSessionMention] = [], connector: Bool = false) {
         self.text = text
         self.size = size
         self.mentions = mentions
+        self.connector = connector
     }
 
     var body: some View {
-        MarkdownBlocks(blocks: Markdown.parse(text), size: size, mentions: mentions)
-            .environment(\.openURL, OpenURLAction { url in
-                // A relative link is the web's own spelling of one of the app's
-                // screens; the system would have nowhere to take it.
-                model.follow(url.absoluteString) ? .handled : .discarded
-            })
+        if connector {
+            MarkdownBlocks(blocks: ConnectorMarkdown.parse(text), size: size, mentions: [])
+        } else {
+            MarkdownBlocks(blocks: Markdown.parse(text), size: size, mentions: mentions)
+                .environment(\.openURL, OpenURLAction { url in
+                    // A relative link is the web's own spelling of one of the app's
+                    // screens; the system would have nowhere to take it.
+                    model.follow(url.absoluteString) ? .handled : .discarded
+                })
+        }
     }
 }
 

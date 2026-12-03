@@ -194,7 +194,7 @@ public struct RepoLinkSuggestion: Codable, Hashable, Sendable {
     public var source: RepoLinkSource
     /// Whether the user has a connection that serves the peer; without one it cannot be confirmed.
     public var connectionAvailable: Bool
-    /// What to show beside it ("Connect gitlab.com under Settings › Connections to link it.").
+    /// What to show beside it ("Connect gitlab.com under Settings › Connectors to link it.").
     public var note: String?
 
     public init(

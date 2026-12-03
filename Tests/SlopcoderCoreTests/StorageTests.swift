@@ -347,8 +347,15 @@ private func composedBody() -> String {
         let admin = SettingsHub.groups(isAdmin: true)
         #expect(admin.map(\.title) == ["Monitoring", "Models and tools", "The agent", "Workspace", "Access"])
         #expect(admin[0].pages == [.usage, .storage])
-        // Every page is on the hub exactly once.
-        #expect(admin.flatMap(\.pages).sorted { $0.rawValue < $1.rawValue } == SettingsPage.allCases.sorted { $0.rawValue < $1.rawValue })
+        // Every page is on the hub exactly once, the pages the Connectors page
+        // replaced only for a server without it.
+        #expect(admin[1].pages == [.models, .connectors, .nodes] && admin[4].pages == [.apiKeys])
+        let old = SettingsHub.groups(isAdmin: true, connectors: .legacy)
+        #expect(old[1].pages == [.connections, .mcp, .nodes] && old[4].pages == [.channels, .apiKeys])
+        let pages = admin.flatMap(\.pages) + old.flatMap(\.pages).filter { [.connections, .mcp, .channels].contains($0) }
+        #expect(pages.count == Set(pages).count)
+        #expect(Set(pages) == Set(SettingsPage.allCases))
+        #expect(SettingsHub.groups(isAdmin: true, connectors: .connectors) == admin)
         let member = SettingsHub.groups(isAdmin: false)
         #expect(member[0].pages == [.usage])
         #expect(!member.flatMap(\.pages).contains(.storage))

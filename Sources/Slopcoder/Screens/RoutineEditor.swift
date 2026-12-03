@@ -236,7 +236,11 @@ private struct RoutineEditorView: View {
             }
         }
 
+        // Which connectors a run may use, tool by tool. Hidden on a server without grants.
+        if editor.grantsSupported { RoutineGrantsSection(editor: editor) }
+
         if let problem = RoutineEditor.formProblem(form) { Hint(problem) }
+        if let block = editor.grantBlock { ErrorText(block) }
 
         HStack(spacing: 8) {
             AppButton(editor.creating ? "Create" : "Save", busy: editor.saving, disabled: !editor.ready) { Task { await save(thenRun: false) } }

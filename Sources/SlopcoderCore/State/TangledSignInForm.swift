@@ -33,6 +33,8 @@ public final class TangledSignInForm {
     public let oAuth: Bool
     public private(set) var busy = false
     public private(set) var error: String?
+    /// Where it is sent.
+    public let destination: SignInDestination
 
     @ObservationIgnored private let seam: @MainActor () -> Seam?
     @ObservationIgnored private let feedback: Feedback
@@ -44,11 +46,27 @@ public final class TangledSignInForm {
         self.again = again
         self.handle = again?.username ?? ""
         self.oAuth = options.oAuth
+        destination = .legacy
         self.seam = seam
         self.feedback = feedback
     }
 
-    public var title: String { again == nil ? "Connect Tangled" : "Sign in to Tangled again" }
+    /// The Connectors page's: add Tangled (`POST connectors`), or sign the
+    /// connector `again` in anew with a fresh app password (`PUT connectors/{id}`).
+    public init(
+        entry: ConnectorDirectoryEntry, again connector: ConnectorSummary? = nil,
+        seam: @escaping @MainActor () -> Seam?, feedback: Feedback = .silent
+    ) {
+        again = nil
+        handle = connector?.accountName.map { $0.hasPrefix("@") ? String($0.dropFirst()) : $0 } ?? ""
+        // The page offers the browser sign-in itself.
+        oAuth = false
+        destination = .connector(definitionKey: entry.key, replacing: connector?.id)
+        self.seam = seam
+        self.feedback = feedback
+    }
+
+    public var title: String { again == nil && destination.replacingConnector == nil ? "Connect Tangled" : "Sign in to Tangled again" }
 
     public var confirm: String { busy ? "Signing in…" : "Sign in" }
 
@@ -110,6 +128,24 @@ public final class TangledSignInForm {
         // The password leaves the form's state either way.
         appPassword = ""
         do {
+            if case .connector(let key, let replacing) = destination {
+                let why: String?
+                if let replacing {
+                    why = try await seam.updateConnector(replacing, UpdateConnectorRequest(appPassword: request.appPassword))
+                } else {
+                    let made = try await seam.createConnector(CreateConnectorRequest(
+                        definitionKey: key, handle: request.handle, appPassword: request.appPassword
+                    ))
+                    why = made.error ?? (made.id == nil ? "The server didn't add it." : nil)
+                }
+                if let why {
+                    feedback.error()
+                    error = why
+                    return nil
+                }
+                feedback.success()
+                return "Connected to Tangled."
+            }
             let result = try await seam.connectTangled(request)
             guard result.id != nil, result.error == nil else {
                 feedback.error()

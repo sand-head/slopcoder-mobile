@@ -163,6 +163,11 @@ private func read(_ path: String) throws -> Data { try Data(contentsOf: root.app
         }
         for fullness: StorageWords.Fullness in [.comfortable, .filling, .nearlyFull, .full] { used[StorageWords.icon(fullness)] = "StorageWords" }
         for tone: LinkedCiTone in [.pass, .fail, .pending, .none] { used[RepoLinkWords.icon(tone)] = "RepoLinkWords" }
+        for (state, severity) in [("ok", "info"), ("listening", "info"), ("unchecked", "info"), ("off", "info"), ("noRenewal", "warning"),
+                                  ("error", "error"), ("melting", "loud")] {
+            let health = ConnectorHealth(state: ConnectorHealthState(rawValue: state), severity: ConnectorSeverity(rawValue: severity))
+            used[ConnectorWords.healthIcon(health)] = "ConnectorWords"
+        }
         let missing = used.filter { !KubaiIcons.contains($0.key) }.map { "\($0.key) (\($0.value))" }.sorted()
         #expect(missing.isEmpty, "\(missing)")
     }

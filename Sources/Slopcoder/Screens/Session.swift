@@ -102,6 +102,17 @@ private struct SessionView: View {
         .fullScreenCover(isPresented: terminalCover) {
             TerminalSheet(sessionId: sessionId, fullScreen: true)
         }
+        // A connector's link: its host first, then the system browser — never the app's own routing.
+        .alert(
+            screen.connectorLink?.title ?? "",
+            isPresented: Binding(get: { screen.connectorLink != nil }, set: { if !$0 { screen.connectorLink = nil } }),
+            presenting: screen.connectorLink
+        ) { link in
+            Button("Cancel", role: .cancel) {}
+            Button("Open") { UIApplication.shared.open(link.url) }
+        } message: { link in
+            Text(link.message)
+        }
     }
 
     /// Where the system can arrange a view around a fold (iOS 27.1), the terminal
@@ -220,6 +231,7 @@ private struct SessionView: View {
 
     private var rowContext: RowContext {
         RowContext(
+            sessionId: sessionId,
             parentDriven: parentDriven,
             roster: state?.subSessions ?? [],
             mentions: screen.mentions,
@@ -233,7 +245,8 @@ private struct SessionView: View {
             onAnswer: { [screen] requestId, answers in screen.answer(requestId, answers) },
             onOpenSession: { [router] id in router.push(.session(id: id)) },
             onSurfaceInput: { [screen] surfaceId, node, value in screen.surfaceInput(surfaceId, node: node, value) },
-            onSurfacePress: { [screen] surfaceId, node in Task { await screen.press(surfaceId, node: node) } }
+            onSurfacePress: { [screen] surfaceId, node in Task { await screen.press(surfaceId, node: node) } },
+            onConnectorLink: { [screen] url, origin in screen.connectorLink = ConnectorLink(url: url, origin: origin) }
         )
     }
 
@@ -448,6 +461,9 @@ private struct SessionView: View {
                 } label: { PanelRow(icon: "git-pull-request", title: "Code reviews") }
             }
             .buttonStyle(.plain)
+
+            // A sub-session's are its parent's, shown read-only.
+            if !archived { SessionConnectorsSection(sessionId: sessionId) }
 
             // What is being modelled, once there is something: live, as the web's
             // workspace column shows it.

@@ -501,7 +501,14 @@ private let never: SessionHub.Sleep = { _ in try await Task.sleep(nanoseconds: 6
         #expect(router.settings == [])
         #expect(router.open(url: URL(string: "slopcoder://settings/storage")!))
         #expect(router.settings == [.settings(.storage)])
-        #expect(Set(SettingsPage.allCases.map(\.rawValue)) == ["usage", "storage", "connections", "mcp", "nodes", "terminal", "git-identity", "facets", "hooks", "memory", "skills", "channels", "api-keys"])
+        #expect(Set(SettingsPage.allCases.map(\.rawValue)) == [
+            "usage", "storage", "connectors", "models", "connections", "mcp", "nodes", "terminal", "git-identity", "facets", "hooks",
+            "memory", "skills", "channels", "api-keys",
+        ])
+        #expect(router.open(url: URL(string: "slopcoder://settings/connectors")!))
+        #expect(router.settings == [.settings(.connectors)])
+        #expect(router.open(url: URL(string: "slopcoder://settings/connectors/019ad100-0000-7000-8000-000000000008")!))
+        #expect(router.settings == [.settings(.connectors), .connector(id: "019ad100-0000-7000-8000-000000000008")])
     }
 
     /// Usage is a page of Settings now. What a plan-limit alert's push carries

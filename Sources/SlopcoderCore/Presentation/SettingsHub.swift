@@ -21,13 +21,19 @@ public enum SettingsHub {
     /// Usage first: it is the page people open most. Storage sits beside it,
     /// for admins only — anyone else, and an older server that cannot say who
     /// is an admin, gets no row rather than one that leads to a refusal.
-    public static func groups(isAdmin: Bool) -> [SettingsGroup] {
-        [
+    ///
+    /// Connectors replaces the git part of Connections, MCP servers and
+    /// Channels; Models keeps the providers. A server known to lack the page
+    /// (`connectors` answered 404) gets the old three rows instead. Until that
+    /// is known the new rows show: the Connectors page itself falls back.
+    public static func groups(isAdmin: Bool, connectors: ConnectorSupport = .unknown) -> [SettingsGroup] {
+        let legacy = connectors == .legacy
+        return [
             SettingsGroup(title: "Monitoring", pages: isAdmin ? [.usage, .storage] : [.usage]),
-            SettingsGroup(title: "Models and tools", pages: [.connections, .mcp, .nodes]),
+            SettingsGroup(title: "Models and tools", pages: legacy ? [.connections, .mcp, .nodes] : [.models, .connectors, .nodes]),
             SettingsGroup(title: "The agent", pages: [.facets, .hooks, .memory, .skills]),
             SettingsGroup(title: "Workspace", pages: [.terminal, .gitIdentity]),
-            SettingsGroup(title: "Access", pages: [.channels, .apiKeys]),
+            SettingsGroup(title: "Access", pages: legacy ? [.channels, .apiKeys] : [.apiKeys]),
         ]
     }
 
@@ -36,6 +42,8 @@ public enum SettingsHub {
         switch page {
         case .usage: return "Usage"
         case .storage: return "Storage"
+        case .connectors: return "Connectors"
+        case .models: return "Models"
         case .connections: return "Connections"
         case .mcp: return "MCP servers"
         case .nodes: return "Remote nodes"
@@ -55,6 +63,8 @@ public enum SettingsHub {
         switch page {
         case .usage: return "chart-bar"
         case .storage: return "hard-drive"
+        case .connectors: return "plug"
+        case .models: return "sparkles"
         case .connections: return "link"
         case .mcp: return "plug"
         case .nodes: return "server-rack"
