@@ -61,6 +61,8 @@ public final class SessionModel {
     public private(set) var models: [ModelCandidate] = []
     public private(set) var facets: [FacetOption] = []
     public private(set) var commands: [SlashCommandInfo] = []
+    /// The `@` menu, and the labels picked in this draft (see `ContentComposer`).
+    public let content: ContentComposer
     /// What the dials say since the screen last opened, ahead of the server.
     public private(set) var options: TurnOptions?
     /// Why the last dial change did not take, said in the panel it was made from.
@@ -108,6 +110,7 @@ public final class SessionModel {
         self.isActive = isActive
         self.feedback = feedback
         self.storeSleep = storeSleep
+        content = ContentComposer(sessionId: sessionId, seam: seam)
     }
 
     // MARK: what the screen shows
@@ -313,14 +316,19 @@ public final class SessionModel {
         do {
             draft = ""
             feedback.confirm()
-            var prompt = typed
+            // Each picked `@label` still in the text goes as its token `@[label](ref)`.
+            var prompt = content.expand(typed)
             if parseSlashCommand(prompt) != nil {
                 // The command ran there; only a repo template leaves a prompt to send.
-                guard let expanded = try await seam.runSlashCommand(sessionId, input: prompt)?.promptToSend, !expanded.isEmpty else { return }
+                guard let expanded = try await seam.runSlashCommand(sessionId, input: prompt)?.promptToSend, !expanded.isEmpty else {
+                    content.sent()
+                    return
+                }
                 prompt = expanded
             }
             // Steering is refused when the turn has just ended; start one instead.
             if running, try await seam.steer(sessionId, SteerRequest(prompt: prompt)) {
+                content.sent()
                 // A steer is text only (SteerRequest has no images or files),
                 // so they wait for the next turn — said, so they are not a
                 // silent no-op.
@@ -336,6 +344,7 @@ public final class SessionModel {
                 files: sentFiles.isEmpty ? nil : sentFiles
             ))
             if !started { throw SeamError(status: 404, message: "The session did not accept the message.") }
+            content.sent()
             let keys = Set(sent.map(\.key))
             pendingImages.removeAll { keys.contains($0.key) }
             let paths = Set(sentFiles.map(\.path))

@@ -422,6 +422,18 @@ public final class RoutineEditorModel {
     /// connector's whole forge set, an MCP catalog the detail didn't show), so
     /// every tool that blocks saving can be decided here. Those have no kind.
     public func grantToolList(_ connectorId: String) -> [ConnectorTool] {
+        // A chat connector's detail lists no tools: its grant decides send_message
+        // only, then anything else the grant holds, by name.
+        let chat = ConnectorWords.chatGrantTools(definitionKey(connectorId))
+        if !chat.isEmpty {
+            let held = (grant(connectorId)?.tools.keys.map { $0 } ?? []).filter { !chat.contains($0) }.sorted()
+            let unresolved = (checkItem(connectorId)?.unresolved ?? []).filter { !chat.contains($0) && !held.contains($0) }
+            return (chat + held + unresolved).map { name in
+                name == ContentToolNames.sendMessage
+                    ? ConnectorTool(name: name, kind: .write, kindSource: .builtin)
+                    : ConnectorTool(name: name, kind: ConnectorToolKind(rawValue: ""), kindSource: ConnectorKindSource(rawValue: ""))
+            }
+        }
         let listed = (grantTools[connectorId] ?? []).filter { !$0.removed }
         let names = Set(listed.map(\.name))
         let extra = (checkItem(connectorId)?.unresolved ?? []).filter { !names.contains($0) }.map {
@@ -433,8 +445,16 @@ public final class RoutineEditorModel {
     /// What saving would be refused for, in the server's words: only when the grants are being sent.
     public var grantBlock: String? { grantsChanged ? ConnectorWords.saveBlock(grantCheck) : nil }
 
+    /// The connector's definition, as the list or nothing.
+    public func definitionKey(_ connectorId: String) -> String {
+        grantable.first { $0.id == connectorId }?.definitionKey ?? ""
+    }
+
+    /// A chat grant: one decision, `send_message`.
+    public func isChatGrant(_ connectorId: String) -> Bool { ConnectorWords.isChat(definitionKey(connectorId)) }
+
     public func loadGrantTools(_ connectorId: String) async {
-        guard grantTools[connectorId] == nil, let seam = seam() else { return }
+        guard grantTools[connectorId] == nil, !isChatGrant(connectorId), let seam = seam() else { return }
         if let detail = try? await seam.connector(connectorId) { grantTools[connectorId] = detail.tools }
     }
 

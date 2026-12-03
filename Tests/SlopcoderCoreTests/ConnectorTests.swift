@@ -133,7 +133,8 @@ private let fixtureChallenge = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
         #expect(try encoded(update) == withoutNulls(channel["update"]))
         #expect(channel["pairRefused"].decoded(ConnectorWriteResult.self)?.error == "That code is not pending on this bot.")
         #expect(try encoded(UpdateConnectorRequest(channel: ChannelConnectorDraft(clearSecret: true))) == withoutNulls(channel["clearSecret"]))
-        #expect(channel["detail"].decoded(ConnectorDetail.self)?.connector.sessionSwitch == ConnectorSessionSwitch.none)
+        // A chat channel lends send_message (phase 7), so it has a session switch.
+        #expect(channel["detail"].decoded(ConnectorDetail.self)?.connector.sessionSwitch == .tools)
 
         let session = try connectorFixture("session")
         #expect(try encoded(UpdateSessionConnectorRequest(on: false)) == withoutNulls(session["turnOff"]))

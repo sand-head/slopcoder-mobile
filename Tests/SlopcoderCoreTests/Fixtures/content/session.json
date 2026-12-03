@@ -1,0 +1,200 @@
+{
+  "teamChat": {
+    "id": "019ad100-0000-7000-8000-000000000011",
+    "definitionKey": "fluxer",
+    "family": "channel",
+    "legacyKind": 2,
+    "displayName": "Team chat",
+    "accountName": "bot @slopbot",
+    "baseUrl": "https://fluxer.app",
+    "enabled": true,
+    "onByDefault": true,
+    "credential": "secret",
+    "capabilities": [
+      {
+        "key": "messaging",
+        "available": true,
+        "count": 1,
+        "summary": "Messaging · 1 person paired"
+      },
+      {
+        "key": "content",
+        "available": true,
+        "count": 14,
+        "summary": "Content · 14 channels the bot can read"
+      },
+      {
+        "key": "tools",
+        "available": true,
+        "count": 4,
+        "summary": "Tools · read, search and send messages"
+      },
+      {
+        "key": "events",
+        "available": true,
+        "count": null,
+        "summary": "Events · routines can answer its commands"
+      }
+    ],
+    "health": {
+      "state": "listening",
+      "severity": "info",
+      "message": "Listening · last message 3 min ago",
+      "checkedAt": "2026-12-02T09:57:00+00:00",
+      "needsReconnectAt": null
+    },
+    "attention": [],
+    "toolNamespace": null,
+    "publishedId": null,
+    "createdAt": "2026-12-02T08:11:00+00:00",
+    "sessionSwitch": "tools"
+  },
+  "telegram": {
+    "id": "019ad100-0000-7000-8000-000000000005",
+    "definitionKey": "telegram",
+    "family": "channel",
+    "legacyKind": 0,
+    "displayName": "Assistant bot",
+    "accountName": "bot @slopbot",
+    "baseUrl": null,
+    "enabled": true,
+    "onByDefault": false,
+    "credential": "secret",
+    "capabilities": [
+      {
+        "key": "messaging",
+        "available": true,
+        "count": 2,
+        "summary": "Messaging · 2 people paired"
+      },
+      {
+        "key": "tools",
+        "available": true,
+        "count": 1,
+        "summary": "Tools · send messages to paired people"
+      },
+      {
+        "key": "events",
+        "available": true,
+        "count": null,
+        "summary": "Events · routines can answer its commands"
+      }
+    ],
+    "health": {
+      "state": "listening",
+      "severity": "info",
+      "message": "Listening · last message 1 h ago",
+      "checkedAt": "2026-12-02T09:00:00+00:00",
+      "needsReconnectAt": null
+    },
+    "attention": [],
+    "toolNamespace": null,
+    "publishedId": null,
+    "createdAt": "2026-12-02T08:04:00+00:00",
+    "sessionSwitch": "tools"
+  },
+  "docs": {
+    "id": "019ad100-0000-7000-8000-000000000008",
+    "definitionKey": "mcp",
+    "family": "mcp",
+    "legacyKind": null,
+    "displayName": "Docs",
+    "accountName": "docs.example.com",
+    "baseUrl": "https://docs.example.com/mcp",
+    "enabled": true,
+    "onByDefault": true,
+    "credential": "oauth",
+    "capabilities": [
+      {
+        "key": "tools",
+        "available": true,
+        "count": 10,
+        "summary": "Tools · 10 (2 ask, 2 never)"
+      },
+      {
+        "key": "guidance",
+        "available": true,
+        "count": 2,
+        "summary": "Prompts · 2 slash commands"
+      },
+      {
+        "key": "content",
+        "available": true,
+        "count": 12,
+        "summary": "Content · 12 resources"
+      }
+    ],
+    "health": {
+      "state": "ok",
+      "severity": "info",
+      "message": "Working · checked 1 min ago",
+      "checkedAt": "2026-12-02T09:59:00+00:00",
+      "needsReconnectAt": null
+    },
+    "attention": [],
+    "toolNamespace": "docs",
+    "publishedId": null,
+    "createdAt": "2026-12-02T08:10:00+00:00",
+    "sessionSwitch": "tools"
+  },
+  "session": {
+    "connectors": [
+      {
+        "connectorId": "019ad100-0000-7000-8000-000000000011",
+        "definitionKey": "fluxer",
+        "displayName": "Team chat",
+        "on": true,
+        "toolsOff": [
+          "send_message"
+        ],
+        "toolsPending": [],
+        "health": {
+          "state": "listening",
+          "severity": "info",
+          "message": "Listening · last message 3 min ago",
+          "checkedAt": "2026-12-02T09:57:00+00:00",
+          "needsReconnectAt": null
+        },
+        "sessionSwitch": "tools"
+      },
+      {
+        "connectorId": "019ad100-0000-7000-8000-000000000005",
+        "definitionKey": "telegram",
+        "displayName": "Assistant bot",
+        "on": false,
+        "toolsOff": [],
+        "toolsPending": [],
+        "health": {
+          "state": "listening",
+          "severity": "info",
+          "message": "Listening · last message 1 h ago",
+          "checkedAt": "2026-12-02T09:00:00+00:00",
+          "needsReconnectAt": null
+        },
+        "sessionSwitch": "tools"
+      }
+    ],
+    "toolsOn": 0,
+    "toolsWarnAbove": 40,
+    "legacy": false
+  },
+  "agentGrant": {
+    "connectorId": "019ad100-0000-7000-8000-000000000011",
+    "tools": {
+      "send_message": "never"
+    },
+    "grantedBy": "agent",
+    "needsReview": true
+  },
+  "chatTools": {
+    "fluxer": [
+      "list_content",
+      "search_content",
+      "read_content",
+      "send_message"
+    ],
+    "telegram": [
+      "send_message"
+    ]
+  }
+}

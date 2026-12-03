@@ -301,7 +301,8 @@ private struct SessionView: View {
                         onRefuse: { problem in screen.refuseFile(problem) },
                         onRemove: { path in withAnimation { screen.removeFile(path) } }
                     ),
-                    commands: ComposerCommands(list: screen.commands, onNeeded: screen.loadCommands)
+                    commands: ComposerCommands(list: screen.commands, onNeeded: screen.loadCommands),
+                    mentions: screen.content
                 )
             }
         }

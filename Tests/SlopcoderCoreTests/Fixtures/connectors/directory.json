@@ -199,6 +199,7 @@
       "label": "Telegram",
       "description": "A bot paired people talk to the assistant through; routines can answer its commands.",
       "capabilities": [
+        "tools",
         "messaging",
         "events"
       ],
@@ -250,8 +251,10 @@
       "label": "Fluxer",
       "description": "A Fluxer bot: direct messages and commands.",
       "capabilities": [
+        "tools",
         "messaging",
-        "events"
+        "events",
+        "content"
       ],
       "signIn": {
         "methods": [

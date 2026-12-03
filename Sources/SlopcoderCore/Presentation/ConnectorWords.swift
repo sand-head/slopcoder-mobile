@@ -466,7 +466,8 @@ public enum ConnectorWords {
 
     public static let pendingNote = "Added — the agent can use it after Refresh tools (re-caches the conversation)."
 
-    public static let legacyNote = "This session is from before per-session switches: every connector is on. Turning one off chooses for all of them."
+    /// The web's `SessionConnectorsPanel` words: chat connectors are off in a legacy session too.
+    public static let legacyNote = "This session started before connectors could be chosen per session, so every one is on except chat connectors, which stay off until you turn them on or mention one. Turning one off keeps the rest on."
 
     /// Above the threshold: many tools make every request larger.
     public static func toolsWarning(_ connectors: SessionConnectors) -> String? {
@@ -525,6 +526,54 @@ public enum ConnectorWords {
         String(String.UnicodeScalarView(text.unicodeScalars.filter(isNameCharacter)).prefix(64))
     }
 
+    // MARK: chat connectors (phase 7)
+
+    /// Fluxer and Telegram: they lend built-in tools, so they have a session switch and grants.
+    public static func isChat(_ definitionKey: String) -> Bool { definitionKey == "fluxer" || definitionKey == "telegram" }
+
+    /// The built-in tools a chat connector lends, in this order: the contract's
+    /// `ContentToolNames.ChatTools`, which `content/session.json` carries as `chatTools`
+    /// and a test holds this to. The connector's detail lists no tool rows for them,
+    /// so they are named here.
+    public static func chatSessionTools(_ definitionKey: String) -> [String] {
+        switch definitionKey {
+        case "fluxer":
+            return [ContentToolNames.listContent, ContentToolNames.searchContent, ContentToolNames.readContent, ContentToolNames.sendMessage]
+        case "telegram":
+            return [ContentToolNames.sendMessage]
+        default:
+            return []
+        }
+    }
+
+    /// What a routine grant on a chat connector decides: `send_message` only.
+    /// Reading its content needs only the grant (decision 4).
+    public static func chatGrantTools(_ definitionKey: String) -> [String] {
+        isChat(definitionKey) ? [ContentToolNames.sendMessage] : []
+    }
+
+    /// The line under a chat grant's head.
+    public static func chatGrantNote(_ definitionKey: String) -> String? {
+        guard isChat(definitionKey) else { return nil }
+        return definitionKey == "fluxer"
+            ? "With this grant its runs can read the channels the bot can read; sending is decided below."
+            : "Telegram keeps no history to read; this grant decides only whether its runs may send."
+    }
+
+    public static let agentSendNote = "the agent can't allow itself to send; choose Allowed to let its runs post"
+
+    /// A grant tool row's note: the agent wrote this grant and `send_message` isn't allowed.
+    public static func grantToolNote(_ grant: RoutineConnectorGrant?, tool: String) -> String? {
+        guard let grant, grant.grantedBy == .agent, tool == ContentToolNames.sendMessage,
+              let decision = grant.tools[tool], decision != .allow else { return nil }
+        return agentSendNote
+    }
+
+    /// The expander's word: "tools", and how many are off.
+    public static func toolsButton(_ row: SessionConnector) -> String {
+        row.toolsOff.isEmpty ? "tools" : "tools · \(row.toolsOff.count) off"
+    }
+
     /// The git definitions (`ConnectorDefinitions`: GitHub, Forgejo, Tangled, GitLab,
     /// Azure DevOps, plain git), and an old `git:` key.
     public static func isGitDefinition(_ key: String) -> Bool {
@@ -533,7 +582,17 @@ public enum ConnectorWords {
 
     /// Under a session's switch for a git connector: off means no credentials for
     /// the shell as well as no tools (docs/connectors-page.md, "Git credentials").
+    /// For a chat connector: off, what the agent can't do and how a mention turns
+    /// it on; on with its one tool off (Telegram), that the tool is off.
     public static func sessionSwitchDetail(_ row: SessionConnector) -> String? {
+        let chatTools = chatSessionTools(row.definitionKey)
+        if !chatTools.isEmpty {
+            if !row.on {
+                return "Off: the agent can't \(chatTools.count > 1 ? "read or post through it" : "post through it") in this session. Mentioning it in a message turns it on."
+            }
+            if chatTools.count == 1, row.toolsOff.contains(chatTools[0]) { return "\(chatTools[0]) is off in this session." }
+            return nil
+        }
         guard isGitDefinition(row.definitionKey) else { return nil }
         return row.on
             ? "Its tools, and git credentials for the shell (clone, fetch, push)."

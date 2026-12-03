@@ -1,0 +1,53 @@
+{
+  "request": {
+    "ref": "content:019ad100-0000-7000-8000-000000000011/channel/1287000000000000101"
+  },
+  "channel": {
+    "ref": "content:019ad100-0000-7000-8000-000000000011/channel/1287000000000000101",
+    "kind": "channel",
+    "connectorId": "019ad100-0000-7000-8000-000000000011",
+    "connectorName": "Team chat",
+    "definitionKey": "fluxer",
+    "title": "#general",
+    "subtitle": "Sand Town",
+    "reachable": true,
+    "problem": null,
+    "webUrl": "https://fluxer.app/channels/1287000000000000001/1287000000000000101"
+  },
+  "message": {
+    "ref": "content:019ad100-0000-7000-8000-000000000011/message/1287000000000000101%2F1287000000000009001",
+    "kind": "message",
+    "connectorId": "019ad100-0000-7000-8000-000000000011",
+    "connectorName": "Team chat",
+    "definitionKey": "fluxer",
+    "title": "Bruno, 2 Dec 09:14",
+    "subtitle": "#general · Sand Town",
+    "reachable": true,
+    "problem": null,
+    "webUrl": "https://fluxer.app/channels/1287000000000000001/1287000000000000101/1287000000000009001"
+  },
+  "offInSession": {
+    "ref": "content:019ad100-0000-7000-8000-000000000011/channel/1287000000000000102",
+    "kind": "channel",
+    "connectorId": "019ad100-0000-7000-8000-000000000011",
+    "connectorName": "Team chat",
+    "definitionKey": "fluxer",
+    "title": null,
+    "subtitle": null,
+    "reachable": false,
+    "problem": "Team chat is off in this session.",
+    "webUrl": null
+  },
+  "notReadable": {
+    "ref": "content:019ad100-0000-7000-8000-000000000011/channel/1287000000000000199",
+    "kind": "channel",
+    "connectorId": "019ad100-0000-7000-8000-000000000011",
+    "connectorName": "Team chat",
+    "definitionKey": "fluxer",
+    "title": null,
+    "subtitle": null,
+    "reachable": false,
+    "problem": "The Team chat bot can't read that channel (it needs View Channel and Read Message History there).",
+    "webUrl": null
+  }
+}

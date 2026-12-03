@@ -1,0 +1,119 @@
+{
+  "labelInputs": [
+    "#general",
+    "  Release\n checklist\t(v2) ",
+    "[[brackets]] and \\back\\slashes",
+    "Café ☕ notes",
+    "",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\uD83D\uDE00tail",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "gen ‮txt.exe‬ bidi",
+    "⁦​zero​width\uFEFF⁩",
+    "a ​ b",
+    "soft­hyphen ؜arabic ‎ltr‏",
+    "tag \uDB40\uDC41\uDB40\uDC42 smuggled \uDB40\uDC01",
+    "family \uD83D\uDC68‍\uD83D\uDC69‍\uD83D\uDC67 kept",
+    "‮‬",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx​​\uD83D\uDE00tail"
+  ],
+  "labelOutputs": [
+    "#general",
+    "Release checklist v2",
+    "brackets and backslashes",
+    "Café ☕ notes",
+    "item",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…",
+    "gen txt.exe bidi",
+    "zerowidth",
+    "a b",
+    "softhyphen arabic ltr",
+    "tag smuggled",
+    "family \uD83D\uDC68‍\uD83D\uDC69‍\uD83D\uDC67 kept",
+    "item",
+    "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+  ],
+  "invisibleFormat": [
+    "00AD-00AD",
+    "0600-0605",
+    "061C-061C",
+    "06DD-06DD",
+    "070F-070F",
+    "0890-0891",
+    "08E2-08E2",
+    "180E-180E",
+    "200B-200C",
+    "200E-200F",
+    "202A-202E",
+    "2060-206F",
+    "FEFF-FEFF",
+    "FFF9-FFFB",
+    "110BD-110BD",
+    "110CD-110CD",
+    "13430-1343F",
+    "1BCA0-1BCA3",
+    "1D173-1D17A",
+    "E0001-E0001",
+    "E0020-E007F"
+  ],
+  "invisibleInputs": [
+    "gen ‮txt.exe‬ [bidi] (x)",
+    "\uFEFFstart and end⁩",
+    "\uD83D\uDC68‍\uD83D\uDC69‍\uD83D\uDC67\uDB40\uDC67"
+  ],
+  "invisibleOutputs": [
+    "gen txt.exe [bidi] (x)",
+    "start and end",
+    "\uD83D\uDC68‍\uD83D\uDC69‍\uD83D\uDC67"
+  ],
+  "validRefs": [
+    "connector:019ad100-0000-7000-8000-000000000008",
+    "content:019ad100-0000-7000-8000-000000000011/channel/1287000000000000101",
+    "content:019ad100-0000-7000-8000-000000000011/message/1287000000000000101%2F1287000000000009001",
+    "content:019ad100-0000-7000-8000-000000000008/resource/docs%3A%2F%2Fpages%2Fgeneral%20guidelines%3Flang%3Den",
+    "content:019ad100-0000-7000-8000-000000000001/issue/alice%2Fslopcoder%23412",
+    "content:019ad100-0000-7000-8000-000000000010/document/caf%C3%A9%2F%C3%BC"
+  ],
+  "rejectedRefs": [
+    "connector:019AD100-0000-7000-8000-000000000008",
+    "connector:019ad1000000700080000000000000008",
+    "content:019ad100-0000-7000-8000-000000000008/resource/docs%3a%2f%2fpages",
+    "content:019ad100-0000-7000-8000-000000000008/resource/docs:pages",
+    "content:019ad100-0000-7000-8000-000000000008/connector/x",
+    "content:019ad100-0000-7000-8000-000000000008/res0urce/x",
+    "content:019ad100-0000-7000-8000-000000000008/resource/",
+    "content:019ad100-0000-7000-8000-000000000008/resource/a/b",
+    "content:019ad100-0000-7000-8000-000000000008/resource/%0A",
+    "content:019ad100-0000-7000-8000-000000000008/resource/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "mcp:019ad100-0000-7000-8000-000000000008",
+    "content:019ad100-0000-7000-8000-000000000008/resource\n/x",
+    "content:019ad100-0000-7000-8000-000000000008/resource/x\n"
+  ],
+  "text": "Compare @[#general](content:019ad100-0000-7000-8000-000000000011/channel/1287000000000000101) with @[General guidelines](content:019ad100-0000-7000-8000-000000000008/resource/docs%3A%2F%2Fpages%2Fgeneral%20guidelines%3Flang%3Den), ask @[Docs](connector:019ad100-0000-7000-8000-000000000008) (@[Café ☕ notes](content:019ad100-0000-7000-8000-000000000010/document/caf%C3%A9%2F%C3%BC)). Not these: mail@[x](connector:019ad100-0000-7000-8000-000000000008), @[bad](connector:019AD100-0000-7000-8000-000000000008), @[](connector:019ad100-0000-7000-8000-000000000008), @[two\nlines](connector:019ad100-0000-7000-8000-000000000008).",
+  "parsed": [
+    {
+      "start": 8,
+      "length": 85,
+      "label": "#general",
+      "ref": "content:019ad100-0000-7000-8000-000000000011/channel/1287000000000000101"
+    },
+    {
+      "start": 99,
+      "length": 130,
+      "label": "General guidelines",
+      "ref": "content:019ad100-0000-7000-8000-000000000008/resource/docs%3A%2F%2Fpages%2Fgeneral%20guidelines%3Flang%3Den"
+    },
+    {
+      "start": 235,
+      "length": 55,
+      "label": "Docs",
+      "ref": "connector:019ad100-0000-7000-8000-000000000008"
+    },
+    {
+      "start": 292,
+      "length": 89,
+      "label": "Café ☕ notes",
+      "ref": "content:019ad100-0000-7000-8000-000000000010/document/caf%C3%A9%2F%C3%BC"
+    }
+  ]
+}

@@ -77,6 +77,8 @@ struct Composer: View {
     var images: ComposerImages?
     var files: ComposerFiles?
     var commands: ComposerCommands?
+    /// The `@` menu, in a session (nil on the launcher, which has no session yet).
+    var mentions: ContentComposer?
 
     @Environment(ConnectionStatus.self) private var connection
     @State private var sheet: ComposerSheet?
@@ -100,9 +102,16 @@ struct Composer: View {
                 Haptics.select()
                 text = "/\(name) "
             } }
+            if let mentions {
+                MentionMenu(content: mentions, running: running) { row in
+                    Haptics.select()
+                    text = mentions.pick(row, in: text)
+                }
+            }
 
             if launcher { card } else { pill }
         }
+        .onChange(of: text, initial: true) { _, draft in mentions?.draftChanged(draft) }
         .sheet(item: $sheet) { which in
             switch which {
             case .model: modelSheet

@@ -1,0 +1,133 @@
+{
+  "query": "gen",
+  "suggestions": {
+    "items": [
+      {
+        "ref": "content:019ad100-0000-7000-8000-000000000011/channel/1287000000000000101",
+        "kind": "channel",
+        "connectorId": "019ad100-0000-7000-8000-000000000011",
+        "connectorName": "Team chat",
+        "definitionKey": "fluxer",
+        "title": "#general",
+        "subtitle": "Sand Town",
+        "insert": "@[#general](content:019ad100-0000-7000-8000-000000000011/channel/1287000000000000101) ",
+        "turnsOn": false
+      },
+      {
+        "ref": "content:019ad100-0000-7000-8000-000000000008/resource/docs%3A%2F%2Fpages%2Fgeneral-guidelines",
+        "kind": "resource",
+        "connectorId": "019ad100-0000-7000-8000-000000000008",
+        "connectorName": "Docs",
+        "definitionKey": "mcp",
+        "title": "General guidelines",
+        "subtitle": "docs://pages/general-guidelines",
+        "insert": "@[General guidelines](content:019ad100-0000-7000-8000-000000000008/resource/docs%3A%2F%2Fpages%2Fgeneral-guidelines) ",
+        "turnsOn": false
+      },
+      {
+        "ref": "content:019ad100-0000-7000-8000-000000000001/issue/alice%2Fslopcoder%23412",
+        "kind": "issue",
+        "connectorId": "019ad100-0000-7000-8000-000000000001",
+        "connectorName": "GitHub",
+        "definitionKey": "github",
+        "title": "#412 General settings page loses focus",
+        "subtitle": "alice/slopcoder",
+        "insert": "@[#412 General settings page loses focus](content:019ad100-0000-7000-8000-000000000001/issue/alice%2Fslopcoder%23412) ",
+        "turnsOn": false
+      },
+      {
+        "ref": "content:019ad100-0000-7000-8000-000000000010/document/doc_8f2c",
+        "kind": "document",
+        "connectorId": "019ad100-0000-7000-8000-000000000010",
+        "connectorName": "Company docs",
+        "definitionKey": "mcp",
+        "title": "Generator runbook",
+        "subtitle": "search result",
+        "insert": "@[Generator runbook](content:019ad100-0000-7000-8000-000000000010/document/doc_8f2c) ",
+        "turnsOn": false
+      }
+    ],
+    "notes": [],
+    "complete": true
+  },
+  "connectorsOnly": {
+    "items": [
+      {
+        "ref": "connector:019ad100-0000-7000-8000-000000000011",
+        "kind": "connector",
+        "connectorId": "019ad100-0000-7000-8000-000000000011",
+        "connectorName": "Team chat",
+        "definitionKey": "fluxer",
+        "title": "Team chat",
+        "subtitle": null,
+        "insert": "@[Team chat](connector:019ad100-0000-7000-8000-000000000011) ",
+        "turnsOn": false
+      },
+      {
+        "ref": "connector:019ad100-0000-7000-8000-000000000008",
+        "kind": "connector",
+        "connectorId": "019ad100-0000-7000-8000-000000000008",
+        "connectorName": "Docs",
+        "definitionKey": "mcp",
+        "title": "Docs",
+        "subtitle": null,
+        "insert": "@[Docs](connector:019ad100-0000-7000-8000-000000000008) ",
+        "turnsOn": false
+      },
+      {
+        "ref": "connector:019ad100-0000-7000-8000-000000000001",
+        "kind": "connector",
+        "connectorId": "019ad100-0000-7000-8000-000000000001",
+        "connectorName": "GitHub",
+        "definitionKey": "github",
+        "title": "GitHub",
+        "subtitle": null,
+        "insert": "@[GitHub](connector:019ad100-0000-7000-8000-000000000001) ",
+        "turnsOn": false
+      },
+      {
+        "ref": "connector:019ad100-0000-7000-8000-000000000009",
+        "kind": "connector",
+        "connectorId": "019ad100-0000-7000-8000-000000000009",
+        "connectorName": "Local files",
+        "definitionKey": "mcp",
+        "title": "Local files",
+        "subtitle": null,
+        "insert": "@[Local files](connector:019ad100-0000-7000-8000-000000000009) ",
+        "turnsOn": true
+      }
+    ],
+    "notes": [],
+    "complete": true
+  },
+  "partial": {
+    "items": [
+      {
+        "ref": "content:019ad100-0000-7000-8000-000000000008/resource/docs%3A%2F%2Fpages%2Frelease-checklist",
+        "kind": "resource",
+        "connectorId": "019ad100-0000-7000-8000-000000000008",
+        "connectorName": "Docs",
+        "definitionKey": "mcp",
+        "title": "Release checklist",
+        "subtitle": "docs://pages/release-checklist",
+        "insert": "@[Release checklist](content:019ad100-0000-7000-8000-000000000008/resource/docs%3A%2F%2Fpages%2Frelease-checklist) ",
+        "turnsOn": false
+      }
+    ],
+    "notes": [
+      {
+        "connectorId": "019ad100-0000-7000-8000-000000000011",
+        "connectorName": "Team chat",
+        "severity": "warning",
+        "message": "Team chat isn't connected right now."
+      },
+      {
+        "connectorId": "019ad100-0000-7000-8000-000000000010",
+        "connectorName": "Company docs",
+        "severity": "info",
+        "message": "Company docs didn't answer in time."
+      }
+    ],
+    "complete": false
+  }
+}

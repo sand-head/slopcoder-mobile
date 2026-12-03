@@ -383,6 +383,16 @@ public final class StubServer: HTTPTransport, HubConnecting {
         case ("PATCH", "connectors", 2):
             guard connectorsPage else { return Self.missing }
             return state.withLock { $0.connectors.setSession(id, rest[1], body) }.map(json) ?? Self.missing
+        case ("GET", "content", 2) where rest[1] == "suggest":
+            // A server from before the Connectors page has no content routes either.
+            guard connectorsPage else { return Self.missing }
+            return json(StubContent.suggest(query["q"] ?? "", limit: Int(query["limit"] ?? "") ?? ContentLimits.maxSuggestions))
+        case ("POST", "content", 2) where rest[1] == "resolve":
+            guard connectorsPage else { return Self.missing }
+            guard let view = StubContent.resolve(body?["ref"].string ?? "") else {
+                return (400, try? Wire.encode(["error": StubContent.refusal]), nil)
+            }
+            return json(view)
         case ("GET", "workspace", 2) where rest[1] == "changes":
             return json([SessionModel.WorkspaceRepo(repo: "slopcoder", branch: "fix-upload-race")])
         case ("GET", "repo-links", 2) where rest[1] == "suggestions":

@@ -102,6 +102,18 @@ version of how to build and check things from an agent session.
   The stub's sign-in stand-ins are keyed on words in the target (see `StubConnectors.swift`).
   Its directory adds two published connectors to the fixture's (Team wiki: no sign-in; Status
   board: didn't answer the probe), so all three published ways in are reachable.
+- Content mentions (phase 7; slopcoder repo's `docs/content.md`, `IContentApi.cs`): the
+  ref/token parser is a port of `ContentRefs`/`ContentMentions` in `API/ContentContracts.swift`
+  (UTF-16 offsets; run case for case on `Fixtures/content/mentions.json` by
+  `ContentMentionTests`: change the C# first, then here). Seam calls in `API/SeamContent.swift`
+  (suggest 404 → nil: no content rows, no error, the session stops asking). Words and the
+  untrusted-text rule (`ContentWords.plain`) in `Presentation/ContentWords.swift`; the `@`
+  menu's model (150 ms debounce, stale answers dropped, one retry on `complete: false`, label →
+  token picks expanded at send) is `State/ContentComposer.swift`, owned by `SessionModel.content`;
+  views (menu, chips in the user bubble, resolve sheet) in `Screens/Mentions.swift`.
+  `Fixtures/content/*.json` are byte-for-byte copies of that repo's `tests/fixtures/content/`
+  (re-copy, `cmp`, never edit); then `python3 -I scripts/embed-connector-fixtures.py` writes
+  `Stub/StubContentFixtures.swift` too. The stub's routes are `Stub/StubContent.swift`.
 - Transcript rows that cut long content use `Transcript/Capped.swift` (caps in lines, in
   `TranscriptCap`), never a nested vertical scroll view; the row's own `onGeometryChange` is
   how its new height reaches the list.

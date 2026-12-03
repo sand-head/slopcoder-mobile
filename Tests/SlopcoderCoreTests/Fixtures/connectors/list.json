@@ -189,6 +189,12 @@
           "summary": "Messaging · 2 people paired"
         },
         {
+          "key": "tools",
+          "available": true,
+          "count": 1,
+          "summary": "Tools · send messages to paired people"
+        },
+        {
           "key": "events",
           "available": true,
           "count": null,
@@ -206,7 +212,7 @@
       "toolNamespace": null,
       "publishedId": null,
       "createdAt": "2026-12-02T08:04:00+00:00",
-      "sessionSwitch": "none"
+      "sessionSwitch": "tools"
     },
     {
       "id": "019ad100-0000-7000-8000-000000000006",

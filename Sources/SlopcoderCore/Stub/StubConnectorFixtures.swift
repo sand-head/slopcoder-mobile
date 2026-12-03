@@ -102,6 +102,12 @@ enum StubConnectorFixtures {
           "summary": "Messaging · 2 people paired"
         },
         {
+          "key": "tools",
+          "available": true,
+          "count": 1,
+          "summary": "Tools · send messages to paired people"
+        },
+        {
           "key": "events",
           "available": true,
           "count": null,
@@ -119,7 +125,7 @@ enum StubConnectorFixtures {
       "toolNamespace": null,
       "publishedId": null,
       "createdAt": "2026-12-02T08:04:00+00:00",
-      "sessionSwitch": "none"
+      "sessionSwitch": "tools"
     },
     "tools": [],
     "prompts": [],
@@ -1256,6 +1262,7 @@ enum StubConnectorFixtures {
       "label": "Telegram",
       "description": "A bot paired people talk to the assistant through; routines can answer its commands.",
       "capabilities": [
+        "tools",
         "messaging",
         "events"
       ],
@@ -1307,8 +1314,10 @@ enum StubConnectorFixtures {
       "label": "Fluxer",
       "description": "A Fluxer bot: direct messages and commands.",
       "capabilities": [
+        "tools",
         "messaging",
-        "events"
+        "events",
+        "content"
       ],
       "signIn": {
         "methods": [
@@ -1604,6 +1613,12 @@ enum StubConnectorFixtures {
           "summary": "Messaging · 2 people paired"
         },
         {
+          "key": "tools",
+          "available": true,
+          "count": 1,
+          "summary": "Tools · send messages to paired people"
+        },
+        {
           "key": "events",
           "available": true,
           "count": null,
@@ -1621,7 +1636,7 @@ enum StubConnectorFixtures {
       "toolNamespace": null,
       "publishedId": null,
       "createdAt": "2026-12-02T08:04:00+00:00",
-      "sessionSwitch": "none"
+      "sessionSwitch": "tools"
     },
     {
       "id": "019ad100-0000-7000-8000-000000000006",

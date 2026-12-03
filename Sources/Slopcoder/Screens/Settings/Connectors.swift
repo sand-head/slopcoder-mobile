@@ -1045,6 +1045,33 @@ private struct SessionConnectorsView: View {
             }
             .tint(Palette.primary)
             .disabled(model.busy)
+            let chatTools = ConnectorWords.chatSessionTools(row.definitionKey)
+            if row.on, chatTools.count > 1 {
+                // Built-in tools: one name across every connector, permission set
+                // per name on the Connectors page; here only on or off.
+                Button {
+                    if open.contains(row.connectorId) { open.remove(row.connectorId) } else { open.insert(row.connectorId) }
+                } label: {
+                    Mono(ConnectorWords.toolsButton(row), color: Palette.primary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityValue(open.contains(row.connectorId) ? "Shown" : "Hidden")
+                if open.contains(row.connectorId) {
+                    ForEach(chatTools, id: \.self) { name in
+                        Toggle(isOn: Binding(
+                            get: { !row.toolsOff.contains(name) },
+                            set: { on in Task { await model.setTool(row.connectorId, tool: name, on: on) } }
+                        )) {
+                            Mono(name, color: Palette.foreground)
+                        }
+                        .tint(Palette.primary)
+                        .disabled(model.busy)
+                        .padding(.leading, 12)
+                        .accessibilityLabel("\(name) in this session")
+                    }
+                }
+            }
             if row.on, row.definitionKey == "mcp" {
                 Button {
                     if open.contains(row.connectorId) { open.remove(row.connectorId) } else {
@@ -1139,8 +1166,13 @@ private struct RoutineGrantScreen: View {
             VStack(alignment: .leading, spacing: 14) {
                 if let item { ConnectorHealthLine(health: item.health) }
                 if let problem = item?.problem { Text(problem).font(AppFont.sans(13)).foregroundStyle(Palette.warning) }
-                if grant?.grantedBy == .agent { Hint(ConnectorWords.agentGrantNote) }
-                if !editor.undecided(connectorId).isEmpty {
+                if let note = ConnectorWords.chatGrantNote(editor.definitionKey(connectorId)) {
+                    Hint(note)
+                } else if grant?.grantedBy == .agent {
+                    Hint(ConnectorWords.agentGrantNote)
+                }
+                // A chat grant has one decision; its row is the whole choice.
+                if !editor.undecided(connectorId).isEmpty, !editor.isChatGrant(connectorId) {
                     AppButton("Allow reads, not the rest", variant: .outline) { Task { await editor.decideRest(connectorId) } }
                 }
                 ForEach(editor.grantToolList(connectorId), id: \.name) { tool in
@@ -1178,6 +1210,9 @@ private struct GrantToolRow: View {
                 Mono(tool.name, size: 13, color: Palette.foreground)
                 Spacer()
                 if decision == nil { Chip("undecided", color: Palette.warning) }
+            }
+            if let note = ConnectorWords.grantToolNote(editor.grant(connectorId), tool: tool.name) {
+                Text(note).font(AppFont.sans(12.5)).foregroundStyle(Palette.mutedForeground)
             }
             SheetSegments(label: ConnectorWords.kindLabel(tool), options: Self.options, selected: selected) { key in
                 Task { await editor.decide(connectorId, tool: tool.name, RoutineToolDecision(rawValue: key)) }

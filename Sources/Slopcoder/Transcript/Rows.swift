@@ -218,6 +218,7 @@ struct TranscriptRow: View {
     let item: Item
     let context: RowContext
     @State private var open = false
+    @State private var tappedMention: TappedMention?
 
     var body: some View {
         switch item.body {
@@ -327,8 +328,8 @@ struct TranscriptRow: View {
                     }
                 }
                 if !user.text.isEmpty {
-                    Text(user.text)
-                        .font(AppFont.sans(Reading.userSize))
+                    // Mention tokens are chips; a tap asks the server what one is.
+                    MentionText(text: user.text) { mention in tappedMention = TappedMention(mention: mention) }
                         .foregroundStyle(Palette.foreground)
                         .lineSpacing(Reading.userLineSpacing)
                         .textSelection(.enabled)
@@ -352,6 +353,9 @@ struct TranscriptRow: View {
         .frame(maxWidth: .infinity, alignment: .trailing)
         .padding(.leading, 24)
         .padding(.vertical, 12)
+        .sheet(item: $tappedMention) { tapped in
+            if let sessionId = context.sessionId { MentionSheet(sessionId: sessionId, mention: tapped.mention) }
+        }
     }
 
     /// The rule above a message somebody other than the user or the agent sent.
