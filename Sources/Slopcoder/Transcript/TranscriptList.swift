@@ -132,6 +132,13 @@ final class TranscriptCollectionView: UIView, UICollectionViewDelegate {
     private let parking = UIView()
     private var hosts: [TranscriptEntry: Host] = [:]
     private var heights = HeightCache()
+    /// The size each row last reported drawing at, at whatever width. A report
+    /// only comes when that size changes, so a row whose height in `heights`
+    /// went wrong without its drawing changing would never say so; this is
+    /// what `recheck` holds the cache to.
+    private var drawn: [TranscriptEntry: CGSize] = [:]
+    /// Rows to hold to what they draw once UIKit and SwiftUI have laid them out.
+    private var rechecks: Set<TranscriptEntry> = []
 
     private var rows: [DisplayRow] = []
     private var rowsById: [String: DisplayRow] = [:]
@@ -481,7 +488,9 @@ final class TranscriptCollectionView: UIView, UICollectionViewDelegate {
     /// image arriving, reaches the layout.
     private func resized(_ entry: TranscriptEntry, to size: CGSize) {
         let width = layout.column.width
-        guard hosts[entry] != nil, abs(Double(size.width) - width) < 0.5 else { return }
+        guard hosts[entry] != nil else { return }
+        drawn[entry] = size
+        guard abs(Double(size.width) - width) < 0.5 else { return }
         if let known = heights.height(entry, width: width), abs(known - Double(size.height)) < 0.5 { return }
         heights.invalidate(entry)
         heights.set(entry, width: width, height: Double(size.height))
@@ -503,11 +512,47 @@ final class TranscriptCollectionView: UIView, UICollectionViewDelegate {
         heights.invalidate(entry)
         guard let host = hosts[entry] else { return }
         host.configuration = configuration(for: entry)
+        if host.window == nil {
+            // Parked, it does not draw: what it last drew is of the old row.
+            drawn[entry] = nil
+        } else if entry != .live {
+            // On screen, it is measured again before it has drawn the new row.
+            // If the drawing then comes out the same size as before, no report
+            // follows to correct a measurement that disagrees with it. (Not the
+            // streaming tail: it is drawn again on every delta, and grows each
+            // time, so it reports anyway.)
+            recheck(entry)
+        }
     }
 
     private func drop(_ entry: TranscriptEntry) {
         heights.invalidate(entry)
+        drawn[entry] = nil
         hosts.removeValue(forKey: entry)?.removeFromSuperview()
+    }
+
+    /// Hold a row's height to what it draws, once the current layout is done.
+    ///
+    /// A row reports its size only when that size changes, and a parked row
+    /// does not draw at all. A row coming back on screen at the size it left at
+    /// says nothing, whatever its height in the list became meanwhile — and
+    /// since a row draws at its full height whatever its cell's, a height that
+    /// is too small shows as the row lying over the ones below it. By the next
+    /// turn of the main queue the row has drawn in its cell, and reported if it
+    /// changed; what it last reported is then what it draws.
+    private func recheck(_ entry: TranscriptEntry) {
+        let first = rechecks.isEmpty
+        rechecks.insert(entry)
+        guard first else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            let due = self.rechecks
+            self.rechecks = []
+            for entry in due {
+                guard let host = self.hosts[entry], host.window != nil, let size = self.drawn[entry] else { continue }
+                self.resized(entry, to: size)
+            }
+        }
     }
 
     private func configuration(for entry: TranscriptEntry) -> UIHostingConfiguration<HostedEntry, EmptyView> {
@@ -542,6 +587,11 @@ final class TranscriptCollectionView: UIView, UICollectionViewDelegate {
             || before.legibilityWeight != traits.legibilityWeight
             || before.displayScale != traits.displayScale {
             heights.removeAll()
+            // As for a row drawn again (`reconfigure`): a parked row's last
+            // drawing is at the old size of type; a row on screen draws anew.
+            for (entry, host) in hosts {
+                if host.window == nil { drawn[entry] = nil } else { recheck(entry) }
+            }
             dataChanged = true
             setNeedsLayout()
         }
@@ -558,6 +608,10 @@ final class TranscriptCollectionView: UIView, UICollectionViewDelegate {
     func collectionView(_ collectionView: UICollectionView, willDisplay cell: UICollectionViewCell, forItemAt indexPath: IndexPath) {
         guard let cell = cell as? HostCell, let entry = dataSource.itemIdentifier(for: indexPath) else { return }
         cell.hold(host(for: entry), parking: parking)
+        // What it drew while away is not known to the list: a sub-session card
+        // let its stream go when it left and picks it up again now, and may come
+        // back at the size it left at while its height here says otherwise.
+        recheck(entry)
     }
 
     /// Not at once. A snapshot applied without animation can hand the cell of a
