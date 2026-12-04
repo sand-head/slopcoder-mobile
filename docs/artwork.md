@@ -34,4 +34,4 @@ They are template images: `Glyph`/`GlyphMark` and `GitMark` in `Kit/Controls.swi
 tint them at render. The five page glyphs are older, single-colour art on a 24 grid, not
 Kubai's drawings; the tab bar still uses them. `usage*.png` is no longer drawn anywhere (the
 Settings row that replaced the Usage tab uses Kubai's `chart-bar`). The tab bar, the session list, artifact tiles and the git
-accounts in Settings → Connections draw them, as the web and the React Native app did.
+accounts in Settings → Connectors draw them, as the web and the React Native app did.

@@ -121,7 +121,7 @@ final class SmokeTests: XCTestCase {
         // Usage is a page of Settings, not a tab; Storage shows because the
         // stub's `me` is an admin.
         XCTAssertFalse(app.tabBars.buttons["Usage"].exists, "Usage is no longer a tab")
-        for row in ["Usage", "Storage", "Connections", "Git identity", "Memory", "API keys"] {
+        for row in ["Usage", "Storage", "Models", "Connectors", "Git identity", "Memory", "API keys"] {
             require(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", row)).firstMatch, "the \(row) row", in: app)
         }
         snap(app, "5 settings")
